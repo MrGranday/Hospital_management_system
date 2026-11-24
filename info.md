@@ -1,5 +1,18 @@
-See all the MD files in the doc folder, all the MD files I have modified. In the MD files I have added new instructions and see the systems and 4.md also. See the agent.md also. I have updated most of the information.
-
-We will be trying an architecture that is monolithic and modular and all the information is in the MD files, the doc MD files in the doc folder. You can see all the MD files and some MD files are new because I have created new MD files. Based on that you will be planning every phase and you will be developing end to end with all the rules. All the MD files are resolving it with all the rules, with all the coding standard, with all the testing, and with all the things that the MD file says to you. Everything will be great.
-
-I'm not saying to edit or rewrite the code of the frontend or components. I'm saying the components are prebuilt. Therefore you will be developing the backend, the strategy, the architecture, and everything. If there is a different feature or a different model, develop that with the same design that the system has right now. Everything should be like that. For every phase it should be a plan, a proper plan, proper tests, proper everything. See all the MD files and the doc folders again and everything. 
+Right now we will work on the super admin dashboard. The super admin dashboard also will have a sidebar. Eliminate the nav bar, okay? The sidebar should have all the options that the super admin has.
+In the docs folder see:
+- platform modules.md
+- multi tenancy.md
+- module_spaces.md
+- get workflow.md
+- deployments.umd
+- coding standards.md
+- architectures.md
+- database.md
+- rbse.md
+- roadmap.md
+- scope.md
+- security.md
+- test.md
+We will work on the super admin dashboard: how he creates the hospital and, on that form, which kind of attributes it would have, with which permission the hospital would be created, and how the hospital works in the super admin dashboard.
+We will first focus on the super admin dashboard right now and the sub-branch of develop. Every functionality: does it need every attribute, every text input and output, to create a hospital, to manage a hospital, and every single thing?
+Go through these MD files in the docs folder and we will work on the super admin dashboard. Plan it. The plan should be very great and it will work with this project.
