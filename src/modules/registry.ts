@@ -27,6 +27,7 @@ export interface ModuleDefinition {
   softRequires: string[];
   sort: number;
   isDeferred: boolean;
+  isCore: boolean;
   nav: Array<{ label: string; href: string; permission: string }>;
   permissions: Array<{
     key: string;
@@ -78,6 +79,46 @@ export function getEnabledModuleKeys(enabledKeys: readonly string[]): string[] {
 export function getModuleDependencies(key: string): string[] {
   const mod = getModule(key);
   return mod ? mod.requires : [];
+}
+
+export function getCoreModuleKeys(): string[] {
+  return registeredModules.filter((m) => m.isCore).map((m) => m.key);
+}
+
+export function resolveModuleSelection(keys: readonly string[]): string[] {
+  const validKeys = new Set(registeredModules.map((m) => m.key));
+  const selected = new Set([...getCoreModuleKeys(), ...keys.filter((k) => validKeys.has(k))]);
+
+  let changed = true;
+  while (changed) {
+    changed = false;
+    for (const key of [...selected]) {
+      const mod = getModule(key);
+      for (const dep of mod?.requires ?? []) {
+        if (!selected.has(dep)) {
+          selected.add(dep);
+          changed = true;
+        }
+      }
+    }
+  }
+
+  return registeredModules.filter((m) => selected.has(m.key)).map((m) => m.key);
+}
+
+export function validateModuleSelection(keys: readonly string[]): {
+  valid: boolean;
+  errors: string[];
+} {
+  const known = new Set(registeredModules.map((m) => m.key));
+  const unknown = keys.filter((k) => !known.has(k));
+  const resolved = resolveModuleSelection(keys);
+  const dependencyCheck = validateDependencies(resolved);
+  const errors = [
+    ...unknown.map((key) => `Unknown module "${key}".`),
+    ...dependencyCheck.errors,
+  ];
+  return { valid: errors.length === 0, errors };
 }
 
 export function getAllPermissions(): Array<{

@@ -10,7 +10,10 @@ test.describe("Smoke & Security Route Guard Tests", () => {
       "/lab",
       "/finance",
       "/hr",
+      "/platform",
       "/platform/hospitals",
+      "/platform/hospitals/new",
+      "/platform/audit",
       "/audit",
     ];
 

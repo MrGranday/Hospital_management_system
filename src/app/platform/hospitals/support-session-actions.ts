@@ -1,22 +1,24 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
 import { getSuperAdminContext } from "@/server/platform/guard";
 import { createSupabaseAdminClient } from "@/server/supabase/admin";
+import { createSupabaseServerClient } from "@/server/supabase/server";
 
 const supportSessionSchema = z.object({
   hospitalId: z.string().uuid(),
   mode: z.enum(["view", "act"]),
-  reason: z.string().min(20, "Reason must be at least 20 characters."),
+  reason: z.string().trim().min(20, "Reason must be at least 20 characters.").max(1000),
 });
 
 export type StartSupportSessionResult =
-  | { ok: true; sessionId: string }
+  | { ok: true; sessionId: string; status: "active" | "requested" }
   | { ok: false; error: string };
 
 export async function startSupportSessionAction(
-  formData: FormData
+  formData: FormData,
 ): Promise<StartSupportSessionResult> {
   const context = await getSuperAdminContext();
   if (!context) return { ok: false, error: "Super admin authentication required." };
@@ -30,9 +32,10 @@ export async function startSupportSessionAction(
     return { ok: false, error: parsed.error.issues[0]?.message ?? "Invalid request." };
   }
 
-  const admin = createSupabaseAdminClient() as any;
-
-  const expiresAt = new Date(Date.now() + 4 * 60 * 60 * 1000).toISOString(); // 4 hours
+  const admin = createSupabaseAdminClient();
+  const now = new Date();
+  const expiresAt = new Date(now.getTime() + 60 * 60 * 1000);
+  const status = parsed.data.mode === "view" ? "active" : "requested";
 
   const { data, error } = await admin
     .from("support_sessions")
@@ -41,9 +44,9 @@ export async function startSupportSessionAction(
       super_admin_id: context.userId,
       mode: parsed.data.mode,
       reason: parsed.data.reason,
-      status: "active",
-      expires_at: expiresAt,
-      started_at: new Date().toISOString(),
+      status,
+      starts_at: parsed.data.mode === "view" ? now.toISOString() : null,
+      expires_at: expiresAt.toISOString(),
       created_by: context.userId,
       updated_by: context.userId,
     })
@@ -54,5 +57,21 @@ export async function startSupportSessionAction(
     return { ok: false, error: "Could not create support session." };
   }
 
-  return { ok: true, sessionId: data.id };
+  const supabase = await createSupabaseServerClient();
+  await supabase.rpc("record_platform_audit_event", {
+    p_action:
+      parsed.data.mode === "view"
+        ? "support_session.started"
+        : "support_session.requested",
+    p_hospital_id: parsed.data.hospitalId,
+    p_target_table: "public.support_sessions",
+    p_target_id: data.id,
+    p_details: { mode: parsed.data.mode, status },
+    p_reason: parsed.data.reason,
+  });
+
+  revalidatePath(`/platform/hospitals/${parsed.data.hospitalId}`);
+  revalidatePath("/platform/audit");
+
+  return { ok: true, sessionId: data.id, status };
 }

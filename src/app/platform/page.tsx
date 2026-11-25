@@ -4,12 +4,18 @@ import type { Metadata } from "next";
 import {
   getPlatformDashboardMetrics,
   listPlatformAuditEvents,
+  type HospitalStatus,
 } from "@/server/platform/hospitals";
-import { getModules } from "@/modules/registry";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 
 export const metadata: Metadata = {
   title: "Platform Dashboard",
+};
+
+const STATUS_STYLES: Record<HospitalStatus, string> = {
+  active: "bg-emerald-50 text-emerald-700 border-emerald-200",
+  suspended: "bg-amber-50 text-amber-700 border-amber-200",
+  archived: "bg-muted text-muted-foreground border-border",
 };
 
 function formatTimestamp(value: string): string {
@@ -22,22 +28,22 @@ function formatTimestamp(value: string): string {
 export default async function PlatformDashboardPage() {
   const metrics = await getPlatformDashboardMetrics();
   const recentEvents = await listPlatformAuditEvents(5);
-  const catalogModules = getModules();
+  const maxAdoption = Math.max(1, ...metrics.moduleAdoption.map((mod) => mod.enabled_hospitals));
 
   return (
     <div className="space-y-8">
       <div>
         <h1 className="text-2xl font-bold tracking-tight">Platform Dashboard</h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          Platform-level metrics, hospital tenant status, and system security overview. No patient PHI is exposed here.
+          Platform-level hospital status, module adoption and recent lifecycle actions. No patient
+          data is shown here.
         </p>
       </div>
 
-      {/* KPI Summary Cards */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
         <Card>
           <CardHeader className="pb-2">
-            <CardDescription className="text-xs">Total Hospitals</CardDescription>
+            <CardDescription className="text-xs">Total hospitals</CardDescription>
             <CardTitle className="text-3xl font-bold tracking-tight">{metrics.totalHospitals}</CardTitle>
           </CardHeader>
           <CardContent>
@@ -47,19 +53,19 @@ export default async function PlatformDashboardPage() {
 
         <Card>
           <CardHeader className="pb-2">
-            <CardDescription className="text-xs">Active Tenants</CardDescription>
+            <CardDescription className="text-xs">Active</CardDescription>
             <CardTitle className="text-3xl font-bold tracking-tight text-emerald-600">
               {metrics.activeHospitals}
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <p className="text-xs text-muted-foreground">Live & operational</p>
+            <p className="text-xs text-muted-foreground">Live and operational</p>
           </CardContent>
         </Card>
 
         <Card>
           <CardHeader className="pb-2">
-            <CardDescription className="text-xs">Suspended Tenants</CardDescription>
+            <CardDescription className="text-xs">Suspended</CardDescription>
             <CardTitle className="text-3xl font-bold tracking-tight text-amber-600">
               {metrics.suspendedHospitals}
             </CardTitle>
@@ -71,21 +77,33 @@ export default async function PlatformDashboardPage() {
 
         <Card>
           <CardHeader className="pb-2">
-            <CardDescription className="text-xs">Staff Accounts</CardDescription>
+            <CardDescription className="text-xs">Archived</CardDescription>
+            <CardTitle className="text-3xl font-bold tracking-tight text-muted-foreground">
+              {metrics.archivedHospitals}
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <p className="text-xs text-muted-foreground">Read-only tenants</p>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="pb-2">
+            <CardDescription className="text-xs">Staff accounts</CardDescription>
             <CardTitle className="text-3xl font-bold tracking-tight">{metrics.totalUsers}</CardTitle>
           </CardHeader>
           <CardContent>
-            <p className="text-xs text-muted-foreground">Total users across hospitals</p>
+            <p className="text-xs text-muted-foreground">Across all hospitals</p>
           </CardContent>
         </Card>
       </div>
 
-      {/* Quick Navigation Cards */}
       <div className="grid gap-4 md:grid-cols-3">
         <div className="rounded-lg border border-border bg-card p-5">
-          <h3 className="font-semibold text-sm">Hospital Management</h3>
+          <h3 className="text-sm font-semibold">Hospital management</h3>
           <p className="mt-1 text-xs text-muted-foreground">
-            View, filter, provision new hospitals, and manage status or administrator credentials.
+            Search tenants, provision a hospital, choose modules, suspend, archive or reset
+            administrator credentials.
           </p>
           <Link
             href="/platform/hospitals"
@@ -96,9 +114,10 @@ export default async function PlatformDashboardPage() {
         </div>
 
         <div className="rounded-lg border border-border bg-card p-5">
-          <h3 className="font-semibold text-sm">Platform Audit Log</h3>
+          <h3 className="text-sm font-semibold">Platform audit log</h3>
           <p className="mt-1 text-xs text-muted-foreground">
-            Review immutable audit records of hospital lifecycle, provisioning, and status changes.
+            Review immutable records for provisioning, module changes and hospital lifecycle
+            actions.
           </p>
           <Link
             href="/platform/audit"
@@ -109,53 +128,67 @@ export default async function PlatformDashboardPage() {
         </div>
 
         <div className="rounded-lg border border-border bg-card p-5">
-          <h3 className="font-semibold text-sm">Tenant Isolation</h3>
-          <p className="mt-1 text-xs text-muted-foreground">
-            Every tenant is isolated at the database level with strict RLS and JWT verification.
-          </p>
-          <span className="mt-4 inline-block text-xs font-mono text-muted-foreground">
-            Status: Active & Enforced
-          </span>
+          <h3 className="text-sm font-semibold">Recent hospitals</h3>
+          {metrics.recentHospitals.length === 0 ? (
+            <p className="mt-1 text-xs text-muted-foreground">No hospitals provisioned yet.</p>
+          ) : (
+            <ul className="mt-2 space-y-2">
+              {metrics.recentHospitals.map((hospital) => (
+                <li key={hospital.id} className="flex items-center justify-between gap-2">
+                  <Link
+                    href={`/platform/hospitals/${hospital.id}`}
+                    className="truncate text-xs font-medium hover:underline"
+                  >
+                    {hospital.name}
+                  </Link>
+                  <span
+                    className={`shrink-0 rounded-full border px-1.5 py-0.5 text-[10px] capitalize ${STATUS_STYLES[hospital.status]}`}
+                  >
+                    {hospital.status}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
       </div>
 
-      {/* Available Modules Catalog */}
       <section className="space-y-3">
         <div>
-          <h2 className="text-base font-semibold tracking-tight">Available Module Catalog</h2>
+          <h2 className="text-base font-semibold tracking-tight">Module adoption</h2>
           <p className="text-xs text-muted-foreground">
-            Modular monolith catalog. Modules are switchable per hospital by the platform owner.
+            Number of hospitals with each module enabled. Core modules are enabled for every
+            hospital.
           </p>
         </div>
 
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {catalogModules.map((mod) => (
-            <div key={mod.key} className="rounded-lg border border-border bg-card p-4 space-y-1">
-              <div className="flex items-center justify-between">
-                <span className="font-medium text-sm">{mod.name}</span>
-                <span className="rounded bg-muted px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">
-                  {mod.key}
+        <div className="rounded-lg border border-border bg-card p-4">
+          <ul className="space-y-3">
+            {metrics.moduleAdoption.map((mod) => (
+              <li key={mod.key} className="grid gap-2 sm:grid-cols-[140px_1fr_40px] sm:items-center">
+                <span className="text-sm font-medium">{mod.name}</span>
+                <span className="h-2 overflow-hidden rounded-full bg-muted">
+                  <span
+                    className="block h-full rounded-full bg-indigo-500"
+                    style={{ width: `${Math.round((mod.enabled_hospitals / maxAdoption) * 100)}%` }}
+                  />
                 </span>
-              </div>
-              <p className="text-xs text-muted-foreground line-clamp-2">
-                {mod.description ?? "Core functional hospital module."}
-              </p>
-              {mod.requires.length > 0 ? (
-                <p className="text-[11px] text-amber-600 pt-1">
-                  Requires: {mod.requires.join(", ")}
-                </p>
-              ) : null}
-            </div>
-          ))}
+                <span className="text-right text-xs text-muted-foreground">
+                  {mod.enabled_hospitals}
+                </span>
+              </li>
+            ))}
+          </ul>
         </div>
       </section>
 
-      {/* Recent Platform Events */}
       <section className="space-y-3">
         <div className="flex items-center justify-between">
           <div>
-            <h2 className="text-base font-semibold tracking-tight">Recent Platform Actions</h2>
-            <p className="text-xs text-muted-foreground">Latest hospital and platform management events</p>
+            <h2 className="text-base font-semibold tracking-tight">Recent platform actions</h2>
+            <p className="text-xs text-muted-foreground">
+              Latest hospital provisioning, module and lifecycle events
+            </p>
           </div>
           <Link href="/platform/audit" className="text-xs font-medium text-primary hover:underline">
             View full log
@@ -173,8 +206,8 @@ export default async function PlatformDashboardPage() {
                 <tr>
                   <th className="px-4 py-2 font-medium">When</th>
                   <th className="px-4 py-2 font-medium">Action</th>
-                  <th className="px-4 py-2 font-medium">Target Table</th>
-                  <th className="px-4 py-2 font-medium">Actor Role</th>
+                  <th className="px-4 py-2 font-medium">Target table</th>
+                  <th className="px-4 py-2 font-medium">Actor role</th>
                 </tr>
               </thead>
               <tbody>
@@ -183,9 +216,13 @@ export default async function PlatformDashboardPage() {
                     <td className="whitespace-nowrap px-4 py-2 text-xs text-muted-foreground">
                       {formatTimestamp(event.occurred_at)}
                     </td>
-                    <td className="px-4 py-2 font-medium text-xs">{event.action}</td>
-                    <td className="px-4 py-2 font-mono text-xs text-muted-foreground">{event.table_name}</td>
-                    <td className="px-4 py-2 text-xs text-muted-foreground">{event.actor_role ?? "—"}</td>
+                    <td className="px-4 py-2 text-xs font-medium">{event.action}</td>
+                    <td className="px-4 py-2 font-mono text-xs text-muted-foreground">
+                      {event.table_name}
+                    </td>
+                    <td className="px-4 py-2 text-xs text-muted-foreground">
+                      {event.actor_role ?? "—"}
+                    </td>
                   </tr>
                 ))}
               </tbody>

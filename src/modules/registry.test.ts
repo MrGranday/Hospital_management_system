@@ -2,9 +2,12 @@ import { describe, expect, it } from "vitest";
 
 import {
   getAllPermissions,
+  getCoreModuleKeys,
   getModule,
   getModules,
+  resolveModuleSelection,
   validateDependencies,
+  validateModuleSelection,
 } from "@/modules/registry";
 
 describe("Module Registry", () => {
@@ -46,6 +49,27 @@ describe("Module Registry", () => {
     // Valid combination: inpatient enabled with opd
     const validCheck = validateDependencies(["reception", "opd", "inpatient"]);
     expect(validCheck.valid).toBe(true);
+  });
+
+  it("marks reception as the only core module", () => {
+    expect(getCoreModuleKeys()).toEqual(["reception"]);
+  });
+
+  it("resolves hard dependencies and always includes core modules", () => {
+    const resolved = resolveModuleSelection(["inpatient"]);
+    expect(resolved).toContain("reception");
+    expect(resolved).toContain("opd");
+    expect(resolved).toContain("inpatient");
+  });
+
+  it("rejects unknown modules and resolves known dependencies", () => {
+    const unknown = validateModuleSelection(["not_a_module"]);
+    expect(unknown.valid).toBe(false);
+    expect(unknown.errors[0]).toContain("Unknown module");
+
+    const resolved = validateModuleSelection(["inpatient"]);
+    expect(resolved.valid).toBe(true);
+    expect(resolved.errors).toEqual([]);
   });
 
   it("collects all permissions across all modules", () => {

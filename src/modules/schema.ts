@@ -12,6 +12,7 @@ export const ModuleConfigSchema = z.object({
   softRequires: z.array(z.string()).default([]),
   sort: z.number().int().min(0).default(0),
   isDeferred: z.boolean().default(false),
+  isCore: z.boolean().default(false),
   nav: z
     .array(
       z.object({

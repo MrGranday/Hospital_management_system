@@ -189,7 +189,7 @@ export async function createLabOrderForUi(input: {
       p_patient_id: parsed.data.patientId,
       p_provider_id: parsed.data.providerId,
       p_priority: parsed.data.priority,
-      p_notes: parsed.data.notes || null,
+      p_notes: parsed.data.notes || undefined,
       p_tests: parsed.data.tests,
     });
 
