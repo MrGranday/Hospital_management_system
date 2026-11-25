@@ -1,6 +1,5 @@
--- Update the custom access-token hook to include modules[], acting_hospital_id,
--- support_session_id, and auth_version claims. Supports per-hospital modules
--- and support sessions (PLATFORM_MODULES.md §7, §12).
+-- Custom access-token hook: tenancy, per-hospital roles, enabled modules,
+-- support-session claims and auth version. See PLATFORM_MODULES.md §7, §12.
 
 create or replace function public.custom_access_token_hook(event jsonb)
 returns jsonb
@@ -48,14 +47,8 @@ begin
   order by (r.key = 'hospital_admin') desc, r.key
   limit 1;
 
-  select coalesce(array_agg(distinct perm.key), '{}')
-    into perms
-  from public.user_roles ur
-  join public.role_permissions rp on rp.role_id = ur.role_id
-  join public.permissions perm on perm.id = rp.permission_id
-  where ur.user_id = requesting_user;
-
-  -- Enabled modules for the caller's hospital (or acting hospital in a session).
+  -- Enabled modules for the caller's hospital (or the acting hospital while a
+  -- support session is active).
   select coalesce(array_agg(distinct hm.module_key), '{}')
     into mods
   from public.hospital_modules hm
@@ -65,7 +58,6 @@ begin
       profile.hospital_id
     );
 
-  -- Support session for super admin acting into a hospital.
   select s.id
     into support_session_id
   from public.support_sessions s
@@ -80,13 +72,41 @@ begin
   limit 1;
 
   if support_session_id is not null then
-    acting_hospital := (
-      select s.hospital_id
-      from public.support_sessions s
-      where s.id = support_session_id
-    );
+    select s.hospital_id
+      into acting_hospital
+    from public.support_sessions s
+    where s.id = support_session_id;
   else
     acting_hospital := profile.hospital_id;
+  end if;
+
+  if role_key = 'super_admin' then
+    select coalesce(array_agg(distinct p.key), '{}')
+      into perms
+    from public.user_roles ur
+    join public.role_permissions rp on rp.role_id = ur.role_id
+    join public.permissions p on p.id = rp.permission_id
+    where ur.user_id = requesting_user;
+  elsif role_key = 'hospital_admin' then
+    select coalesce(array_agg(distinct p.key), '{}')
+      into perms
+    from public.permissions p
+    join public.hospital_modules hm
+      on hm.hospital_id = coalesce(acting_hospital, profile.hospital_id)
+     and hm.module_key = p.module
+     and hm.enabled
+    where not p.clinical_authoring;
+  else
+    select coalesce(array_agg(distinct p.key), '{}')
+      into perms
+    from public.user_roles ur
+    join public.role_permissions rp on rp.role_id = ur.role_id
+    join public.permissions p on p.id = rp.permission_id
+    join public.hospital_modules hm
+      on hm.hospital_id = coalesce(acting_hospital, profile.hospital_id)
+     and hm.module_key = p.module
+     and hm.enabled
+    where ur.user_id = requesting_user;
   end if;
 
   select coalesce(h.auth_version, 0)

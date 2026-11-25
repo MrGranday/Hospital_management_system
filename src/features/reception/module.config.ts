@@ -9,6 +9,7 @@ export default defineModule({
   softRequires: [],
   sort: 0,
   isDeferred: false,
+  isCore: true,
   nav: [
     { label: "Patients", href: "/patients", permission: "reception:patient:read" },
     { label: "Register patient", href: "/patients/new", permission: "reception:patient:create" },

@@ -32,8 +32,11 @@ export default function HospitalSupportSessionsTab({
         return;
       }
       toast({
-        title: "Support session started",
-        description: "A time-limited, audited session has been created.",
+        title: result.status === "active" ? "Support session started" : "Support session requested",
+        description:
+          result.status === "active"
+            ? "A time-limited, audited view session is active for 60 minutes."
+            : "Act mode needs approval from the hospital administrator.",
       });
       setReason("");
     } catch (error) {

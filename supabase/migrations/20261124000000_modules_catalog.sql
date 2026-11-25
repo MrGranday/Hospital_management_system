@@ -1,6 +1,16 @@
--- Module catalog and per-hospital module enablement.
--- Replaces the global-roles model with per-hospital roles created by the
--- hospital admin from enabled modules. See PLATFORM_MODULES.md §4, §9, §13.
+-- Module catalog, per-hospital module enablement, per-hospital roles and the
+-- platform-level schema foundations. See PLATFORM_MODULES.md §4, §9, §13.
+--
+-- This migration was never applied to a hosted environment before it was
+-- corrected. It is intentionally idempotent where it repairs the base tenancy
+-- and RBAC tables so fresh and existing environments converge.
+
+create schema if not exists platform;
+revoke all on schema platform from public;
+
+-- ---------------------------------------------------------------------------
+-- Module catalog
+-- ---------------------------------------------------------------------------
 
 create table public.modules (
   id uuid primary key default gen_random_uuid(),
@@ -11,6 +21,7 @@ create table public.modules (
   soft_requires text[] not null default '{}',
   sort integer not null default 0,
   is_deferred boolean not null default false,
+  is_core boolean not null default false,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   created_by uuid references auth.users (id),
@@ -20,6 +31,7 @@ create table public.modules (
 
 create index modules_key_idx on public.modules (key);
 create index modules_is_deferred_idx on public.modules (is_deferred);
+create index modules_is_core_idx on public.modules (is_core);
 
 create trigger modules_touch_updated_at
 before update on public.modules
@@ -34,9 +46,33 @@ using (true);
 revoke all on public.modules from authenticated, anon;
 grant select on public.modules to authenticated;
 
--- hospital_modules: which modules each hospital has enabled.
+insert into public.modules (key, name, description, requires, soft_requires, sort, is_deferred, is_core)
+values
+  ('reception', 'Reception', 'Patient registration, search, edit, merge, archive, documents; appointments; queue/check-in', '{}', '{}', 0, false, true),
+  ('opd', 'Doctors and OPD', 'Visits, consultation, vitals, diagnoses, prescriptions and patient history', '{}', '{lab,radiology,pharmacy,finance}', 1, false, false),
+  ('lab', 'Laboratory', 'Worklist, walk-in order, results, verification, reports and test catalog', '{}', '{opd,finance}', 2, false, false),
+  ('radiology', 'Radiology', 'Worklist, walk-in order, reports, attachments and exam catalog', '{}', '{opd,finance}', 3, false, false),
+  ('pharmacy', 'Pharmacy', 'Prescriptions to dispense, POS sale, stock and batches, expiry and returns', '{}', '{opd,finance,inventory}', 4, false, false),
+  ('inventory', 'Inventory and Purchasing', 'Items, batches, stock movements, suppliers, purchase orders and goods receipts', '{}', '{finance,pharmacy}', 5, false, false),
+  ('finance', 'Finance', 'Invoices, payments, credit notes, daily close, expenses, payables and reports', '{}', '{}', 6, false, false),
+  ('hr', 'HR', 'Staff directory, departments, shifts, attendance and leave', '{}', '{finance}', 7, false, false),
+  ('inpatient', 'Inpatient, Nursing and Emergency', 'Bed board, admissions, transfers, discharge, nursing tasks and emergency triage', '{opd}', '{pharmacy,lab,finance}', 8, false, false)
+on conflict (key) do update
+set name = excluded.name,
+    description = excluded.description,
+    requires = excluded.requires,
+    soft_requires = excluded.soft_requires,
+    sort = excluded.sort,
+    is_deferred = excluded.is_deferred,
+    is_core = excluded.is_core,
+    updated_at = now();
+
+-- ---------------------------------------------------------------------------
+-- Per-hospital module enablement
+-- ---------------------------------------------------------------------------
 
 create table public.hospital_modules (
+  id uuid primary key default gen_random_uuid(),
   hospital_id uuid not null references public.hospitals (id) on delete cascade,
   module_key text not null references public.modules (key) on delete cascade,
   enabled boolean not null default true,
@@ -44,15 +80,11 @@ create table public.hospital_modules (
   enabled_by uuid references auth.users (id),
   disabled_at timestamptz,
   disabled_by uuid references auth.users (id),
-  primary key (hospital_id, module_key)
+  constraint hospital_modules_hospital_module_key unique (hospital_id, module_key)
 );
 
 create index hospital_modules_hospital_idx on public.hospital_modules (hospital_id);
 create index hospital_modules_module_idx on public.hospital_modules (module_key);
-
-create trigger hospital_modules_touch_updated_at
-before update on public.hospital_modules
-for each row execute function private.touch_updated_at();
 
 alter table public.hospital_modules enable row level security;
 
@@ -65,17 +97,23 @@ using (
 
 create policy hospital_modules_manage on public.hospital_modules
 for all to authenticated
-using (
-  (select private.is_super_admin())
-)
-with check (
-  (select private.is_super_admin())
-);
+using ((select private.is_super_admin()))
+with check ((select private.is_super_admin()));
 
 revoke all on public.hospital_modules from authenticated, anon;
 grant all on public.hospital_modules to authenticated;
 
--- support_sessions: audited, time-limited super admin access into one hospital.
+-- Existing hospitals start with the full catalog enabled; the platform can
+-- switch modules off afterwards without deleting data.
+insert into public.hospital_modules (hospital_id, module_key, enabled)
+select h.id, m.key, true
+from public.hospitals h
+cross join public.modules m
+on conflict (hospital_id, module_key) do nothing;
+
+-- ---------------------------------------------------------------------------
+-- Support sessions
+-- ---------------------------------------------------------------------------
 
 create table public.support_sessions (
   id uuid primary key default gen_random_uuid(),
@@ -142,8 +180,72 @@ create trigger support_sessions_audit
 after insert or update or delete on public.support_sessions
 for each row execute function private.write_audit_event();
 
--- orders: core orders table referenced by lab, radiology, and other modules.
--- A doctor creates an order from a visit; a technician creates a walk-in order.
+-- ---------------------------------------------------------------------------
+-- Row preparation triggers
+-- ---------------------------------------------------------------------------
+
+create or replace function private.prepare_order_row()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if tg_op = 'INSERT' then
+    new.created_by := coalesce(auth.uid(), new.created_by);
+    new.updated_by := coalesce(auth.uid(), new.updated_by);
+  else
+    new.hospital_id := old.hospital_id;
+    new.patient_id := old.patient_id;
+    new.visit_id := old.visit_id;
+    new.kind := old.kind;
+    new.source := old.source;
+    new.paper_ref := old.paper_ref;
+    new.ordered_by := old.ordered_by;
+    new.created_at := old.created_at;
+    new.created_by := old.created_by;
+    new.updated_by := coalesce(auth.uid(), old.updated_by);
+    new.version := old.version + 1;
+  end if;
+  new.updated_at := now();
+  return new;
+end;
+$$;
+
+create or replace function private.prepare_charge_row()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if tg_op = 'INSERT' then
+    new.created_by := coalesce(auth.uid(), new.created_by);
+    new.updated_by := coalesce(auth.uid(), new.updated_by);
+  else
+    new.hospital_id := old.hospital_id;
+    new.patient_id := old.patient_id;
+    new.visit_id := old.visit_id;
+    new.source_module := old.source_module;
+    new.source_ref := old.source_ref;
+    new.service_id := old.service_id;
+    new.description := old.description;
+    new.quantity := old.quantity;
+    new.unit_price_minor := old.unit_price_minor;
+    new.currency := old.currency;
+    new.created_at := old.created_at;
+    new.created_by := old.created_by;
+    new.updated_by := coalesce(auth.uid(), old.updated_by);
+    new.version := old.version + 1;
+  end if;
+  new.updated_at := now();
+  return new;
+end;
+$$;
+
+-- ---------------------------------------------------------------------------
+-- Core orders and charges ledger
+-- ---------------------------------------------------------------------------
 
 create table public.orders (
   id uuid primary key default gen_random_uuid(),
@@ -215,9 +317,6 @@ grant insert (
 grant update (
   status, priority, clinical_note
 ) on public.orders to authenticated;
-
--- charges: core charges ledger. Any billable module inserts a pending charge;
--- Finance turns pending charges into invoices.
 
 create table public.charges (
   id uuid primary key default gen_random_uuid(),
@@ -293,7 +392,9 @@ grant update (
   status, invoice_line_id
 ) on public.charges to authenticated;
 
--- dashboard_summaries: pre-computed metrics per hospital/module/period.
+-- ---------------------------------------------------------------------------
+-- Dashboard summaries
+-- ---------------------------------------------------------------------------
 
 create table public.dashboard_summaries (
   hospital_id uuid not null references public.hospitals (id) on delete cascade,
@@ -307,120 +408,90 @@ create table public.dashboard_summaries (
 
 create index dashboard_summaries_hospital_idx on public.dashboard_summaries (hospital_id, computed_at desc);
 
-create trigger dashboard_summaries_touch_updated_at
-before update on public.dashboard_summaries
-for each row execute function private.touch_updated_at();
-
 alter table public.dashboard_summaries enable row level security;
 
 create policy dashboard_summaries_select on public.dashboard_summaries
 for select to authenticated
-using (
-  hospital_id = (select private.current_hospital_id())
-);
+using (hospital_id = (select private.current_hospital_id()));
 
 revoke all on public.dashboard_summaries from authenticated, anon;
 grant select on public.dashboard_summaries to authenticated;
 
-create trigger dashboard_summaries_audit
-after insert or update or delete on public.dashboard_summaries
-for each row execute function private.write_audit_event();
+-- ---------------------------------------------------------------------------
+-- Per-hospital roles and tenancy columns
+-- ---------------------------------------------------------------------------
 
--- Prepare triggers for orders and charges.
+alter table public.hospitals
+  add column if not exists auth_version integer not null default 1,
+  add column if not exists updated_by uuid references auth.users (id),
+  add column if not exists address text,
+  add column if not exists phone text;
 
-create or replace function private.prepare_order_row()
-returns trigger
-language plpgsql
-security definer
-set search_path = ''
-as $$
-begin
-  if tg_op = 'INSERT' then
-    new.created_by := coalesce(auth.uid(), new.created_by);
-    new.updated_by := coalesce(auth.uid(), new.updated_by);
-  else
-    new.hospital_id := old.hospital_id;
-    new.patient_id := old.patient_id;
-    new.visit_id := old.visit_id;
-    new.kind := old.kind;
-    new.source := old.source;
-    new.paper_ref := old.paper_ref;
-    new.ordered_by := old.ordered_by;
-    new.created_at := old.created_at;
-    new.created_by := old.created_by;
-    new.updated_by := coalesce(auth.uid(), old.updated_by);
-    new.version := old.version + 1;
-  end if;
-  new.updated_at := now();
-  return new;
-end;
-$$;
-
-create or replace function private.prepare_charge_row()
-returns trigger
-language plpgsql
-security definer
-set search_path = ''
-as $$
-begin
-  if tg_op = 'INSERT' then
-    new.created_by := coalesce(auth.uid(), new.created_by);
-    new.updated_by := coalesce(auth.uid(), new.updated_by);
-  else
-    new.hospital_id := old.hospital_id;
-    new.patient_id := old.patient_id;
-    new.visit_id := old.visit_id;
-    new.source_module := old.source_module;
-    new.source_ref := old.source_ref;
-    new.service_id := old.service_id;
-    new.description := old.description;
-    new.quantity := old.quantity;
-    new.unit_price_minor := old.unit_price_minor;
-    new.currency := old.currency;
-    new.created_at := old.created_at;
-    new.created_by := old.created_by;
-    new.updated_by := coalesce(auth.uid(), old.updated_by);
-    new.version := old.version + 1;
-  end if;
-  new.updated_at := now();
-  return new;
-end;
-$$;
-
--- Update roles to be per-hospital: add hospital_id column (NULL for system role).
--- The existing global roles migration (20261115090100_rbac.sql) stays untouched.
--- This migration adds hospital_id and re-scopes policies.
+alter table public.hospital_settings
+  add column if not exists created_by uuid references auth.users (id);
 
 alter table public.roles
-  add column if not exists hospital_id uuid references public.hospitals (id) on delete cascade;
+  add column if not exists hospital_id uuid references public.hospitals (id) on delete cascade,
+  add column if not exists description text,
+  add column if not exists created_by uuid references auth.users (id),
+  add column if not exists updated_by uuid references auth.users (id),
+  add column if not exists updated_at timestamptz not null default now(),
+  add column if not exists deleted_at timestamptz,
+  add column if not exists version integer not null default 1;
 
-create index roles_hospital_idx on public.roles (hospital_id);
+alter table public.roles drop constraint if exists roles_key_key;
 
--- role_permissions: already exists; add hospital_id for per-hospital scoping.
--- The existing role_permissions rows from the global migration remain as
--- system-level templates; new per-hospital rows carry hospital_id.
+create unique index if not exists roles_global_key_unique
+  on public.roles (key)
+  where hospital_id is null;
+
+create unique index if not exists roles_hospital_key_unique
+  on public.roles (hospital_id, key)
+  where hospital_id is not null;
+
+create index if not exists roles_hospital_idx on public.roles (hospital_id);
 
 alter table public.role_permissions
   add column if not exists hospital_id uuid references public.hospitals (id) on delete cascade;
 
-create index role_permissions_hospital_idx on public.role_permissions (hospital_id);
-
--- user_roles: add hospital_id for per-hospital scoping.
+create index if not exists role_permissions_hospital_idx on public.role_permissions (hospital_id);
 
 alter table public.user_roles
   add column if not exists hospital_id uuid references public.hospitals (id) on delete cascade;
 
-create index user_roles_hospital_idx on public.user_roles (hospital_id);
+create index if not exists user_roles_hospital_idx on public.user_roles (hospital_id);
 
--- profiles: add role_id for per-hospital role assignment (replaces direct role key).
+update public.user_roles ur
+set hospital_id = p.hospital_id
+from public.profiles p
+where p.user_id = ur.user_id
+  and ur.hospital_id is null
+  and p.hospital_id is not null;
 
 alter table public.profiles
   add column if not exists role_id uuid references public.roles (id);
 
-create index profiles_role_idx on public.profiles (role_id);
+create index if not exists profiles_role_idx on public.profiles (role_id);
 
--- Helper function: module_enabled(text) checks if a module is enabled for the
--- caller's hospital (or for super admin acting in a support session).
+-- Permissions may use the legacy two-part key or the documented three-part
+-- key. Existing RLS policies keep working while new module configs can use the
+-- full <module>:<resource>:<action> format.
+alter table public.permissions
+  add column if not exists label text not null default '',
+  add column if not exists clinical_authoring boolean not null default false,
+  add column if not exists sod_group text;
+
+alter table public.permissions drop constraint if exists permissions_key_format;
+alter table public.permissions
+  add constraint permissions_key_format check (key ~ '^[a-z_]+(:[a-z_]+){1,2}$');
+
+update public.permissions
+set label = initcap(replace(key, '_', ' '))
+where label = '' or label is null;
+
+-- ---------------------------------------------------------------------------
+-- Module and permission helpers
+-- ---------------------------------------------------------------------------
 
 create or replace function private.module_enabled(p_module_key text)
 returns boolean
@@ -434,23 +505,11 @@ as $$
     from public.hospital_modules hm
     where hm.module_key = p_module_key
       and hm.enabled
-      and (
-        hm.hospital_id = (select private.current_hospital_id())
-        or (
-          (select private.is_super_admin())
-          and hm.hospital_id = coalesce(
-            (auth.jwt() -> 'app_metadata' ->> 'acting_hospital_id')::uuid,
-            (select private.current_hospital_id())
-          )
-        )
-      )
+      and hm.hospital_id = (select private.current_hospital_id())
   );
 $$;
 
 grant execute on function private.module_enabled(text) to authenticated, service_role;
-
--- Helper function: effective_permissions() returns the permission keys the
--- caller holds, scoped to enabled modules and (for super admin) support session.
 
 create or replace function private.effective_permissions()
 returns text[]
@@ -462,38 +521,28 @@ as $$
   with caller as (
     select
       (auth.jwt() -> 'app_metadata' ->> 'role')::text as role_key,
-      (auth.jwt() -> 'app_metadata' ->> 'hospital_id')::uuid as own_hospital_id,
-      (auth.jwt() -> 'app_metadata' ->> 'acting_hospital_id')::uuid as acting_hospital_id,
-      coalesce(
-        (auth.jwt() -> 'app_metadata' -> 'permissions')::jsonb,
-        '[]'::jsonb
-      ) as jwt_permissions
-  ),
-  target_hospital as (
-    select coalesce(nullif(c.acting_hospital_id, '00000000-0000-0000-0000-000000000000'::uuid), c.own_hospital_id) as hospital_id
-    from caller c
-  ),
-  role_perms as (
-    select distinct p.key as permission_key
-    from public.user_roles ur
-    join public.roles r on r.id = ur.role_id
-    join public.role_permissions rp on rp.role_id = r.id
-    join public.permissions p on p.id = rp.permission_id
-    where ur.user_id = (auth.uid())
-      and (r.hospital_id is null or r.hospital_id = (select hospital_id from target_hospital))
-      and (
-        r.hospital_id is null
-        or (select private.module_enabled(split_part(p.key, ':', 1)))
-      )
-  ),
-  enabled_mod_perms as (
-    select distinct p.key
-    from public.permissions p
-    where (select private.module_enabled(split_part(p.key, ':', 1)))
+      (auth.jwt() -> 'app_metadata' ->> 'hospital_id')::uuid as hospital_id
   )
-  select array_agg(distinct rp.permission_key)
-  from role_perms rp
-  where rp.permission_key = any(select key from enabled_mod_perms)
+  select coalesce(array_agg(distinct p.key), '{}')
+  from public.permissions p
+  cross join caller c
+  where
+    c.role_key = 'super_admin'
+    or (
+      c.role_key = 'hospital_admin'
+      and (select private.module_enabled(p.module))
+      and not p.clinical_authoring
+    )
+    or exists (
+      select 1
+      from public.user_roles ur
+      join public.roles r on r.id = ur.role_id
+      join public.role_permissions rp on rp.role_id = r.id
+      where ur.user_id = (select auth.uid())
+        and rp.permission_id = p.id
+        and (r.hospital_id is null or r.hospital_id = c.hospital_id)
+        and (select private.module_enabled(p.module))
+    );
 $$;
 
 grant execute on function private.effective_permissions() to authenticated, service_role;

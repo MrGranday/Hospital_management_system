@@ -50,9 +50,9 @@ export async function createLabOrderAction(
     p_patient_id: parsed.data.patientId,
     p_provider_id: parsed.data.providerId,
     p_priority: parsed.data.priority,
-    p_notes: parsed.data.notes ?? null,
+    p_notes: parsed.data.notes ?? undefined,
     p_tests: [],
-    p_visit_id: parsed.data.visitId ?? null,
+    p_visit_id: parsed.data.visitId ?? undefined,
   });
 
   if (error || !data) return { error: "Could not create the lab order. Try again." };

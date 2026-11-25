@@ -34,6 +34,19 @@ export const hospitalCreateSchema = z
       .trim()
       .toUpperCase()
       .regex(/^[A-Z]{3}$/, "Use a three-letter currency code, for example EGP."),
+    taxRate: z.coerce.number().min(0, "Tax rate cannot be negative.").max(100).default(0),
+    address: z.string().trim().max(200).optional().default(""),
+    phone: z
+      .string()
+      .trim()
+      .max(30)
+      .refine((value) => value === "" || /^[+0-9()\-\s]{6,30}$/.test(value), {
+        message: "Enter a valid phone number.",
+      })
+      .optional()
+      .default(""),
+    logoPath: z.string().trim().max(500).optional().default(""),
+    modules: z.array(z.string()).default([]),
     adminUsername: usernameSchema,
     adminFullName: z.string().trim().min(2, "Enter the administrator's name.").max(120),
   })
@@ -44,4 +57,10 @@ export const hospitalCreateSchema = z
 
 export type HospitalCreateInput = z.infer<typeof hospitalCreateSchema>;
 
-export const hospitalStatusSchema = z.enum(["active", "suspended"]);
+export const hospitalStatusSchema = z.enum(["active", "suspended", "archived"]);
+
+export const hospitalStatusChangeSchema = z.object({
+  hospitalId: z.string().uuid(),
+  status: hospitalStatusSchema,
+  reason: z.string().trim().max(500).optional().default(""),
+});

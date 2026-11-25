@@ -248,7 +248,7 @@ export async function recordPaymentForUi(input: {
       p_invoice_id: parsed.data.invoiceId,
       p_amount_minor: parsed.data.amountMinor,
       p_payment_method: parsed.data.paymentMethod,
-      p_reference: parsed.data.reference || null,
+      p_reference: parsed.data.reference || undefined,
     });
 
     if (error || !data) {

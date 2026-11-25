@@ -11,6 +11,8 @@ export const hospitalCodeSchema = z
   .string()
   .trim()
   .toLowerCase()
+  .min(3, "Hospital code must be at least 3 characters.")
+  .max(30, "Hospital code must be at most 30 characters.")
   .regex(
     /^[a-z0-9](?:[a-z0-9-]{0,30}[a-z0-9])?$/,
     "Hospital code may only contain lowercase letters, digits and dashes.",

@@ -50,7 +50,7 @@ select is_empty(
     where c.table_schema = 'public'
       and c.table_type = 'BASE TABLE'
       and c.table_name not in
-        ('hospitals', 'profiles', 'roles', 'permissions', 'role_permissions', 'user_roles')
+        ('hospitals', 'profiles', 'roles', 'permissions', 'role_permissions', 'user_roles', 'modules')
       and not exists (
         select 1
         from information_schema.columns col
@@ -70,7 +70,7 @@ select is_empty(
     where c.table_schema = 'public'
       and c.table_type = 'BASE TABLE'
       and c.table_name not in
-        ('hospitals', 'profiles', 'roles', 'permissions', 'role_permissions', 'user_roles', 'hospital_counters')
+        ('hospitals', 'profiles', 'roles', 'permissions', 'role_permissions', 'user_roles', 'modules', 'hospital_counters')
       and not exists (
         select 1
         from pg_policies p
@@ -90,7 +90,7 @@ select is_empty(
     where n.nspname = 'public'
       and c.relkind in ('r', 'p')
       and c.relname not in
-        ('hospitals', 'profiles', 'roles', 'permissions', 'role_permissions', 'user_roles')
+        ('hospitals', 'profiles', 'roles', 'permissions', 'role_permissions', 'user_roles', 'modules')
       and not exists (
         select 1
         from pg_index i
@@ -115,7 +115,7 @@ select is_empty(
       and i.indisunique
       and not i.indisprimary
       and c.relname not in
-        ('hospitals', 'profiles', 'roles', 'permissions', 'role_permissions', 'user_roles')
+        ('hospitals', 'profiles', 'roles', 'permissions', 'role_permissions', 'user_roles', 'modules')
       and a.attname <> 'hospital_id'
   $$,
   'every non-primary unique index on a domain table starts with hospital_id'
