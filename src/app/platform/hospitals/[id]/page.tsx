@@ -10,14 +10,17 @@ import {
   getHospitalUsage,
   listHospitalUsers,
   listPlatformAuditEvents,
+  listSupportSessions,
   type HospitalStatus,
   type HospitalSummary,
   type HospitalUsage,
   type HospitalUser,
   type PlatformAuditEvent,
+  type SupportSession,
 } from "@/server/platform/hospitals";
 import { getHospitalModules } from "@/server/platform/modules";
 import { setHospitalStatusAction } from "../actions";
+import CreateAdminForm from "./create-admin-form";
 import ResetAdminPasswordForm from "./reset-admin-password-form";
 import HospitalModulesTab from "./modules-tab";
 import HospitalSupportSessionsTab from "./support-sessions-tab";
@@ -47,11 +50,12 @@ export default async function HospitalDetailPage({
   const hospital = await getHospital(id);
   if (!hospital) notFound();
 
-  const [modules, users, usage, events, query] = await Promise.all([
+  const [modules, users, usage, events, supportSessions, query] = await Promise.all([
     getHospitalModules(id),
     listHospitalUsers(id),
     getHospitalUsage(id),
     listPlatformAuditEvents(50),
+    listSupportSessions(id),
     searchParams,
   ]);
 
@@ -115,7 +119,7 @@ export default async function HospitalDetailPage({
         </TabsContent>
 
         <TabsContent value="support" className="mt-6">
-          <HospitalSupportSessionsTab hospitalId={id} />
+          <HospitalSupportSessionsTab hospitalId={id} sessions={supportSessions} />
         </TabsContent>
 
         <TabsContent value="status" className="mt-6">
@@ -276,6 +280,8 @@ function UsersTab({ hospital, users }: { hospital: HospitalSummary; users: Hospi
           administrator.
         </p>
       </div>
+
+      <CreateAdminForm hospitalId={hospital.id} />
 
       {users.length === 0 ? (
         <p className="rounded-lg border border-dashed border-border p-6 text-center text-sm text-muted-foreground">

@@ -27,6 +27,7 @@ import Roles from "@/features/users-roles/components/Roles";
 import Suppliers from "@/features/suppliers/components/Suppliers";
 import { useAppStore, type PageKey } from "@/store/app-store";
 import { useRealPatients } from "@/features/patients/use-real-patients";
+import type { DashboardOverview } from "@/server/dashboard/overview";
 import type { Role } from "@/_legacy/mock-data/data";
 
 const LEGACY_ROLE: Record<string, Role> = {
@@ -50,16 +51,20 @@ export type HomeSession = {
   name: string;
   username: string;
   role: string;
+  modules: string[];
+  permissions: string[];
 };
 
 export default function HomeClient({
   session,
   initialPage,
   canReadPatients,
+  dashboard,
 }: {
   session: HomeSession;
   initialPage: PageKey;
   canReadPatients: boolean;
+  dashboard: DashboardOverview | null;
 }) {
   const setSessionUser = useAppStore((state) => state.setSessionUser);
   const storePage = useAppStore((state) => state.currentPage);
@@ -78,16 +83,22 @@ export default function HomeClient({
   const currentPage = pageInitialized ? storePage : initialPage;
 
   return (
-    <AppShell>
-      <PageRouter page={currentPage} />
+    <AppShell enabledModules={session.modules}>
+      <PageRouter page={currentPage} dashboard={dashboard} />
     </AppShell>
   );
 }
 
-function PageRouter({ page }: { page: PageKey }) {
+function PageRouter({
+  page,
+  dashboard,
+}: {
+  page: PageKey;
+  dashboard: DashboardOverview | null;
+}) {
   switch (page) {
     case "dashboard":
-      return <Dashboard />;
+      return <Dashboard data={dashboard} />;
     case "patients":
       return <Patients />;
     case "opd":
@@ -144,6 +155,6 @@ function PageRouter({ page }: { page: PageKey }) {
         </div>
       );
     default:
-      return <Dashboard />;
+      return <Dashboard data={dashboard} />;
   }
 }

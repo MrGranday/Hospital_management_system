@@ -57,6 +57,13 @@ export const hospitalCreateSchema = z
 
 export type HospitalCreateInput = z.infer<typeof hospitalCreateSchema>;
 
+export const hospitalAdminCreateSchema = z.object({
+  username: usernameSchema,
+  fullName: z.string().trim().min(2, "Enter the administrator's name.").max(120),
+});
+
+export type HospitalAdminCreateInput = z.infer<typeof hospitalAdminCreateSchema>;
+
 export const hospitalStatusSchema = z.enum(["active", "suspended", "archived"]);
 
 export const hospitalStatusChangeSchema = z.object({

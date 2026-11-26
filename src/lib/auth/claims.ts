@@ -3,6 +3,7 @@ export type SessionClaims = {
   hospitalId: string | null;
   role: string;
   permissions: readonly string[];
+  modules: readonly string[];
   mustChangePassword: boolean;
   username: string;
   aal: string | null;
@@ -36,6 +37,7 @@ export function parseSessionClaims(claims: unknown): SessionClaims | null {
     hospitalId,
     role: readString(appMetadata.role) ?? "",
     permissions: readPermissions(appMetadata.permissions),
+    modules: readPermissions(appMetadata.modules),
     mustChangePassword: appMetadata.must_change_password === true,
     username,
     aal: readString(payload.aal),

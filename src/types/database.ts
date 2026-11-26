@@ -1467,8 +1467,14 @@ isOneToOne: false
         isOneToOne: true
         isSetofReturn: false
       } },
-"create_hospital":
+            "create_hospital":
 { Args: { "p_input": Json,"p_user_id": string }; Returns: string
+                           },
+"create_hospital_admin":
+{ Args: { "p_full_name": string,"p_hospital_id": string,"p_user_id": string,"p_username": string }; Returns: string
+                           },
+"hospital_dashboard_overview":
+{ Args: Record<PropertyKey, never>; Returns: Json
                            },
 "create_invoice":
 { Args: { "p_currency"?: string,"p_lines"?: Json,"p_patient_id": string,"p_status"?: string,"p_tax_minor"?: number }; Returns: string
