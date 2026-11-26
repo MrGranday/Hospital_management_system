@@ -1,58 +1,44 @@
 "use client";
 
-import { motion } from "framer-motion";
+import { useRouter } from "next/navigation";
 import {
-  TrendingUp,
-  TrendingDown,
-  Users,
-  Activity,
-  Wallet,
-  Receipt,
-  AlertTriangle,
-  BedDouble,
-  Clock,
-  ChevronRight,
-  Stethoscope,
   ArrowRight,
+  Boxes,
+  CalendarPlus,
+  Clock,
+  FlaskConical,
+  Pill,
+  Receipt,
+  RefreshCw,
+  Stethoscope,
+  UserCog,
+  Users,
+  Wallet,
 } from "lucide-react";
-import {
-  AreaChart,
-  Area,
-  XAxis,
-  YAxis,
-  CartesianGrid,
-  Tooltip,
-  ResponsiveContainer,
-  PieChart,
-  Pie,
-  Cell,
-  BarChart,
-  Bar,
-  RadialBarChart,
-  RadialBar,
-  PolarAngleAxis,
-} from "recharts";
-import { Card } from "@/components/ui/card";
+
 import { Button } from "@/components/ui/button";
-import { KpiCard, SectionHeader, StatusPill, ColorAvatar } from "@/components/shared/ui-bits";
-import {
-  DASHBOARD_STATS,
-  REVENUE_TREND,
-  REVENUE_BY_DEPARTMENT,
-  PATIENT_FLOW,
-  BED_OCCUPANCY,
-  STAFF_SUMMARY,
-  OPD_VISITS,
-  KPI_SPARKLINES,
-} from "@/_legacy/mock-data/data";
-import { useAppStore } from "@/store/app-store";
+import { Card } from "@/components/ui/card";
+import { KpiCard } from "@/components/shared/ui-bits";
+import type { DashboardOverview } from "@/server/dashboard/overview";
+import { useAppStore, type PageKey } from "@/store/app-store";
 
-const fmt = (n: number, currency = "AFN") => `${currency} ${Math.round(n).toLocaleString()}`;
-const fmtCompact = (n: number) =>
-  n >= 1000 ? `${(n / 1000).toFixed(1)}k` : n.toLocaleString();
-const fmtUSD = (n: number) => `$${Math.round(n).toLocaleString()}`;
+function formatMoney(minor: number, currency: string): string {
+  return new Intl.NumberFormat("en-US", {
+    style: "currency",
+    currency,
+    maximumFractionDigits: 2,
+  }).format(minor / 100);
+}
 
-export default function Dashboard() {
+function formatMinutes(minutes: number): string {
+  if (minutes < 60) return `${minutes} min`;
+  const hours = Math.floor(minutes / 60);
+  const remainder = minutes % 60;
+  return remainder === 0 ? `${hours} hr` : `${hours} hr ${remainder} min`;
+}
+
+export default function Dashboard({ data }: { data: DashboardOverview | null }) {
+  const router = useRouter();
   const { setPage, user } = useAppStore();
   const dateLine = new Date().toLocaleDateString("en-US", {
     weekday: "long",
@@ -61,422 +47,403 @@ export default function Dashboard() {
     day: "numeric",
   });
 
+  if (!data) {
+    return (
+      <div className="space-y-6">
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-wider text-brand-600">
+            Hospital dashboard
+          </p>
+          <h1 className="mt-1 text-2xl font-bold tracking-tight text-foreground md:text-3xl">
+            Good day, {user?.name?.split(" ").slice(-1)[0] || "there"}.
+          </h1>
+          <p className="mt-1 text-sm text-muted-foreground">{dateLine}</p>
+        </div>
+        <Card className="rounded-xl border-dashed border-border p-10 text-center">
+          <p className="text-sm font-medium text-foreground">Dashboard data is unavailable</p>
+          <p className="mt-1 text-xs text-muted-foreground">
+            Your role may not include dashboard access, or the hospital has no enabled modules.
+          </p>
+        </Card>
+      </div>
+    );
+  }
+
+  const currency = data.hospital.currency;
+  const money = (value: number) => formatMoney(value, currency);
+
+  const kpis: Array<{
+    label: string;
+    value: number;
+    format?: (value: number) => string;
+    icon: React.ElementType;
+    accent: "brand" | "emerald" | "rose" | "amber" | "violet" | "blue";
+    sub?: string;
+    page?: PageKey;
+  }> = [];
+
+  if (data.reception) {
+    kpis.push({
+      label: "Patients today",
+      value: data.reception.patientsToday,
+      icon: Users,
+      accent: "violet",
+      sub: `${data.reception.patientsTotal.toLocaleString()} total patients`,
+      page: "patients",
+    });
+    kpis.push({
+      label: "Appointments today",
+      value: data.reception.appointmentsToday,
+      icon: CalendarPlus,
+      accent: "brand",
+      sub: `${data.reception.queueLength} in queue`,
+      page: "appointments",
+    });
+  }
+
+  if (data.opd) {
+    kpis.push({
+      label: "OPD visits today",
+      value: data.opd.visitsToday,
+      icon: Stethoscope,
+      accent: "blue",
+      sub: `${data.opd.waitingNow} waiting`,
+      page: "opd",
+    });
+  }
+
+  if (data.lab) {
+    kpis.push({
+      label: "Lab pending",
+      value: data.lab.pending,
+      icon: FlaskConical,
+      accent: "amber",
+      sub: `${data.lab.inProgress} in progress`,
+      page: "lab",
+    });
+  }
+
+  if (data.pharmacy) {
+    kpis.push({
+      label: "Prescriptions waiting",
+      value: data.pharmacy.prescriptionsWaiting,
+      icon: Pill,
+      accent: "rose",
+      sub: `${data.pharmacy.outOfStockCount} items out of stock`,
+      page: "pharmacy",
+    });
+  }
+
+  if (data.finance) {
+    kpis.push({
+      label: "Revenue today",
+      value: data.finance.revenueTodayMinor,
+      format: money,
+      icon: Wallet,
+      accent: "emerald",
+      sub: `${money(data.finance.revenueMonthMinor)} this month`,
+      page: "finance",
+    });
+  }
+
+  if (data.inventory) {
+    kpis.push({
+      label: "Open purchase orders",
+      value: data.inventory.openPurchaseOrders,
+      icon: Boxes,
+      accent: "amber",
+      sub: `${data.inventory.outOfStockItems} items out of stock`,
+      page: "inventory",
+    });
+  }
+
+  if (data.hr) {
+    kpis.push({
+      label: "Staff on record",
+      value: data.hr.staffCount,
+      icon: UserCog,
+      accent: "brand",
+      sub: `${data.hr.onLeaveToday} on leave today`,
+      page: "hr",
+    });
+  }
+
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <div className="flex items-center gap-2 mb-1">
-            <span className="text-xs font-semibold text-brand-600 uppercase tracking-wider">Operations Dashboard</span>
-          </div>
-          <h1 className="text-2xl md:text-3xl font-bold tracking-tight text-foreground">
-            Good morning, {user?.name?.split(" ").slice(-1)[0] || "Doctor"}.
+          <p className="text-xs font-semibold uppercase tracking-wider text-brand-600">
+            Hospital dashboard
+          </p>
+          <h1 className="mt-1 text-2xl font-bold tracking-tight text-foreground md:text-3xl">
+            Good day, {user?.name?.split(" ").slice(-1)[0] || "there"}.
           </h1>
-          <p className="text-sm text-muted-foreground mt-1">{dateLine} · San Francisco Medical Center</p>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {dateLine} · {data.hospital.name}
+          </p>
         </div>
         <div className="flex items-center gap-2">
-          <Button variant="outline" size="sm" className="h-9" onClick={() => setPage("reports")}>
-            View Reports
+          <Button variant="outline" size="sm" className="h-9" onClick={() => router.refresh()}>
+            <RefreshCw className="mr-1.5 h-4 w-4" />
+            Refresh
           </Button>
-          <Button size="sm" className="h-9 bg-brand-600 hover:bg-brand-700 shadow-blue-glow" onClick={() => setPage("opd")}>
-            <Stethoscope className="h-4 w-4 mr-1.5" />
-            Open OPD Queue
-          </Button>
-        </div>
-      </div>
-
-      {/* Top KPI row with sparklines */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-        <KpiCard
-          label="Monthly Revenue"
-          value={DASHBOARD_STATS.monthlyRevenue}
-          format={(v) => fmtUSD(v)}
-          icon={TrendingUp}
-          accent="brand"
-          delta="+8.2%"
-          deltaType="up"
-          sub="vs last month"
-          sparkline={KPI_SPARKLINES.revenue}
-          delay={0}
-        />
-        <KpiCard
-          label="Monthly Expense"
-          value={DASHBOARD_STATS.monthlyExpense}
-          format={(v) => fmtUSD(v)}
-          icon={TrendingDown}
-          accent="rose"
-          delta="+5.1%"
-          deltaType="up"
-          sub="vs last month"
-          sparkline={KPI_SPARKLINES.expense}
-          delay={0.06}
-        />
-        <KpiCard
-          label="Net Income"
-          value={DASHBOARD_STATS.netIncome}
-          format={(v) => fmtUSD(v)}
-          icon={Wallet}
-          accent="emerald"
-          delta={`${DASHBOARD_STATS.profitMargin}% margin`}
-          deltaType="up"
-          sparkline={KPI_SPARKLINES.revenue}
-          delay={0.12}
-        />
-        <KpiCard
-          label="Total Patients"
-          value={DASHBOARD_STATS.totalPatients}
-          icon={Users}
-          accent="violet"
-          delta={`+${DASHBOARD_STATS.newThisMonth} new`}
-          deltaType="up"
-          sub="this month"
-          sparkline={KPI_SPARKLINES.patients}
-          delay={0.18}
-        />
-      </div>
-
-      {/* Operational KPIs */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <KpiCard
-          label="Visits Today"
-          value={DASHBOARD_STATS.visitsToday}
-          icon={Activity}
-          accent="brand"
-          sub={`${DASHBOARD_STATS.waitingNow} in queue`}
-          sparkline={KPI_SPARKLINES.visits}
-          delay={0.05}
-        />
-        <KpiCard
-          label="Collected Today"
-          value={DASHBOARD_STATS.collectedToday}
-          format={(v) => fmtUSD(v)}
-          icon={Receipt}
-          accent="emerald"
-          delta="+12%"
-          deltaType="up"
-          sparkline={KPI_SPARKLINES.collection}
-          delay={0.11}
-        />
-        <KpiCard
-          label="Unpaid Bills"
-          value={DASHBOARD_STATS.unpaidBillsToday}
-          icon={AlertTriangle}
-          accent="amber"
-          sparkline={KPI_SPARKLINES.lowStock}
-          delay={0.17}
-        />
-        <KpiCard
-          label="Bed Occupancy"
-          value={Math.round(DASHBOARD_STATS.bedOccupancy * 100)}
-          format={(v) => `${v}%`}
-          icon={BedDouble}
-          accent="blue"
-          sub={`${DASHBOARD_STATS.occupiedBeds}/${DASHBOARD_STATS.totalBeds} beds`}
-          sparkline={KPI_SPARKLINES.beds}
-          delay={0.23}
-        />
-      </div>
-
-      {/* Charts row */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-        {/* Revenue trend - large */}
-        <Card className="lg:col-span-2 border-border/60 shadow-soft rounded-xl p-5">
-          <div className="flex items-start justify-between mb-4">
-            <div>
-              <h3 className="font-semibold text-foreground">Revenue & Expense Trend</h3>
-              <p className="text-xs text-muted-foreground mt-0.5">Last 7 months performance</p>
-            </div>
-            <div className="flex items-center gap-3">
-              <Legend2 color="oklch(0.535 0.195 245)" label="Revenue" />
-              <Legend2 color="oklch(0.65 0.200 15)" label="Expense" />
-            </div>
-          </div>
-          <div className="h-[280px] -mx-2">
-            <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={REVENUE_TREND} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
-                <defs>
-                  <linearGradient id="revGrad" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="oklch(0.535 0.195 245)" stopOpacity={0.4} />
-                    <stop offset="100%" stopColor="oklch(0.535 0.195 245)" stopOpacity={0} />
-                  </linearGradient>
-                  <linearGradient id="expGrad" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="oklch(0.65 0.200 15)" stopOpacity={0.3} />
-                    <stop offset="100%" stopColor="oklch(0.65 0.200 15)" stopOpacity={0} />
-                  </linearGradient>
-                </defs>
-                <CartesianGrid strokeDasharray="3 3" stroke="oklch(0.92 0.008 255)" vertical={false} />
-                <XAxis
-                  dataKey="month"
-                  stroke="oklch(0.55 0.02 260)"
-                  fontSize={11}
-                  tickLine={false}
-                  axisLine={false}
-                />
-                <YAxis
-                  stroke="oklch(0.55 0.02 260)"
-                  fontSize={11}
-                  tickLine={false}
-                  axisLine={false}
-                  tickFormatter={(v) => `$${(v / 1000).toFixed(0)}k`}
-                />
-                <Tooltip
-                  contentStyle={{
-                    background: "white",
-                    border: "1px solid oklch(0.92 0.008 255)",
-                    borderRadius: "0.75rem",
-                    boxShadow: "0 8px 24px -4px oklch(0.30 0.04 260 / 0.12)",
-                    fontSize: "12px",
-                  }}
-                  formatter={(v: number) => fmtUSD(v)}
-                />
-                <Area
-                  type="monotone"
-                  dataKey="revenue"
-                  stroke="oklch(0.535 0.195 245)"
-                  strokeWidth={2.5}
-                  fill="url(#revGrad)"
-                  dot={{ r: 0 }}
-                  activeDot={{ r: 5, fill: "oklch(0.535 0.195 245)", strokeWidth: 2, stroke: "white" }}
-                />
-                <Area
-                  type="monotone"
-                  dataKey="expense"
-                  stroke="oklch(0.65 0.200 15)"
-                  strokeWidth={2.5}
-                  fill="url(#expGrad)"
-                  dot={{ r: 0 }}
-                  activeDot={{ r: 5, fill: "oklch(0.65 0.200 15)", strokeWidth: 2, stroke: "white" }}
-                />
-              </AreaChart>
-            </ResponsiveContainer>
-          </div>
-        </Card>
-
-        {/* Department pie + radial gauge */}
-        <div className="space-y-4">
-          <Card className="border-border/60 shadow-soft rounded-xl p-5">
-            <div className="flex items-start justify-between mb-4">
-              <div>
-                <h3 className="font-semibold text-foreground text-sm">Revenue by Department</h3>
-                <p className="text-xs text-muted-foreground mt-0.5">This month</p>
-              </div>
-            </div>
-            <div className="h-[180px]">
-              <ResponsiveContainer width="100%" height="100%">
-                <PieChart>
-                  <Pie
-                    data={REVENUE_BY_DEPARTMENT}
-                    dataKey="value"
-                    nameKey="name"
-                    innerRadius={50}
-                    outerRadius={75}
-                    paddingAngle={3}
-                    stroke="none"
-                  >
-                    {REVENUE_BY_DEPARTMENT.map((entry) => (
-                      <Cell key={entry.name} fill={entry.color} />
-                    ))}
-                  </Pie>
-                  <Tooltip
-                    contentStyle={{
-                      background: "white",
-                      border: "1px solid oklch(0.92 0.008 255)",
-                      borderRadius: "0.5rem",
-                      fontSize: "12px",
-                    }}
-                    formatter={(v: number) => fmtUSD(v)}
-                  />
-                </PieChart>
-              </ResponsiveContainer>
-            </div>
-            <div className="space-y-1.5 mt-3">
-              {REVENUE_BY_DEPARTMENT.slice(0, 4).map((d) => (
-                <div key={d.name} className="flex items-center justify-between text-xs">
-                  <div className="flex items-center gap-2">
-                    <span className="w-2.5 h-2.5 rounded-full" style={{ background: d.color }} />
-                    <span className="text-muted-foreground">{d.name}</span>
-                  </div>
-                  <span className="font-semibold tabular-nums">{fmtCompact(d.value)}</span>
-                </div>
-              ))}
-            </div>
-          </Card>
-        </div>
-      </div>
-
-      {/* Lower row */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-        {/* Today's OPD queue */}
-        <Card className="lg:col-span-2 border-border/60 shadow-soft rounded-xl p-5">
-          <div className="flex items-start justify-between mb-4">
-            <div>
-              <h3 className="font-semibold text-foreground">Today&apos;s OPD Queue</h3>
-              <p className="text-xs text-muted-foreground mt-0.5">Patient flow for today</p>
-            </div>
-            <Button variant="ghost" size="sm" className="h-8 text-xs text-brand-600 hover:text-brand-700" onClick={() => setPage("opd")}>
-              View all <ArrowRight className="h-3 w-3 ml-1" />
+          {data.opd ? (
+            <Button
+              size="sm"
+              className="h-9 bg-brand-600 shadow-blue-glow hover:bg-brand-700"
+              onClick={() => setPage("opd")}
+            >
+              <Stethoscope className="mr-1.5 h-4 w-4" />
+              Open OPD queue
             </Button>
-          </div>
-          <div className="space-y-1.5">
-            {OPD_VISITS.slice(0, 5).map((visit, i) => {
-              const statusInfo = getVisitStatusInfo(visit.status);
-              const priorityColor =
-                visit.priority === "emergency" ? "border-l-rose-500" :
-                visit.priority === "urgent" ? "border-l-amber-500" :
-                "border-l-brand-500";
-              return (
-                <motion.button
-                  key={visit.id}
-                  initial={{ opacity: 0, x: -8 }}
-                  animate={{ opacity: 1, x: 0 }}
-                  transition={{ duration: 0.3, delay: 0.05 * i }}
-                  onClick={() => setPage("opd", visit.id)}
-                  className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg border border-l-4 ${priorityColor} border-border/60 bg-card hover:bg-accent/40 transition-colors text-left`}
-                >
-                  <ColorAvatar name={visit.patientName} color={visit.avatarColor} size="sm" />
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-2">
-                      <p className="text-sm font-medium text-foreground truncate">{visit.patientName}</p>
-                      <span className="text-[10px] text-muted-foreground font-mono">{visit.mrn}</span>
-                    </div>
-                    <p className="text-xs text-muted-foreground truncate mt-0.5">
-                      {visit.reason}
-                    </p>
-                  </div>
-                  <div className="hidden sm:flex flex-col items-end gap-1">
-                    <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                      <Clock className="h-3 w-3" />
-                      <span className="tabular-nums">{visit.checkInTime}</span>
-                    </div>
-                    <span className="text-[10px] text-muted-foreground">{visit.doctorName.split(" ").slice(-1)[0]}</span>
-                  </div>
-                  <StatusPill status={statusInfo.status}>{statusInfo.label}</StatusPill>
-                  <ChevronRight className="h-4 w-4 text-muted-foreground/50" />
-                </motion.button>
-              );
-            })}
-          </div>
-        </Card>
-
-        {/* Patient flow + staff */}
-        <div className="space-y-4">
-          <Card className="border-border/60 shadow-soft rounded-xl p-5">
-            <div className="flex items-start justify-between mb-3">
-              <div>
-                <h3 className="font-semibold text-foreground text-sm">Patient Flow Today</h3>
-                <p className="text-[11px] text-muted-foreground mt-0.5">Hourly check-ins</p>
-              </div>
-            </div>
-            <div className="h-[120px] -mx-2">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={PATIENT_FLOW} margin={{ top: 4, right: 4, left: 0, bottom: 0 }}>
-                  <defs>
-                    <linearGradient id="flowGrad" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor="oklch(0.535 0.195 245)" stopOpacity={1} />
-                      <stop offset="100%" stopColor="oklch(0.685 0.150 256)" stopOpacity={0.6} />
-                    </linearGradient>
-                  </defs>
-                  <XAxis dataKey="hour" stroke="oklch(0.55 0.02 260)" fontSize={10} tickLine={false} axisLine={false} />
-                  <Tooltip
-                    cursor={{ fill: "oklch(0.96 0.012 255)" }}
-                    contentStyle={{
-                      background: "white",
-                      border: "1px solid oklch(0.92 0.008 255)",
-                      borderRadius: "0.5rem",
-                      fontSize: "12px",
-                    }}
-                  />
-                  <Bar dataKey="value" fill="url(#flowGrad)" radius={[6, 6, 0, 0]} barSize={26} />
-                </BarChart>
-              </ResponsiveContainer>
-            </div>
-          </Card>
-
-          <Card className="border-border/60 shadow-soft rounded-xl p-5">
-            <h3 className="font-semibold text-foreground text-sm mb-3">Staff on Duty</h3>
-            <div className="grid grid-cols-3 gap-2">
-              {STAFF_SUMMARY.map((s) => (
-                <div key={s.role} className="text-center p-2 rounded-lg bg-accent/30">
-                  <p className="text-lg font-bold tabular-nums" style={{ color: s.color }}>{s.count}</p>
-                  <p className="text-[10px] text-muted-foreground mt-0.5 leading-tight">{s.role}</p>
-                </div>
-              ))}
-            </div>
-          </Card>
+          ) : null}
         </div>
       </div>
 
-      {/* Bed occupancy row */}
-      <Card className="border-border/60 shadow-soft rounded-xl p-5">
-        <SectionHeader
-          title="Bed Occupancy by Ward"
-          subtitle="Real-time bed availability across all wards"
-          action={
-            <Button variant="outline" size="sm" className="h-8" onClick={() => setPage("ipd")}>
-              <BedDouble className="h-4 w-4 mr-1.5" />
-              Manage IPD
-            </Button>
-          }
-        />
-        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
-          {BED_OCCUPANCY.map((ward, i) => {
-            const pct = (ward.occupied / ward.total) * 100;
-            const tone = pct >= 90 ? "rose" : pct >= 70 ? "amber" : "emerald";
-            const barColor =
-              tone === "rose" ? "bg-rose-500" :
-              tone === "amber" ? "bg-amber-500" :
-              "bg-emerald-500";
-            return (
-              <motion.div
-                key={ward.ward}
-                initial={{ opacity: 0, y: 6 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.3, delay: 0.05 * i }}
-                className="p-3 rounded-lg border border-border/60 bg-accent/20"
-              >
-                <p className="text-xs font-semibold text-foreground truncate">{ward.ward}</p>
-                <div className="flex items-baseline gap-1 mt-1">
-                  <p className="text-xl font-bold tabular-nums">{ward.occupied}</p>
-                  <p className="text-xs text-muted-foreground">/ {ward.total}</p>
-                </div>
-                <div className="h-1.5 rounded-full bg-muted mt-2 overflow-hidden">
-                  <motion.div
-                    initial={{ width: 0 }}
-                    animate={{ width: `${pct}%` }}
-                    transition={{ duration: 0.6, delay: 0.1 + 0.05 * i, ease: [0.22, 1, 0.36, 1] }}
-                    className={`h-full ${barColor} rounded-full`}
-                  />
-                </div>
-                <p className="text-[10px] text-muted-foreground mt-1">{Math.round(pct)}% occupied</p>
-              </motion.div>
-            );
-          })}
+      {kpis.length > 0 ? (
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          {kpis.map((kpi, index) => (
+            <button
+              key={kpi.label}
+              type="button"
+              onClick={() => {
+                if (kpi.page) setPage(kpi.page);
+              }}
+              className="text-left"
+            >
+              <KpiCard
+                label={kpi.label}
+                value={kpi.value}
+                format={kpi.format}
+                icon={kpi.icon}
+                accent={kpi.accent}
+                sub={kpi.sub}
+                delay={index * 0.04}
+              />
+            </button>
+          ))}
         </div>
-      </Card>
+      ) : (
+        <Card className="rounded-xl border-dashed border-border p-8 text-center">
+          <p className="text-sm text-muted-foreground">
+            No dashboard widgets are available for your role in the enabled modules.
+          </p>
+        </Card>
+      )}
+
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        {data.reception ? (
+          <ModuleCard
+            title="Reception"
+            subtitle="Patient registration and front desk"
+            icon={Users}
+            action={() => setPage("patients")}
+          >
+            <Metric label="Patients today" value={data.reception.patientsToday} />
+            <Metric label="This month" value={data.reception.patientsMonth} />
+            <Metric label="Appointments today" value={data.reception.appointmentsToday} />
+            <Metric label="Queue length" value={data.reception.queueLength} />
+            <Metric
+              label="Average wait"
+              value={formatMinutes(data.reception.averageWaitMinutes)}
+            />
+          </ModuleCard>
+        ) : null}
+
+        {data.opd ? (
+          <ModuleCard
+            title="OPD"
+            subtitle="Outpatient visits and consultation flow"
+            icon={Stethoscope}
+            action={() => setPage("opd")}
+          >
+            <Metric label="Visits today" value={data.opd.visitsToday} />
+            <Metric label="Waiting now" value={data.opd.waitingNow} />
+            <Metric label="Completed today" value={data.opd.completedToday} />
+            {data.opd.topDiagnoses.length > 0 ? (
+              <div className="col-span-2 mt-2">
+                <p className="text-xs font-medium text-muted-foreground">Top diagnoses, last 30 days</p>
+                <div className="mt-2 space-y-2">
+                  {data.opd.topDiagnoses.map((diagnosis) => (
+                    <div key={diagnosis.description} className="flex items-center justify-between gap-3">
+                      <span className="truncate text-xs text-foreground">{diagnosis.description}</span>
+                      <span className="text-xs font-semibold tabular-nums text-muted-foreground">
+                        {diagnosis.count}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ) : null}
+          </ModuleCard>
+        ) : null}
+
+        {data.lab ? (
+          <ModuleCard
+            title="Laboratory"
+            subtitle="Worklist and result turnaround"
+            icon={FlaskConical}
+            action={() => setPage("lab")}
+          >
+            <Metric label="Pending" value={data.lab.pending} />
+            <Metric label="In progress" value={data.lab.inProgress} />
+            <Metric label="Completed today" value={data.lab.completedToday} />
+            <Metric
+              label="Critical alerts"
+              value={data.lab.criticalAlerts}
+              tone={data.lab.criticalAlerts > 0 ? "danger" : "default"}
+            />
+            <Metric
+              label="Average turnaround"
+              value={formatMinutes(data.lab.averageTurnaroundMinutes)}
+            />
+          </ModuleCard>
+        ) : null}
+
+        {data.pharmacy ? (
+          <ModuleCard
+            title="Pharmacy"
+            subtitle="Dispensing and stock health"
+            icon={Pill}
+            action={() => setPage("pharmacy")}
+          >
+            <Metric label="Prescriptions waiting" value={data.pharmacy.prescriptionsWaiting} />
+            <Metric
+              label="Out of stock"
+              value={data.pharmacy.outOfStockCount}
+              tone={data.pharmacy.outOfStockCount > 0 ? "warning" : "default"}
+            />
+            <Metric
+              label="Expiring in 30 days"
+              value={data.pharmacy.expiringSoonCount}
+              tone={data.pharmacy.expiringSoonCount > 0 ? "warning" : "default"}
+            />
+            <Metric label="Stock value" value={money(data.pharmacy.stockValueMinor)} />
+          </ModuleCard>
+        ) : null}
+
+        {data.inventory ? (
+          <ModuleCard
+            title="Inventory"
+            subtitle="Stock availability and purchasing"
+            icon={Boxes}
+            action={() => setPage("inventory")}
+          >
+            <Metric label="Out of stock items" value={data.inventory.outOfStockItems} />
+            <Metric label="Open purchase orders" value={data.inventory.openPurchaseOrders} />
+            <Metric label="Receipts, last 7 days" value={data.inventory.recentReceipts} />
+          </ModuleCard>
+        ) : null}
+
+        {data.finance ? (
+          <ModuleCard
+            title="Finance"
+            subtitle="Collections and outstanding balances"
+            icon={Receipt}
+            action={() => setPage("finance")}
+          >
+            <Metric label="Revenue today" value={money(data.finance.revenueTodayMinor)} />
+            <Metric label="Cash collected today" value={money(data.finance.cashCollectedTodayMinor)} />
+            <Metric label="Revenue this month" value={money(data.finance.revenueMonthMinor)} />
+            <Metric label="Outstanding" value={money(data.finance.outstandingTotalMinor)} />
+          </ModuleCard>
+        ) : null}
+
+        {data.hr ? (
+          <ModuleCard
+            title="Human resources"
+            subtitle="Staff presence and leave"
+            icon={UserCog}
+            action={() => setPage("hr")}
+          >
+            <Metric label="Active staff" value={data.hr.staffCount} />
+            <Metric label="On leave today" value={data.hr.onLeaveToday} />
+            <Metric label="Attendance today" value={`${data.hr.attendanceRate}%`} />
+          </ModuleCard>
+        ) : null}
+      </div>
+
+      <div className="flex flex-col gap-3 rounded-xl border border-border bg-card p-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex items-center gap-2 text-xs text-muted-foreground">
+          <Clock className="h-4 w-4" />
+          Snapshot generated{" "}
+          {new Intl.DateTimeFormat("en-US", {
+            dateStyle: "medium",
+            timeStyle: "short",
+            timeZone: data.hospital.timezone,
+          }).format(new Date(data.generatedAt))}
+        </div>
+        <p className="text-xs text-muted-foreground">
+          Counts are limited to this hospital and the modules enabled for it.
+        </p>
+      </div>
     </div>
   );
 }
 
-function Legend2({ color, label }: { color: string; label: string }) {
+function ModuleCard({
+  title,
+  subtitle,
+  icon: Icon,
+  action,
+  children,
+}: {
+  title: string;
+  subtitle: string;
+  icon: React.ElementType;
+  action: () => void;
+  children: React.ReactNode;
+}) {
   return (
-    <div className="flex items-center gap-1.5">
-      <span className="w-2.5 h-2.5 rounded-sm" style={{ background: color }} />
-      <span className="text-xs text-muted-foreground">{label}</span>
-    </div>
+    <Card className="rounded-xl border-border/60 p-5 shadow-soft">
+      <div className="mb-4 flex items-start justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-brand-50 text-brand-600">
+            <Icon className="h-4 w-4" />
+          </div>
+          <div>
+            <h2 className="text-sm font-semibold text-foreground">{title}</h2>
+            <p className="text-xs text-muted-foreground">{subtitle}</p>
+          </div>
+        </div>
+        <Button
+          variant="ghost"
+          size="sm"
+          className="h-8 text-xs text-brand-600 hover:text-brand-700"
+          onClick={action}
+        >
+          Open <ArrowRight className="ml-1 h-3 w-3" />
+        </Button>
+      </div>
+      <div className="grid grid-cols-2 gap-3">{children}</div>
+    </Card>
   );
 }
 
-function getVisitStatusInfo(status: string): { status: "success" | "warning" | "danger" | "info" | "neutral"; label: string } {
-  switch (status) {
-    case "in_consultation":
-      return { status: "info", label: "In Consult" };
-    case "vitals_done":
-      return { status: "warning", label: "Vitals Done" };
-    case "waiting":
-      return { status: "neutral", label: "Waiting" };
-    case "completed":
-      return { status: "success", label: "Completed" };
-    default:
-      return { status: "neutral", label: status };
-  }
+function Metric({
+  label,
+  value,
+  tone = "default",
+}: {
+  label: string;
+  value: number | string;
+  tone?: "default" | "warning" | "danger";
+}) {
+  const toneClass =
+    tone === "danger"
+      ? "text-rose-600"
+      : tone === "warning"
+        ? "text-amber-600"
+        : "text-foreground";
+
+  return (
+    <div className="rounded-lg border border-border/60 bg-accent/20 p-3">
+      <p className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
+        {label}
+      </p>
+      <p className={`mt-1 text-lg font-bold tabular-nums ${toneClass}`}>
+        {typeof value === "number" ? value.toLocaleString() : value}
+      </p>
+    </div>
+  );
 }

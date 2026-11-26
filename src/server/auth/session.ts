@@ -8,6 +8,7 @@ export type AuthContext = {
   hospitalId: string | null;
   role: string;
   permissions: readonly string[];
+  modules: readonly string[];
   mustChangePassword: boolean;
   username: string;
   fullName: string;
@@ -34,6 +35,7 @@ export async function getAuthContext(): Promise<AuthContext | null> {
     hospitalId: claims.hospitalId,
     role: claims.role,
     permissions: claims.permissions,
+    modules: claims.modules,
     mustChangePassword: profile?.must_change_password ?? claims.mustChangePassword,
     username: profile?.username ?? claims.username,
     fullName: profile?.full_name ?? claims.username,

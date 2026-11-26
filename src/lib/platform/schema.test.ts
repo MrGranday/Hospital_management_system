@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import { hospitalCreateSchema, hospitalStatusChangeSchema } from "@/lib/platform/schema";
+import {
+  hospitalAdminCreateSchema,
+  hospitalCreateSchema,
+  hospitalStatusChangeSchema,
+} from "@/lib/platform/schema";
 
 const validInput = {
   code: "alnoor",
@@ -67,6 +71,29 @@ describe("hospitalCreateSchema", () => {
 
   it("rejects an invalid phone number", () => {
     expect(hospitalCreateSchema.safeParse({ ...validInput, phone: "abc" }).success).toBe(false);
+  });
+});
+
+describe("hospitalAdminCreateSchema", () => {
+  it("accepts a valid additional administrator", () => {
+    const parsed = hospitalAdminCreateSchema.safeParse({
+      username: "dr.sara",
+      fullName: "Dr Sara Hassan",
+    });
+    expect(parsed.success).toBe(true);
+  });
+
+  it("rejects an invalid username", () => {
+    expect(
+      hospitalAdminCreateSchema.safeParse({ username: "Dr Sara", fullName: "Sara Hassan" })
+        .success,
+    ).toBe(false);
+  });
+
+  it("rejects a missing full name", () => {
+    expect(
+      hospitalAdminCreateSchema.safeParse({ username: "sara", fullName: " " }).success,
+    ).toBe(false);
   });
 });
 

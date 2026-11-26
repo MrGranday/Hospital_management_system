@@ -5,11 +5,13 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 
 import {
+  hospitalAdminCreateSchema,
   hospitalCreateSchema,
   hospitalStatusChangeSchema,
 } from "@/lib/platform/schema";
 import { getSuperAdminContext } from "@/server/platform/guard";
 import {
+  createHospitalAdmin,
   provisionHospital,
   resetHospitalAdminPassword,
   setHospitalStatus,
@@ -158,4 +160,37 @@ export async function resetAdminPasswordAction(
   revalidatePath("/platform/audit");
 
   return { reset: { username: result.username, tempPassword: result.tempPassword } };
+}
+
+export type CreateAdminState =
+  | { error: string }
+  | { created: { username: string; tempPassword: string } }
+  | undefined;
+
+export async function createHospitalAdminAction(
+  _previous: CreateAdminState,
+  formData: FormData,
+): Promise<CreateAdminState> {
+  const context = await getSuperAdminContext();
+  if (!context) return { error: NOT_AUTHORIZED };
+
+  const hospitalId = z.string().uuid().safeParse(formData.get("hospitalId"));
+  if (!hospitalId.success) return { error: "Unknown hospital." };
+
+  const parsed = hospitalAdminCreateSchema.safeParse({
+    username: formData.get("username"),
+    fullName: formData.get("fullName"),
+  });
+  if (!parsed.success) {
+    return { error: parsed.error.issues[0]?.message ?? "Check the administrator details." };
+  }
+
+  const result = await createHospitalAdmin(hospitalId.data, parsed.data);
+  if (!result.ok) return { error: result.error };
+
+  revalidatePath(`/platform/hospitals/${hospitalId.data}`);
+  revalidatePath("/platform");
+  revalidatePath("/platform/audit");
+
+  return { created: { username: result.username, tempPassword: result.tempPassword } };
 }

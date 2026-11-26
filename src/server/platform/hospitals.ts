@@ -59,6 +59,22 @@ export type ResetPasswordResult =
   | { ok: true; username: string; tempPassword: string }
   | { ok: false; error: string };
 
+export type CreateHospitalAdminResult =
+  | { ok: true; username: string; tempPassword: string }
+  | { ok: false; error: string };
+
+export type SupportSession = {
+  id: string;
+  mode: "view" | "act";
+  status: "requested" | "approved" | "active" | "denied" | "ended" | "expired";
+  reason: string;
+  requested_at: string;
+  starts_at: string | null;
+  expires_at: string;
+  ended_at: string | null;
+  super_admin_name: string;
+};
+
 export type PlatformAuditEvent = {
   id: string | number;
   occurred_at: string;
@@ -103,7 +119,7 @@ function generateTempPassword(): string {
   return randomBytes(12).toString("base64url");
 }
 
-function mapProvisionError(message: string): string {
+function mapProvisionError(message: string, fallback = "Could not create hospital"): string {
   if (message.includes("hospital_code_exists")) {
     return "That hospital code is already in use.";
   }
@@ -119,6 +135,12 @@ function mapProvisionError(message: string): string {
   if (message.includes("hospital_name_invalid")) {
     return "Enter a hospital name between 2 and 120 characters.";
   }
+  if (message.includes("hospital_archived")) {
+    return "Archived hospitals cannot receive new administrators.";
+  }
+  if (message.includes("hospital_admin_role_missing")) {
+    return "This hospital does not have an administrator role.";
+  }
   if (message.includes("admin_username_invalid")) {
     return "Enter a valid administrator username.";
   }
@@ -131,7 +153,7 @@ function mapProvisionError(message: string): string {
   if (message.includes("not_super_admin")) {
     return "Super admin authentication required.";
   }
-  return `Could not create hospital: ${message}`;
+  return `${fallback}: ${message}`;
 }
 
 async function loadHospitalModules(
@@ -279,6 +301,54 @@ export async function getHospital(id: string): Promise<HospitalSummary | null> {
     users_count: userCounts.get(id) ?? 0,
     last_activity_at: lastActivity.get(id) ?? null,
   };
+}
+
+export async function listSupportSessions(hospitalId: string): Promise<SupportSession[]> {
+  const admin = createSupabaseAdminClient();
+  const { data, error } = await admin
+    .from("support_sessions")
+    .select(
+      "id, super_admin_id, mode, status, reason, requested_at, starts_at, expires_at, ended_at",
+    )
+    .eq("hospital_id", hospitalId)
+    .order("requested_at", { ascending: false })
+    .limit(50);
+
+  if (error) throw new Error(error.message);
+
+  const sessions = data ?? [];
+  const superAdminIds = [...new Set(sessions.map((session) => session.super_admin_id))];
+  const names = new Map<string, string>();
+
+  if (superAdminIds.length > 0) {
+    const { data: profiles, error: profileError } = await admin
+      .from("profiles")
+      .select("user_id, full_name")
+      .in("user_id", superAdminIds);
+    if (profileError) throw new Error(profileError.message);
+    for (const profile of profiles ?? []) {
+      names.set(profile.user_id, profile.full_name);
+    }
+  }
+
+  return sessions.map((session) => ({
+    id: session.id,
+    mode: session.mode === "act" ? "act" : "view",
+    status:
+      session.status === "requested" ||
+      session.status === "approved" ||
+      session.status === "active" ||
+      session.status === "denied" ||
+      session.status === "ended"
+        ? session.status
+        : "expired",
+    reason: session.reason,
+    requested_at: session.requested_at,
+    starts_at: session.starts_at,
+    expires_at: session.expires_at,
+    ended_at: session.ended_at,
+    super_admin_name: names.get(session.super_admin_id) ?? "Platform support",
+  }));
 }
 
 export async function listHospitalUsers(hospitalId: string): Promise<HospitalUser[]> {
@@ -653,4 +723,62 @@ export async function resetHospitalAdminPassword(
   });
 
   return { ok: true, username: profile.username, tempPassword };
+}
+
+export async function createHospitalAdmin(
+  hospitalId: string,
+  input: { username: string; fullName: string },
+): Promise<CreateHospitalAdminResult> {
+  const context = await getSuperAdminContext();
+  if (!context) {
+    return { ok: false, error: "Super admin authentication required." };
+  }
+
+  const hospital = await getHospital(hospitalId);
+  if (!hospital) return { ok: false, error: "Hospital not found." };
+  if (hospital.status === "archived") {
+    return { ok: false, error: "Archived hospitals cannot receive new administrators." };
+  }
+
+  const admin = createSupabaseAdminClient();
+  const tempPassword = generateTempPassword();
+  const email = toLoginIdentifier(hospital.code, input.username);
+
+  const { data: createdUser, error: userError } = await admin.auth.admin.createUser({
+    email,
+    password: tempPassword,
+    email_confirm: true,
+    user_metadata: {
+      full_name: input.fullName,
+      provisioned_by: context.userId,
+    },
+  });
+
+  if (userError || !createdUser.user) {
+    const message = userError?.message ?? "Could not create the administrator account.";
+    return { ok: false, error: mapProvisionError(message, "Could not create administrator") };
+  }
+
+  const createdUserId = createdUser.user.id;
+
+  try {
+    const supabase = await createSupabaseServerClient();
+    const { error } = await supabase.rpc("create_hospital_admin", {
+      p_hospital_id: hospitalId,
+      p_user_id: createdUserId,
+      p_username: input.username,
+      p_full_name: input.fullName,
+    });
+
+    if (error) {
+      await admin.auth.admin.deleteUser(createdUserId);
+      return { ok: false, error: mapProvisionError(error.message, "Could not create administrator") };
+    }
+
+    return { ok: true, username: input.username, tempPassword };
+  } catch (error) {
+    await admin.auth.admin.deleteUser(createdUserId);
+    const message = error instanceof Error ? error.message : "Administrator creation failed.";
+    return { ok: false, error: mapProvisionError(message, "Could not create administrator") };
+  }
 }

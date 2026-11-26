@@ -61,6 +61,7 @@ interface NavItem {
   icon: React.ElementType;
   badge?: number | string;
   module?: Module;
+  requiredModule?: string;
 }
 
 interface NavGroup {
@@ -73,33 +74,45 @@ const NAV_GROUPS: NavGroup[] = [
     label: "Clinical",
     items: [
       { key: "dashboard", label: "Dashboard", icon: LayoutDashboard, module: "dashboard" },
-      { key: "patients", label: "Patients", icon: Users, module: "patients" },
-      { key: "appointments", label: "Appointments", icon: CalendarPlus, module: "appointments" },
-      { key: "opd", label: "OPD / Outpatient", icon: Stethoscope, badge: 5, module: "opd" },
-      { key: "emergency", label: "Emergency", icon: Ambulance, badge: "2", module: "emergency" },
-      { key: "ipd", label: "IPD / Inpatient", icon: Bed, module: "ipd" },
-      { key: "emr", label: "EMR", icon: FileText, module: "emr" },
-      { key: "nursing", label: "Nursing", icon: HeartPulse, module: "nursing" },
+      {
+        key: "patients",
+        label: "Patients",
+        icon: Users,
+        module: "patients",
+        requiredModule: "reception",
+      },
+      {
+        key: "appointments",
+        label: "Appointments",
+        icon: CalendarPlus,
+        module: "appointments",
+        requiredModule: "reception",
+      },
+      { key: "opd", label: "OPD / Outpatient", icon: Stethoscope, badge: 5, module: "opd", requiredModule: "opd" },
+      { key: "emergency", label: "Emergency", icon: Ambulance, badge: "2", module: "emergency", requiredModule: "inpatient" },
+      { key: "ipd", label: "IPD / Inpatient", icon: Bed, module: "ipd", requiredModule: "inpatient" },
+      { key: "emr", label: "EMR", icon: FileText, module: "emr", requiredModule: "opd" },
+      { key: "nursing", label: "Nursing", icon: HeartPulse, module: "nursing", requiredModule: "inpatient" },
     ],
   },
   {
     label: "Revenue & Supply",
     items: [
-      { key: "billing", label: "Billing", icon: Receipt, badge: "8", module: "billing" },
-      { key: "pharmacy", label: "Pharmacy", icon: Pill, module: "pharmacy" },
-      { key: "lab", label: "Laboratory", icon: FlaskConical, badge: 4, module: "lab" },
-      { key: "radiology", label: "Radiology", icon: Radio, module: "radiology" },
-      { key: "inventory", label: "Inventory", icon: Boxes, badge: "!", module: "inventory" },
+      { key: "billing", label: "Billing", icon: Receipt, badge: "8", module: "billing", requiredModule: "finance" },
+      { key: "pharmacy", label: "Pharmacy", icon: Pill, module: "pharmacy", requiredModule: "pharmacy" },
+      { key: "lab", label: "Laboratory", icon: FlaskConical, badge: 4, module: "lab", requiredModule: "lab" },
+      { key: "radiology", label: "Radiology", icon: Radio, module: "radiology", requiredModule: "radiology" },
+      { key: "inventory", label: "Inventory", icon: Boxes, badge: "!", module: "inventory", requiredModule: "inventory" },
       { key: "blood-bank", label: "Blood Bank", icon: Droplet, module: "blood_bank" },
-      { key: "purchases", label: "Purchases & Returns", icon: ShoppingCart, module: "purchases" },
-      { key: "suppliers", label: "Suppliers", icon: Package, module: "suppliers" },
+      { key: "purchases", label: "Purchases & Returns", icon: ShoppingCart, module: "purchases", requiredModule: "inventory" },
+      { key: "suppliers", label: "Suppliers", icon: Package, module: "suppliers", requiredModule: "inventory" },
     ],
   },
   {
     label: "Operations",
     items: [
-      { key: "finance", label: "Finance", icon: Wallet, module: "finance" },
-      { key: "hr", label: "Human Resources", icon: UserCog, module: "hr" },
+      { key: "finance", label: "Finance", icon: Wallet, module: "finance", requiredModule: "finance" },
+      { key: "hr", label: "Human Resources", icon: UserCog, module: "hr", requiredModule: "hr" },
       { key: "reports", label: "Reports", icon: FileBarChart, module: "reports" },
     ],
   },
@@ -113,7 +126,13 @@ const NAV_GROUPS: NavGroup[] = [
   },
 ];
 
-export function AppShell({ children }: { children: React.ReactNode }) {
+export function AppShell({
+  children,
+  enabledModules,
+}: {
+  children: React.ReactNode;
+  enabledModules: string[];
+}) {
   const { mobileSidebarOpen, setMobileSidebar, currentPage } = useAppStore();
   const urlSynced = useRef(false);
   // Initialize theme on mount
@@ -148,7 +167,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <div className="h-screen overflow-hidden flex bg-background">
       {/* Desktop Sidebar */}
-      <DesktopSidebar />
+      <DesktopSidebar enabledModules={enabledModules} />
 
       {/* Global Modal Host */}
       <ModalHost />
@@ -156,7 +175,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {/* Mobile Sidebar */}
       <AnimatePresence>
         {mobileSidebarOpen && (
-          <MobileSidebar onClose={() => setMobileSidebar(false)} />
+          <MobileSidebar
+            enabledModules={enabledModules}
+            onClose={() => setMobileSidebar(false)}
+          />
         )}
       </AnimatePresence>
 
@@ -183,15 +205,30 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   );
 }
 
-function DesktopSidebar() {
+function filterNavGroups(
+  groups: NavGroup[],
+  role: ReturnType<typeof toExtendedRole>,
+  enabledModules: string[],
+): NavGroup[] {
+  return groups
+    .map((group) => ({
+      ...group,
+      items: group.items.filter(
+        (item) =>
+          (!item.module || can(role, item.module, "view")) &&
+          (!item.requiredModule || enabledModules.includes(item.requiredModule)),
+      ),
+    }))
+    .filter((group) => group.items.length > 0);
+}
+
+function DesktopSidebar({ enabledModules }: { enabledModules: string[] }) {
   const { sidebarCollapsed, toggleSidebar, currentPage, setPage, user } = useAppStore();
-  const role = user?.role;
-  const filteredGroups = useMemo(() => {
-    return NAV_GROUPS.map((g) => ({
-      ...g,
-      items: g.items.filter((it) => !it.module || can(role, it.module, "view")),
-    })).filter((g) => g.items.length > 0);
-  }, [role]);
+  const role = toExtendedRole(user?.role);
+  const filteredGroups = useMemo(
+    () => filterNavGroups(NAV_GROUPS, role, enabledModules),
+    [role, enabledModules],
+  );
   return (
     <aside
       className={cn(
@@ -312,15 +349,19 @@ function NavButton({
   );
 }
 
-function MobileSidebar({ onClose }: { onClose: () => void }) {
+function MobileSidebar({
+  enabledModules,
+  onClose,
+}: {
+  enabledModules: string[];
+  onClose: () => void;
+}) {
   const { currentPage, setPage, user } = useAppStore();
-  const role = user?.role;
-  const filteredGroups = useMemo(() => {
-    return NAV_GROUPS.map((g) => ({
-      ...g,
-      items: g.items.filter((it) => !it.module || can(role, it.module, "view")),
-    })).filter((g) => g.items.length > 0);
-  }, [role]);
+  const role = toExtendedRole(user?.role);
+  const filteredGroups = useMemo(
+    () => filterNavGroups(NAV_GROUPS, role, enabledModules),
+    [role, enabledModules],
+  );
   return (
     <>
       <motion.div

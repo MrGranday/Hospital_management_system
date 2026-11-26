@@ -5,6 +5,7 @@ import { pageFromSlug } from "@/lib/app-routes";
 import { isMfaSatisfied } from "@/lib/auth/mfa";
 import { getAuthContext } from "@/server/auth/session";
 import { hasPermission } from "@/server/auth/require-permission";
+import { getDashboardOverview } from "@/server/dashboard/overview";
 
 export const dynamic = "force-dynamic";
 
@@ -20,6 +21,8 @@ export default async function AppModulePage({
   if (context.role === "super_admin") redirect("/platform");
 
   const { slug } = await params;
+  const initialPage = pageFromSlug(slug);
+  const dashboard = await getDashboardOverview();
 
   return (
     <HomeClient
@@ -28,9 +31,12 @@ export default async function AppModulePage({
         name: context.fullName,
         username: context.username,
         role: context.role,
+        modules: [...context.modules],
+        permissions: [...context.permissions],
       }}
-      initialPage={pageFromSlug(slug)}
+      initialPage={initialPage}
       canReadPatients={hasPermission(context, "patients:read")}
+      dashboard={dashboard}
     />
   );
 }

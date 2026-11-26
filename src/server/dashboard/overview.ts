@@ -1,0 +1,95 @@
+import "server-only";
+
+import { z } from "zod";
+
+import { createSupabaseServerClient } from "@/server/supabase/server";
+
+const count = z.number().int().nonnegative();
+
+const dashboardOverviewSchema = z.object({
+  hospital: z.object({
+    id: z.string().uuid(),
+    name: z.string(),
+    currency: z.string(),
+    timezone: z.string(),
+  }),
+  generatedAt: z.string(),
+  reception: z
+    .object({
+      patientsTotal: count,
+      patientsToday: count,
+      patientsMonth: count,
+      appointmentsToday: count,
+      queueLength: count,
+      averageWaitMinutes: count,
+    })
+    .optional(),
+  opd: z
+    .object({
+      visitsToday: count,
+      waitingNow: count,
+      completedToday: count,
+      topDiagnoses: z.array(
+        z.object({
+          description: z.string(),
+          count,
+        }),
+      ),
+    })
+    .optional(),
+  lab: z
+    .object({
+      pending: count,
+      inProgress: count,
+      completedToday: count,
+      criticalAlerts: count,
+      averageTurnaroundMinutes: count,
+    })
+    .optional(),
+  pharmacy: z
+    .object({
+      prescriptionsWaiting: count,
+      outOfStockCount: count,
+      expiringSoonCount: count,
+      stockValueMinor: count,
+    })
+    .optional(),
+  inventory: z
+    .object({
+      outOfStockItems: count,
+      openPurchaseOrders: count,
+      recentReceipts: count,
+    })
+    .optional(),
+  finance: z
+    .object({
+      revenueTodayMinor: count,
+      revenueMonthMinor: count,
+      cashCollectedTodayMinor: count,
+      outstandingTotalMinor: count,
+    })
+    .optional(),
+  hr: z
+    .object({
+      staffCount: count,
+      onLeaveToday: count,
+      attendanceRate: count,
+    })
+    .optional(),
+});
+
+export type DashboardOverview = z.infer<typeof dashboardOverviewSchema>;
+
+export async function getDashboardOverview(): Promise<DashboardOverview | null> {
+  try {
+    const supabase = await createSupabaseServerClient();
+    const { data, error } = await supabase.rpc("hospital_dashboard_overview");
+
+    if (error) return null;
+
+    const parsed = dashboardOverviewSchema.safeParse(data);
+    return parsed.success ? parsed.data : null;
+  } catch {
+    return null;
+  }
+}
