@@ -21,6 +21,7 @@ export interface User {
   email: string;
   avatar?: string;
   department?: string;
+  roleLabel?: string;
 }
 
 export interface Patient {

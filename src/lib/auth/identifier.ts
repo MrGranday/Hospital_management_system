@@ -2,8 +2,8 @@ import { z } from "zod";
 
 // Supabase Auth requires an email-shaped identifier. Users only ever enter a
 // hospital code and username, so the server derives the internal address.
-// The `.invalid` TLD can never receive mail (RFC 2606).
-export const LOGIN_IDENTIFIER_DOMAIN = "medicore.invalid";
+// The hospital code keeps usernames globally unique inside Supabase Auth.
+export const LOGIN_IDENTIFIER_DOMAIN = "medicore.binarycode.tech";
 export const PLATFORM_HOSPITAL_CODE = "platform";
 export const RESERVED_HOSPITAL_CODES = new Set([PLATFORM_HOSPITAL_CODE]);
 
@@ -49,4 +49,25 @@ export type PasswordChangeInput = z.infer<typeof passwordChangeSchema>;
 
 export function toLoginIdentifier(hospitalCode: string, username: string): string {
   return `${username}@${hospitalCode}.${LOGIN_IDENTIFIER_DOMAIN}`;
+}
+
+export function usernameFromFullName(fullName: string): string {
+  const normalized = fullName
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase();
+
+  let username = normalized
+    .split(/[^a-z0-9]+/)
+    .filter(Boolean)
+    .join(".")
+    .replace(/^[._-]+|[._-]+$/g, "");
+
+  if (username.length > 30) {
+    username = username.slice(0, 30).replace(/[._-]+$/g, "");
+  }
+
+  if (username.length < 3) return "user";
+
+  return username;
 }

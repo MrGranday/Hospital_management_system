@@ -46,6 +46,32 @@ const LEGACY_ROLE: Record<string, Role> = {
   auditor: "admin",
 };
 
+const ROLE_DISPLAY: Record<string, string> = {
+  hospital_admin: "Hospital Administrator",
+  doctor: "Doctor",
+  nurse: "Nurse",
+  receptionist: "Receptionist",
+  cashier: "Cashier",
+  pharmacist: "Pharmacist",
+  lab_technician: "Lab Technician",
+  radiology_technician: "Radiology Technician",
+  inventory_manager: "Inventory Manager",
+  accountant: "Accountant",
+  hr_manager: "HR Manager",
+  auditor: "Auditor",
+};
+
+function roleLabelFromKey(key: string): string {
+  return (
+    ROLE_DISPLAY[key] ??
+    key
+      .split(/[_-]/)
+      .filter(Boolean)
+      .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+      .join(" ")
+  );
+}
+
 export type HomeSession = {
   id: string;
   name: string;
@@ -76,6 +102,7 @@ export default function HomeClient({
       id: session.id,
       name: session.name,
       role: LEGACY_ROLE[session.role] ?? "receptionist",
+      roleLabel: roleLabelFromKey(session.role),
       email: session.username,
     });
   }, [session, setSessionUser]);
@@ -83,8 +110,12 @@ export default function HomeClient({
   const currentPage = pageInitialized ? storePage : initialPage;
 
   return (
-    <AppShell enabledModules={session.modules}>
-      <PageRouter page={currentPage} dashboard={dashboard} />
+    <AppShell enabledModules={session.modules} permissions={session.permissions}>
+      <PageRouter
+        page={currentPage}
+        dashboard={dashboard}
+        canManageRoles={session.permissions.includes("roles:manage")}
+      />
     </AppShell>
   );
 }
@@ -92,9 +123,11 @@ export default function HomeClient({
 function PageRouter({
   page,
   dashboard,
+  canManageRoles,
 }: {
   page: PageKey;
   dashboard: DashboardOverview | null;
+  canManageRoles: boolean;
 }) {
   switch (page) {
     case "dashboard":
@@ -138,7 +171,7 @@ function PageRouter({
     case "activity-log":
       return <ActivityLog />;
     case "roles":
-      return <Roles />;
+      return <Roles canManage={canManageRoles} />;
     case "settings":
       return <Settings />;
     case "insurance":
