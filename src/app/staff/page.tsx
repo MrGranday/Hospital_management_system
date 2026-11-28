@@ -27,7 +27,7 @@ export default async function StaffPage() {
 
   const [members, roles] = await Promise.all([
     listStaff(context.hospitalId),
-    listAssignableRoles(),
+    listAssignableRoles(context.hospitalId),
   ]);
   const canManage = hasPermission(context, "users:manage");
 

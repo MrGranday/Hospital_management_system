@@ -1,7 +1,6 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   Search,
@@ -31,7 +30,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { PATIENTS, type Patient } from "@/_legacy/mock-data/data";
+import type { Patient } from "@/_legacy/mock-data/data";
 import { ColorAvatar, StatusPill } from "@/components/shared/ui-bits";
 import { useAppStore } from "@/store/app-store";
 import { exportToCsv } from "@/lib/print";
@@ -45,8 +44,8 @@ const STATUS_INFO: Record<Patient["status"], { status: "success" | "warning" | "
 };
 
 export default function Patients() {
-  const { pushToast, logActivity, livePatients, realPatients, openModal } = useAppStore();
-  const router = useRouter();
+  const { pushToast, logActivity, livePatients, realPatients, openModal, setSelectedPatient } =
+    useAppStore();
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [genderFilter, setGenderFilter] = useState<string>("all");
@@ -230,7 +229,7 @@ export default function Patients() {
                     exit={{ opacity: 0 }}
                     transition={{ duration: 0.2, delay: i * 0.03 }}
                     className="border-b border-border/50 hover:bg-accent/30 transition-colors group cursor-pointer"
-                    onClick={() => router.push(`/patients/${p.id}`)}
+                    onClick={() => setSelectedPatient(p.id)}
                   >
                     <Td>
                       <div className="flex items-center gap-3">
@@ -279,7 +278,7 @@ export default function Patients() {
                         className="h-7 w-7 p-0 opacity-0 group-hover:opacity-100 transition-opacity"
                         onClick={(e) => {
                           e.stopPropagation();
-                          router.push(`/patients/${p.id}`);
+                          setSelectedPatient(p.id);
                         }}
                       >
                         <MoreHorizontal className="h-4 w-4" />
@@ -390,8 +389,10 @@ function MiniStat({
 }
 
 function PatientDetailDrawer() {
-  const { selectedPatientId, setSelectedPatient, livePatients } = useAppStore();
-  const patient = [...livePatients, ...PATIENTS].find((p) => p.id === selectedPatientId);
+  const { selectedPatientId, setSelectedPatient, livePatients, realPatients } = useAppStore();
+  const patient = [...(realPatients ?? []), ...livePatients].find(
+    (p) => p.id === selectedPatientId,
+  );
 
   return (
     <AnimatePresence>

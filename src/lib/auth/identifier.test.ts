@@ -4,17 +4,33 @@ import {
   loginInputSchema,
   passwordChangeSchema,
   toLoginIdentifier,
+  usernameFromFullName,
 } from "@/lib/auth/identifier";
 
 describe("toLoginIdentifier", () => {
   it("builds an internal address from hospital code and username", () => {
     expect(toLoginIdentifier("alnoor", "j.whitfield")).toBe(
-      "j.whitfield@alnoor.medicore.invalid",
+      "j.whitfield@alnoor.medicore.binarycode.tech",
     );
   });
 
-  it("never produces a routable domain", () => {
-    expect(toLoginIdentifier("alnoor", "admin")).toMatch(/\.medicore\.invalid$/);
+  it("uses the configured internal domain", () => {
+    expect(toLoginIdentifier("alnoor", "admin")).toMatch(/\.medicore\.binarycode\.tech$/);
+  });
+});
+
+describe("usernameFromFullName", () => {
+  it("turns a full name into a login username", () => {
+    expect(usernameFromFullName("Dr. Mona Hassan")).toBe("dr.mona.hassan");
+  });
+
+  it("normalizes accents and punctuation", () => {
+    expect(usernameFromFullName("  José  Álvarez ")).toBe("jose.alvarez");
+  });
+
+  it("keeps usernames short and usable", () => {
+    expect(usernameFromFullName("A")).toBe("user");
+    expect(usernameFromFullName("A".repeat(60)).length).toBeLessThanOrEqual(30);
   });
 });
 

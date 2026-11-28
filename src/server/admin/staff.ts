@@ -2,7 +2,7 @@ import "server-only";
 
 import { randomBytes } from "node:crypto";
 
-import { toLoginIdentifier } from "@/lib/auth/identifier";
+import { toLoginIdentifier, usernameFromFullName } from "@/lib/auth/identifier";
 import type { StaffCreateInput, StaffRoleKey, StaffRoleOption } from "@/lib/staff/schema";
 import { createSupabaseAdminClient } from "@/server/supabase/admin";
 import { createSupabaseServerClient } from "@/server/supabase/server";
@@ -20,12 +20,15 @@ export type StaffMember = {
 
 export type CreatedStaffMember = {
   username: string;
+  email: string;
   tempPassword: string;
 };
 
 type MutationResult = { ok: true } | { ok: false; error: string };
 type CreateResult = ({ ok: true } & CreatedStaffMember) | { ok: false; error: string };
-type ResetResult = ({ ok: true } & CreatedStaffMember) | { ok: false; error: string };
+type ResetResult =
+  | { ok: true; username: string; tempPassword: string }
+  | { ok: false; error: string };
 
 function generateTempPassword(): string {
   return randomBytes(12).toString("base64url");
@@ -77,16 +80,64 @@ export async function listStaff(hospitalId: string): Promise<StaffMember[]> {
   });
 }
 
-export async function listAssignableRoles(): Promise<StaffRoleOption[]> {
+export async function listAssignableRoles(hospitalId: string): Promise<StaffRoleOption[]> {
   const supabase = await createSupabaseServerClient();
   const { data, error } = await supabase
     .from("roles")
-    .select("key, name")
+    .select("key, name, hospital_id")
     .neq("key", "super_admin")
+    .is("deleted_at", null)
+    .or(`hospital_id.eq.${hospitalId},hospital_id.is.null`)
     .order("name");
 
   if (error) throw new Error(error.message);
-  return (data ?? []) as StaffRoleOption[];
+
+  const byKey = new Map<string, StaffRoleOption>();
+  for (const role of data ?? []) {
+    const existing = byKey.get(role.key);
+    if (!existing || role.hospital_id === hospitalId) {
+      byKey.set(role.key, { key: role.key, name: role.name });
+    }
+  }
+
+  return [...byKey.values()].sort((left, right) => left.name.localeCompare(right.name));
+}
+
+async function resolveRole(hospitalId: string, roleKey: string) {
+  const admin = createSupabaseAdminClient();
+  const { data, error } = await admin
+    .from("roles")
+    .select("id, hospital_id")
+    .eq("key", roleKey)
+    .neq("key", "super_admin")
+    .is("deleted_at", null)
+    .or(`hospital_id.eq.${hospitalId},hospital_id.is.null`);
+
+  if (error) throw new Error(error.message);
+
+  return data?.find((role) => role.hospital_id === hospitalId) ?? data?.[0] ?? null;
+}
+
+async function chooseUsername(hospitalId: string, fullName: string): Promise<string> {
+  const admin = createSupabaseAdminClient();
+  const base = usernameFromFullName(fullName);
+
+  for (let attempt = 1; attempt <= 99; attempt += 1) {
+    const suffix = attempt === 1 ? "" : `-${attempt}`;
+    const candidate = `${base.slice(0, 30 - suffix.length)}${suffix}`;
+    const { data, error } = await admin
+      .from("profiles")
+      .select("user_id")
+      .eq("hospital_id", hospitalId)
+      .eq("username", candidate)
+      .limit(1)
+      .maybeSingle();
+
+    if (error) throw new Error(error.message);
+    if (!data) return candidate;
+  }
+
+  throw new Error("Could not generate a unique username.");
 }
 
 async function loadTarget(
@@ -131,24 +182,30 @@ export async function createStaffMember(
     return { ok: false, error: "Could not load the hospital." };
   }
 
-  const { data: role, error: roleError } = await admin
-    .from("roles")
-    .select("id")
-    .eq("key", input.role)
-    .neq("key", "super_admin")
-    .maybeSingle();
-  if (roleError || !role) {
+  let role: Awaited<ReturnType<typeof resolveRole>>;
+  try {
+    role = await resolveRole(hospitalId, input.role);
+  } catch {
+    return { ok: false, error: "Could not load the selected role." };
+  }
+  if (!role) {
     return { ok: false, error: "That role cannot be assigned." };
   }
 
-  const tempPassword = generateTempPassword();
-  const email = toLoginIdentifier(hospital.code, input.username);
+  let username: string;
+  try {
+    username = await chooseUsername(hospitalId, input.fullName);
+  } catch {
+    return { ok: false, error: "Could not generate a username. Nothing was saved." };
+  }
+
+  const email = toLoginIdentifier(hospital.code, username);
   let createdUserId: string | null = null;
 
   try {
     const { data: created, error: userError } = await admin.auth.admin.createUser({
       email,
-      password: tempPassword,
+      password: input.password,
       email_confirm: true,
     });
     if (userError) throw new Error(userError.message);
@@ -157,7 +214,7 @@ export async function createStaffMember(
     const { error: profileError } = await admin.from("profiles").insert({
       user_id: createdUserId,
       hospital_id: hospitalId,
-      username: input.username,
+      username,
       full_name: input.fullName,
       must_change_password: true,
       created_by: actorId,
@@ -172,7 +229,7 @@ export async function createStaffMember(
     });
     if (grantError) throw new Error(grantError.message);
 
-    return { ok: true, username: input.username, tempPassword };
+    return { ok: true, username, email, tempPassword: input.password };
   } catch (error) {
     if (createdUserId) {
       await admin.from("user_roles").delete().eq("user_id", createdUserId);
@@ -202,13 +259,13 @@ export async function setStaffRole(
   if (!target) return { ok: false, error: "Staff member not found in this hospital." };
 
   const admin = createSupabaseAdminClient();
-  const { data: role, error: roleError } = await admin
-    .from("roles")
-    .select("id")
-    .eq("key", roleKey)
-    .neq("key", "super_admin")
-    .maybeSingle();
-  if (roleError || !role) return { ok: false, error: "That role cannot be assigned." };
+  let role: Awaited<ReturnType<typeof resolveRole>>;
+  try {
+    role = await resolveRole(hospitalId, roleKey);
+  } catch {
+    return { ok: false, error: "Could not load the selected role." };
+  }
+  if (!role) return { ok: false, error: "That role cannot be assigned." };
 
   const { data: previous, error: previousError } = await admin
     .from("user_roles")

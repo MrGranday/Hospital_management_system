@@ -1,10 +1,12 @@
 "use client";
 
+import Link from "next/link";
 import { useActionState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { LOGIN_IDENTIFIER_DOMAIN } from "@/lib/auth/identifier";
 import type { StaffRoleOption } from "@/lib/staff/schema";
 
 import { createStaffAction } from "./actions";
@@ -26,7 +28,11 @@ export default function CreateStaffForm({ roles }: { roles: StaffRoleOption[] })
             <dd className="font-mono">{state.created.username}</dd>
           </div>
           <div>
-            <dt className="text-xs text-muted-foreground">Temporary password</dt>
+            <dt className="text-xs text-muted-foreground">Sign-in email</dt>
+            <dd className="break-all font-mono">{state.created.email}</dd>
+          </div>
+          <div>
+            <dt className="text-xs text-muted-foreground">Password</dt>
             <dd className="break-all font-mono">{state.created.tempPassword}</dd>
           </div>
         </dl>
@@ -36,15 +42,22 @@ export default function CreateStaffForm({ roles }: { roles: StaffRoleOption[] })
 
   return (
     <form action={formAction} className="rounded-lg border border-border bg-card p-4" noValidate>
-      <h2 className="text-sm font-semibold">Add a staff account</h2>
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div>
+          <h2 className="text-sm font-semibold">Add a staff account</h2>
+          <p className="mt-1 text-xs text-muted-foreground">
+            The username and sign-in email are generated from the full name and end with @
+            {LOGIN_IDENTIFIER_DOMAIN}.
+          </p>
+        </div>
+        <Link href="/app/roles" className="text-xs font-medium text-primary hover:underline">
+          Manage roles
+        </Link>
+      </div>
       <div className="mt-4 grid gap-4 sm:grid-cols-3">
         <div className="space-y-2">
           <Label htmlFor="fullName">Full name</Label>
           <Input id="fullName" name="fullName" autoComplete="off" required />
-        </div>
-        <div className="space-y-2">
-          <Label htmlFor="username">Username</Label>
-          <Input id="username" name="username" autoComplete="off" required />
         </div>
         <div className="space-y-2">
           <Label htmlFor="staffRole">Role</Label>
@@ -64,6 +77,17 @@ export default function CreateStaffForm({ roles }: { roles: StaffRoleOption[] })
               </option>
             ))}
           </select>
+        </div>
+        <div className="space-y-2">
+          <Label htmlFor="password">Password</Label>
+          <Input
+            id="password"
+            name="password"
+            type="password"
+            autoComplete="new-password"
+            minLength={12}
+            required
+          />
         </div>
       </div>
 

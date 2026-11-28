@@ -51,17 +51,17 @@ import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
-import { can, toExtendedRole, type Module } from "@/lib/rbac";
 import { useTheme } from "@/lib/theme";
 import { signOutAction } from "@/server/auth/actions";
 
 interface NavItem {
-  key: PageKey;
+  key: PageKey | "staff";
   label: string;
   icon: React.ElementType;
   badge?: number | string;
-  module?: Module;
+  permission?: string;
   requiredModule?: string;
+  href?: string;
 }
 
 interface NavGroup {
@@ -73,55 +73,156 @@ const NAV_GROUPS: NavGroup[] = [
   {
     label: "Clinical",
     items: [
-      { key: "dashboard", label: "Dashboard", icon: LayoutDashboard, module: "dashboard" },
+      { key: "dashboard", label: "Dashboard", icon: LayoutDashboard },
       {
         key: "patients",
         label: "Patients",
         icon: Users,
-        module: "patients",
+        permission: "patients:read",
         requiredModule: "reception",
       },
       {
         key: "appointments",
         label: "Appointments",
         icon: CalendarPlus,
-        module: "appointments",
+        permission: "appointments:read",
         requiredModule: "reception",
       },
-      { key: "opd", label: "OPD / Outpatient", icon: Stethoscope, badge: 5, module: "opd", requiredModule: "opd" },
-      { key: "emergency", label: "Emergency", icon: Ambulance, badge: "2", module: "emergency", requiredModule: "inpatient" },
-      { key: "ipd", label: "IPD / Inpatient", icon: Bed, module: "ipd", requiredModule: "inpatient" },
-      { key: "emr", label: "EMR", icon: FileText, module: "emr", requiredModule: "opd" },
-      { key: "nursing", label: "Nursing", icon: HeartPulse, module: "nursing", requiredModule: "inpatient" },
+      {
+        key: "opd",
+        label: "OPD / Outpatient",
+        icon: Stethoscope,
+        permission: "visits:read",
+        requiredModule: "opd",
+      },
+      {
+        key: "emergency",
+        label: "Emergency",
+        icon: Ambulance,
+        permission: "visits:read",
+        requiredModule: "inpatient",
+      },
+      {
+        key: "ipd",
+        label: "IPD / Inpatient",
+        icon: Bed,
+        permission: "visits:read",
+        requiredModule: "inpatient",
+      },
+      { key: "emr", label: "EMR", icon: FileText, permission: "emr:read", requiredModule: "opd" },
+      {
+        key: "nursing",
+        label: "Nursing",
+        icon: HeartPulse,
+        permission: "emr:read",
+        requiredModule: "inpatient",
+      },
     ],
   },
   {
     label: "Revenue & Supply",
     items: [
-      { key: "billing", label: "Billing", icon: Receipt, badge: "8", module: "billing", requiredModule: "finance" },
-      { key: "pharmacy", label: "Pharmacy", icon: Pill, module: "pharmacy", requiredModule: "pharmacy" },
-      { key: "lab", label: "Laboratory", icon: FlaskConical, badge: 4, module: "lab", requiredModule: "lab" },
-      { key: "radiology", label: "Radiology", icon: Radio, module: "radiology", requiredModule: "radiology" },
-      { key: "inventory", label: "Inventory", icon: Boxes, badge: "!", module: "inventory", requiredModule: "inventory" },
-      { key: "blood-bank", label: "Blood Bank", icon: Droplet, module: "blood_bank" },
-      { key: "purchases", label: "Purchases & Returns", icon: ShoppingCart, module: "purchases", requiredModule: "inventory" },
-      { key: "suppliers", label: "Suppliers", icon: Package, module: "suppliers", requiredModule: "inventory" },
+      {
+        key: "billing",
+        label: "Billing",
+        icon: Receipt,
+        permission: "billing:read",
+        requiredModule: "finance",
+      },
+      {
+        key: "pharmacy",
+        label: "Pharmacy",
+        icon: Pill,
+        permission: "prescriptions:read",
+        requiredModule: "pharmacy",
+      },
+      {
+        key: "lab",
+        label: "Laboratory",
+        icon: FlaskConical,
+        permission: "lab:read",
+        requiredModule: "lab",
+      },
+      {
+        key: "radiology",
+        label: "Radiology",
+        icon: Radio,
+        permission: "imaging:read",
+        requiredModule: "radiology",
+      },
+      {
+        key: "inventory",
+        label: "Inventory",
+        icon: Boxes,
+        permission: "inventory:read",
+        requiredModule: "inventory",
+      },
+      {
+        key: "blood-bank",
+        label: "Blood Bank",
+        icon: Droplet,
+        permission: "inventory:read",
+        requiredModule: "blood_bank",
+      },
+      {
+        key: "purchases",
+        label: "Purchases & Returns",
+        icon: ShoppingCart,
+        permission: "purchases:read",
+        requiredModule: "inventory",
+      },
+      {
+        key: "suppliers",
+        label: "Suppliers",
+        icon: Package,
+        permission: "suppliers:read",
+        requiredModule: "inventory",
+      },
     ],
   },
   {
     label: "Operations",
     items: [
-      { key: "finance", label: "Finance", icon: Wallet, module: "finance", requiredModule: "finance" },
-      { key: "hr", label: "Human Resources", icon: UserCog, module: "hr", requiredModule: "hr" },
-      { key: "reports", label: "Reports", icon: FileBarChart, module: "reports" },
+      {
+        key: "finance",
+        label: "Finance",
+        icon: Wallet,
+        permission: "finance:read",
+        requiredModule: "finance",
+      },
+      {
+        key: "hr",
+        label: "Human Resources",
+        icon: UserCog,
+        permission: "hr:read",
+        requiredModule: "hr",
+      },
+      { key: "reports", label: "Reports", icon: FileBarChart, permission: "reports:read" },
     ],
   },
   {
     label: "Administration",
     items: [
-      { key: "settings", label: "Settings", icon: Settings, module: "settings" },
-      { key: "roles", label: "Roles & Permissions", icon: Shield, module: "roles" },
-      { key: "activity-log", label: "Activity Log", icon: History, module: "activity_log" },
+      {
+        key: "staff",
+        label: "Staff accounts",
+        icon: Users,
+        permission: "users:read",
+        href: "/staff",
+      },
+      { key: "settings", label: "Settings", icon: Settings, permission: "settings:read" },
+      {
+        key: "roles",
+        label: "Roles & Permissions",
+        icon: Shield,
+        permission: "roles:read",
+      },
+      {
+        key: "activity-log",
+        label: "Activity Log",
+        icon: History,
+        permission: "audit:read",
+      },
     ],
   },
 ];
@@ -129,9 +230,11 @@ const NAV_GROUPS: NavGroup[] = [
 export function AppShell({
   children,
   enabledModules,
+  permissions,
 }: {
   children: React.ReactNode;
   enabledModules: string[];
+  permissions: string[];
 }) {
   const { mobileSidebarOpen, setMobileSidebar, currentPage } = useAppStore();
   const urlSynced = useRef(false);
@@ -167,7 +270,7 @@ export function AppShell({
   return (
     <div className="h-screen overflow-hidden flex bg-background">
       {/* Desktop Sidebar */}
-      <DesktopSidebar enabledModules={enabledModules} />
+      <DesktopSidebar enabledModules={enabledModules} permissions={permissions} />
 
       {/* Global Modal Host */}
       <ModalHost />
@@ -177,6 +280,7 @@ export function AppShell({
         {mobileSidebarOpen && (
           <MobileSidebar
             enabledModules={enabledModules}
+            permissions={permissions}
             onClose={() => setMobileSidebar(false)}
           />
         )}
@@ -184,7 +288,7 @@ export function AppShell({
 
       {/* Main */}
       <div className="min-w-0 flex-1 h-screen flex flex-col overflow-hidden">
-        <TopBar />
+        <TopBar enabledModules={enabledModules} permissions={permissions} />
         <main className="min-h-0 flex-1 overflow-y-auto bg-background">
           <div className="max-w-[1600px] w-full mx-auto p-4 md:p-6 lg:p-8">
             <AnimatePresence mode="wait">
@@ -205,29 +309,49 @@ export function AppShell({
   );
 }
 
+function canAccessNavItem(
+  item: NavItem,
+  permissions: string[],
+  enabledModules: string[],
+): boolean {
+  return (
+    (!item.permission || permissions.includes(item.permission)) &&
+    (!item.requiredModule || enabledModules.includes(item.requiredModule))
+  );
+}
+
+function navigateToNavItem(item: NavItem, setPage: (page: PageKey) => void) {
+  if (item.href) {
+    window.location.href = item.href;
+    return;
+  }
+  setPage(item.key as PageKey);
+}
+
 function filterNavGroups(
   groups: NavGroup[],
-  role: ReturnType<typeof toExtendedRole>,
+  permissions: string[],
   enabledModules: string[],
 ): NavGroup[] {
   return groups
     .map((group) => ({
       ...group,
-      items: group.items.filter(
-        (item) =>
-          (!item.module || can(role, item.module, "view")) &&
-          (!item.requiredModule || enabledModules.includes(item.requiredModule)),
-      ),
+      items: group.items.filter((item) => canAccessNavItem(item, permissions, enabledModules)),
     }))
     .filter((group) => group.items.length > 0);
 }
 
-function DesktopSidebar({ enabledModules }: { enabledModules: string[] }) {
-  const { sidebarCollapsed, toggleSidebar, currentPage, setPage, user } = useAppStore();
-  const role = toExtendedRole(user?.role);
+function DesktopSidebar({
+  enabledModules,
+  permissions,
+}: {
+  enabledModules: string[];
+  permissions: string[];
+}) {
+  const { sidebarCollapsed, toggleSidebar, currentPage, setPage } = useAppStore();
   const filteredGroups = useMemo(
-    () => filterNavGroups(NAV_GROUPS, role, enabledModules),
-    [role, enabledModules],
+    () => filterNavGroups(NAV_GROUPS, permissions, enabledModules),
+    [permissions, enabledModules],
   );
   return (
     <aside
@@ -268,7 +392,7 @@ function DesktopSidebar({ enabledModules }: { enabledModules: string[] }) {
                     item={item}
                     active={currentPage === item.key}
                     collapsed={sidebarCollapsed}
-                    onClick={() => setPage(item.key)}
+                    onClick={() => navigateToNavItem(item, setPage)}
                   />
                 ))}
               </div>
@@ -351,16 +475,17 @@ function NavButton({
 
 function MobileSidebar({
   enabledModules,
+  permissions,
   onClose,
 }: {
   enabledModules: string[];
+  permissions: string[];
   onClose: () => void;
 }) {
-  const { currentPage, setPage, user } = useAppStore();
-  const role = toExtendedRole(user?.role);
+  const { currentPage, setPage } = useAppStore();
   const filteredGroups = useMemo(
-    () => filterNavGroups(NAV_GROUPS, role, enabledModules),
-    [role, enabledModules],
+    () => filterNavGroups(NAV_GROUPS, permissions, enabledModules),
+    [permissions, enabledModules],
   );
   return (
     <>
@@ -406,7 +531,7 @@ function MobileSidebar({
                     <button
                       key={item.key}
                       onClick={() => {
-                        setPage(item.key);
+                        navigateToNavItem(item, setPage);
                         onClose();
                       }}
                       className={cn(
@@ -438,7 +563,13 @@ function MobileSidebar({
   );
 }
 
-function TopBar() {
+function TopBar({
+  enabledModules,
+  permissions,
+}: {
+  enabledModules: string[];
+  permissions: string[];
+}) {
   const { user, logout, setMobileSidebar, setPage, commandOpen, setCommandOpen, pushToast } = useAppStore();
   const [notifOpen, setNotifOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
@@ -473,7 +604,8 @@ function TopBar() {
     .join("")
     .toUpperCase() || "U";
 
-  const roleLabel = user?.role ? (ROLE_LABELS[user.role as Role] ?? user.role) : "User";
+  const roleLabel =
+    user?.roleLabel ?? (user?.role ? (ROLE_LABELS[user.role as Role] ?? user.role) : "User");
 
   return (
     <header className="h-16 shrink-0 bg-card/80 backdrop-blur-xl border-b border-border z-30 flex items-center gap-3 px-4 md:px-6">
@@ -491,7 +623,7 @@ function TopBar() {
           className="w-full flex items-center gap-2.5 px-3 h-9 rounded-lg bg-muted/60 hover:bg-muted border border-transparent hover:border-border transition-colors text-sm text-muted-foreground"
         >
           <Search className="h-4 w-4" />
-          <span className="flex-1 text-left">Search patients, doctors, invoices...</span>
+          <span className="flex-1 text-left">Search pages...</span>
           <kbd className="hidden md:inline-flex items-center gap-0.5 px-1.5 h-5 rounded border border-border bg-background text-[10px] font-mono text-muted-foreground">
             ⌘K
           </kbd>
@@ -502,14 +634,15 @@ function TopBar() {
         {/* Theme toggle */}
         <ThemeToggle />
 
-        {/* Calendar quick */}
-        <button
-          onClick={() => setPage("appointments")}
-          className="hidden sm:flex p-2 rounded-lg hover:bg-accent text-muted-foreground transition-colors"
-          title="Calendar"
-        >
-          <CalendarDays className="h-[18px] w-[18px]" />
-        </button>
+        {permissions.includes("appointments:read") ? (
+          <button
+            onClick={() => setPage("appointments")}
+            className="hidden sm:flex p-2 rounded-lg hover:bg-accent text-muted-foreground transition-colors"
+            title="Calendar"
+          >
+            <CalendarDays className="h-[18px] w-[18px]" />
+          </button>
+        ) : null}
 
         {/* Notifications */}
         <div className="relative">
@@ -662,7 +795,7 @@ function TopBar() {
         </div>
       </div>
 
-      <CommandPalette />
+      <CommandPalette enabledModules={enabledModules} permissions={permissions} />
     </header>
   );
 }
@@ -692,16 +825,23 @@ function ProfileMenuItem({
   );
 }
 
-function CommandPalette() {
-  const { commandOpen, setCommandOpen, setPage, user } = useAppStore();
-  const role = user?.role;
+function CommandPalette({
+  enabledModules,
+  permissions,
+}: {
+  enabledModules: string[];
+  permissions: string[];
+}) {
+  const { commandOpen, setCommandOpen, setPage } = useAppStore();
   const [query, setQuery] = useState("");
 
   const items = useMemo(() => {
-    const all = NAV_GROUPS.flatMap((g) => g.items).filter((it) => !it.module || can(role, it.module, "view"));
+    const all = NAV_GROUPS.flatMap((g) => g.items).filter((item) =>
+      canAccessNavItem(item, permissions, enabledModules),
+    );
     if (!query) return all;
-    return all.filter((i) => i.label.toLowerCase().includes(query.toLowerCase()));
-  }, [query, role]);
+    return all.filter((item) => item.label.toLowerCase().includes(query.toLowerCase()));
+  }, [query, permissions, enabledModules]);
 
   const closePalette = () => {
     setCommandOpen(false);
@@ -748,7 +888,7 @@ function CommandPalette() {
                     <button
                       key={item.key}
                       onClick={() => {
-                        setPage(item.key);
+                        navigateToNavItem(item, setPage);
                         closePalette();
                       }}
                       className="w-full flex items-center gap-3 px-2 py-2 rounded-lg hover:bg-accent transition-colors text-left"

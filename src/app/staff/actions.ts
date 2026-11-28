@@ -30,7 +30,7 @@ async function getActor(permission: string) {
 
 export type CreateStaffState =
   | { error: string }
-  | { created: { username: string; tempPassword: string } }
+  | { created: { username: string; email: string; tempPassword: string } }
   | undefined;
 
 export async function createStaffAction(
@@ -42,8 +42,8 @@ export async function createStaffAction(
 
   const parsed = staffCreateSchema.safeParse({
     fullName: formData.get("fullName"),
-    username: formData.get("username"),
     role: formData.get("role"),
+    password: formData.get("password"),
   });
   if (!parsed.success) {
     return { error: parsed.error.issues[0]?.message ?? "Check the staff details." };
@@ -53,7 +53,13 @@ export async function createStaffAction(
   if (!result.ok) return { error: result.error };
 
   revalidatePath("/staff");
-  return { created: { username: result.username, tempPassword: result.tempPassword } };
+  return {
+    created: {
+      username: result.username,
+      email: result.email,
+      tempPassword: result.tempPassword,
+    },
+  };
 }
 
 export type StaffMutationState = { error: string } | { ok: true } | undefined;

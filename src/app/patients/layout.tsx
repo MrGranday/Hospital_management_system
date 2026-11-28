@@ -15,8 +15,8 @@ export default async function PatientsLayout({ children }: { children: React.Rea
     <HospitalShell
       fullName={context.fullName}
       showPatients={hasPermission(context, "patients:read")}
-      showStaff={hasPermission(context, "users:read")}
-      showAudit={hasPermission(context, "audit:read")}
+      showStaff={false}
+      showAudit={false}
     >
       {children}
     </HospitalShell>
