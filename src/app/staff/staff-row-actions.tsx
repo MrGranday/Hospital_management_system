@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useActionState, useEffect } from "react";
 
 import { Button } from "@/components/ui/button";
+import { toLoginUsername } from "@/lib/auth/identifier";
 import type { StaffRoleOption } from "@/lib/staff/schema";
 import type { StaffMember } from "@/server/admin/staff";
 
@@ -114,7 +115,8 @@ export default function StaffRowActions({
       ) : null}
       {resetState && "reset" in resetState ? (
         <p className="rounded-md border border-border bg-muted p-2 text-xs">
-          New password for <span className="font-mono">{resetState.reset.username}</span>:{" "}
+          New password for{" "}
+          <span className="font-mono">{toLoginUsername(resetState.reset.username)}</span>:{" "}
           <span className="break-all font-mono">{resetState.reset.tempPassword}</span> (shown once)
         </p>
       ) : null}

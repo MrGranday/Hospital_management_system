@@ -20,9 +20,10 @@ export type StaffMember = {
 
 export type CreatedStaffMember = {
   username: string;
-  email: string;
   tempPassword: string;
 };
+
+class UsernameTakenError extends Error {}
 
 type MutationResult = { ok: true } | { ok: false; error: string };
 type CreateResult = ({ ok: true } & CreatedStaffMember) | { ok: false; error: string };
@@ -118,26 +119,20 @@ async function resolveRole(hospitalId: string, roleKey: string) {
   return data?.find((role) => role.hospital_id === hospitalId) ?? data?.[0] ?? null;
 }
 
-async function chooseUsername(hospitalId: string, fullName: string): Promise<string> {
+async function chooseUsername(fullName: string): Promise<string> {
   const admin = createSupabaseAdminClient();
-  const base = usernameFromFullName(fullName);
+  const candidate = usernameFromFullName(fullName);
+  const { data, error } = await admin
+    .from("profiles")
+    .select("user_id")
+    .eq("username", candidate)
+    .limit(1)
+    .maybeSingle();
 
-  for (let attempt = 1; attempt <= 99; attempt += 1) {
-    const suffix = attempt === 1 ? "" : `-${attempt}`;
-    const candidate = `${base.slice(0, 30 - suffix.length)}${suffix}`;
-    const { data, error } = await admin
-      .from("profiles")
-      .select("user_id")
-      .eq("hospital_id", hospitalId)
-      .eq("username", candidate)
-      .limit(1)
-      .maybeSingle();
+  if (error) throw new Error(error.message);
+  if (data) throw new UsernameTakenError();
 
-    if (error) throw new Error(error.message);
-    if (!data) return candidate;
-  }
-
-  throw new Error("Could not generate a unique username.");
+  return candidate;
 }
 
 async function loadTarget(
@@ -194,8 +189,14 @@ export async function createStaffMember(
 
   let username: string;
   try {
-    username = await chooseUsername(hospitalId, input.fullName);
-  } catch {
+    username = await chooseUsername(input.fullName);
+  } catch (error) {
+    if (error instanceof UsernameTakenError) {
+      return {
+        ok: false,
+        error: "A staff account with this username already exists. Use a different full name.",
+      };
+    }
     return { ok: false, error: "Could not generate a username. Nothing was saved." };
   }
 
@@ -229,7 +230,7 @@ export async function createStaffMember(
     });
     if (grantError) throw new Error(grantError.message);
 
-    return { ok: true, username, email, tempPassword: input.password };
+    return { ok: true, username, tempPassword: input.password };
   } catch (error) {
     if (createdUserId) {
       await admin.from("user_roles").delete().eq("user_id", createdUserId);
@@ -239,7 +240,7 @@ export async function createStaffMember(
 
     const message = error instanceof Error ? error.message : "";
     if (message.includes("duplicate key") || message.includes("already been registered")) {
-      return { ok: false, error: "That username is already in use at this hospital." };
+      return { ok: false, error: "That username is already in use." };
     }
     return { ok: false, error: "Could not create the staff account. Nothing was saved." };
   }

@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 
+import { toLoginUsername } from "@/lib/auth/identifier";
 import { hasPermission } from "@/server/auth/require-permission";
 import { getAuthContext } from "@/server/auth/session";
 import { listAssignableRoles, listStaff } from "@/server/admin/staff";
@@ -85,7 +86,9 @@ export default async function StaffPage() {
                         </span>
                       ) : null}
                     </td>
-                    <td className="px-4 py-3 font-mono text-xs">{member.username}</td>
+                    <td className="break-all px-4 py-3 font-mono text-xs">
+                      {toLoginUsername(member.username)}
+                    </td>
                     <td className="px-4 py-3">
                       {member.roleName ?? <span className="text-muted-foreground">No role</span>}
                     </td>

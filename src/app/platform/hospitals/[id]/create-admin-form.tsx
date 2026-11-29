@@ -5,6 +5,7 @@ import { useActionState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { toLoginUsername } from "@/lib/auth/identifier";
 import { createHospitalAdminAction } from "../actions";
 
 export default function CreateAdminForm({ hospitalId }: { hospitalId: string }) {
@@ -51,7 +52,8 @@ export default function CreateAdminForm({ hospitalId }: { hospitalId: string }) 
       {state && "created" in state ? (
         <div className="mt-3 rounded-lg border border-border bg-muted/40 p-3 text-xs">
           <p className="text-muted-foreground">
-            Temporary password for <span className="font-mono">{state.created.username}</span>{" "}
+            Temporary password for{" "}
+            <span className="font-mono">{toLoginUsername(state.created.username)}</span>{" "}
             (shown once):
           </p>
           <p className="mt-1 font-mono">{state.created.tempPassword}</p>

@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
 import { Switch } from "@/components/ui/switch";
-import { usernameSchema } from "@/lib/auth/identifier";
+import { toLoginUsername, usernameSchema } from "@/lib/auth/identifier";
 import { getPresetModules, type PlatformPreset } from "@/lib/platform/presets";
 import { createHospitalAction } from "../actions";
 
@@ -202,7 +202,7 @@ export default function CreateHospitalWizard({
 
   const copyCredentials = async () => {
     if (!state || !("created" in state)) return;
-    const text = `Hospital code: ${state.created.code}\nUsername: ${state.created.username}\nTemporary password: ${state.created.tempPassword}`;
+    const text = `Hospital code: ${state.created.code}\nUsername: ${toLoginUsername(state.created.username)}\nTemporary password: ${state.created.tempPassword}`;
     try {
       await navigator.clipboard.writeText(text);
       setCopied(true);
@@ -603,7 +603,9 @@ export default function CreateHospitalWizard({
                 </div>
                 <div>
                   <dt className="text-xs text-muted-foreground">Username</dt>
-                  <dd className="font-mono">{state.created.username}</dd>
+                  <dd className="break-all font-mono">
+                    {toLoginUsername(state.created.username)}
+                  </dd>
                 </div>
                 <div>
                   <dt className="text-xs text-muted-foreground">Temporary password</dt>

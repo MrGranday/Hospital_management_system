@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 
+import { toLoginUsername } from "@/lib/auth/identifier";
 import {
   getHospital,
   getHospitalUsage,
@@ -304,8 +305,8 @@ function UsersTab({ hospital, users }: { hospital: HospitalSummary; users: Hospi
                 <tr key={user.user_id} className="border-t border-border">
                   <td className="px-4 py-3">
                     <p className="font-medium">{user.full_name}</p>
-                    <p className="font-mono text-xs text-muted-foreground">
-                      {user.username || user.user_id}
+                    <p className="break-all font-mono text-xs text-muted-foreground">
+                      {user.username ? toLoginUsername(user.username) : user.user_id}
                     </p>
                   </td>
                   <td className="px-4 py-3 text-xs">{user.role_name ?? "No role"}</td>

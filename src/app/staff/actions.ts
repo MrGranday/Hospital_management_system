@@ -52,7 +52,7 @@ export async function loadStaffDirectoryAction(): Promise<StaffDirectoryState> {
 
 export type CreateStaffState =
   | { error: string }
-  | { created: { username: string; email: string; tempPassword: string } }
+  | { created: { username: string; tempPassword: string } }
   | undefined;
 
 export async function createStaffAction(
@@ -77,7 +77,6 @@ export async function createStaffAction(
   return {
     created: {
       username: result.username,
-      email: result.email,
       tempPassword: result.tempPassword,
     },
   };
