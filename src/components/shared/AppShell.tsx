@@ -55,13 +55,12 @@ import { useTheme } from "@/lib/theme";
 import { signOutAction } from "@/server/auth/actions";
 
 interface NavItem {
-  key: PageKey | "staff";
+  key: PageKey;
   label: string;
   icon: React.ElementType;
   badge?: number | string;
   permission?: string;
   requiredModule?: string;
-  href?: string;
 }
 
 interface NavGroup {
@@ -208,7 +207,6 @@ const NAV_GROUPS: NavGroup[] = [
         label: "Staff accounts",
         icon: Users,
         permission: "users:read",
-        href: "/staff",
       },
       { key: "settings", label: "Settings", icon: Settings, permission: "settings:read" },
       {
@@ -320,14 +318,6 @@ function canAccessNavItem(
   );
 }
 
-function navigateToNavItem(item: NavItem, setPage: (page: PageKey) => void) {
-  if (item.href) {
-    window.location.href = item.href;
-    return;
-  }
-  setPage(item.key as PageKey);
-}
-
 function filterNavGroups(
   groups: NavGroup[],
   permissions: string[],
@@ -392,7 +382,7 @@ function DesktopSidebar({
                     item={item}
                     active={currentPage === item.key}
                     collapsed={sidebarCollapsed}
-                    onClick={() => navigateToNavItem(item, setPage)}
+                    onClick={() => setPage(item.key)}
                   />
                 ))}
               </div>
@@ -531,7 +521,7 @@ function MobileSidebar({
                     <button
                       key={item.key}
                       onClick={() => {
-                        navigateToNavItem(item, setPage);
+                        setPage(item.key);
                         onClose();
                       }}
                       className={cn(
@@ -888,7 +878,7 @@ function CommandPalette({
                     <button
                       key={item.key}
                       onClick={() => {
-                        navigateToNavItem(item, setPage);
+                        setPage(item.key);
                         closePalette();
                       }}
                       className="w-full flex items-center gap-3 px-2 py-2 rounded-lg hover:bg-accent transition-colors text-left"

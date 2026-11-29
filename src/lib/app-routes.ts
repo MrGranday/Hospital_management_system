@@ -25,6 +25,7 @@ export const PAGE_PATHS: Record<PageKey, string> = {
   "activity-log": `${APP_BASE}/activity-log`,
   services: `${APP_BASE}/services`,
   roles: `${APP_BASE}/roles`,
+  staff: `${APP_BASE}/staff`,
   purchases: `${APP_BASE}/purchases`,
   suppliers: `${APP_BASE}/suppliers`,
 };

@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState } from "react";
+import { useRouter } from "next/navigation";
+import { useActionState, useEffect } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -11,8 +12,21 @@ import type { StaffRoleOption } from "@/lib/staff/schema";
 
 import { createStaffAction } from "./actions";
 
-export default function CreateStaffForm({ roles }: { roles: StaffRoleOption[] }) {
+export default function CreateStaffForm({
+  roles,
+  onCreated,
+}: {
+  roles: StaffRoleOption[];
+  onCreated?: () => void;
+}) {
+  const router = useRouter();
   const [state, formAction, pending] = useActionState(createStaffAction, undefined);
+
+  useEffect(() => {
+    if (!state || !("created" in state)) return;
+    if (onCreated) onCreated();
+    else router.refresh();
+  }, [state, onCreated, router]);
 
   if (state && "created" in state) {
     return (

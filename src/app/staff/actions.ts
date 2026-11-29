@@ -1,6 +1,5 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
 import {
@@ -8,13 +7,17 @@ import {
   staffRoleUpdateSchema,
   staffStatusUpdateSchema,
   staffUserIdSchema,
+  type StaffRoleOption,
 } from "@/lib/staff/schema";
 import { requirePermission } from "@/server/auth/require-permission";
 import {
   createStaffMember,
+  listAssignableRoles,
+  listStaff,
   resetStaffPassword,
   setStaffActive,
   setStaffRole,
+  type StaffMember,
 } from "@/server/admin/staff";
 
 const NOT_AUTHORIZED = "You do not have permission to manage staff accounts.";
@@ -25,6 +28,25 @@ async function getActor(permission: string) {
     return context.hospitalId ? context : null;
   } catch {
     return null;
+  }
+}
+
+export type StaffDirectoryState =
+  | { ok: true; members: StaffMember[]; roles: StaffRoleOption[] }
+  | { ok: false; error: string };
+
+export async function loadStaffDirectoryAction(): Promise<StaffDirectoryState> {
+  try {
+    const context = await requirePermission("users:read");
+    if (!context.hospitalId) return { ok: false, error: NOT_AUTHORIZED };
+
+    const [members, roles] = await Promise.all([
+      listStaff(context.hospitalId),
+      listAssignableRoles(context.hospitalId),
+    ]);
+    return { ok: true, members, roles };
+  } catch {
+    return { ok: false, error: NOT_AUTHORIZED };
   }
 }
 
@@ -52,7 +74,6 @@ export async function createStaffAction(
   const result = await createStaffMember(actor.hospitalId, actor.userId, parsed.data);
   if (!result.ok) return { error: result.error };
 
-  revalidatePath("/staff");
   return {
     created: {
       username: result.username,
@@ -82,7 +103,6 @@ export async function updateStaffRoleAction(
   const result = await setStaffRole(actor.userId, actor.hospitalId, parsed.data.userId, parsed.data.role);
   if (!result.ok) return { error: result.error };
 
-  revalidatePath("/staff");
   return { ok: true };
 }
 
@@ -102,7 +122,6 @@ export async function updateStaffStatusAction(
   const result = await setStaffActive(actor.userId, actor.hospitalId, parsed.data.userId, parsed.data.isActive);
   if (!result.ok) return { error: result.error };
 
-  revalidatePath("/staff");
   return { ok: true };
 }
 
@@ -124,6 +143,5 @@ export async function resetStaffPasswordAction(
   const result = await resetStaffPassword(actor.userId, actor.hospitalId, userId.data);
   if (!result.ok) return { error: result.error };
 
-  revalidatePath("/staff");
   return { reset: { username: result.username, tempPassword: result.tempPassword } };
 }
