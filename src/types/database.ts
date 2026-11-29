@@ -1476,6 +1476,9 @@ isOneToOne: false
 "hospital_dashboard_overview":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
+"preload_hospital":
+{ Args: { "p_code": string }; Returns: Json
+                           },
 "create_invoice":
 { Args: { "p_currency"?: string,"p_lines"?: Json,"p_patient_id": string,"p_status"?: string,"p_tax_minor"?: number }; Returns: string
                            },

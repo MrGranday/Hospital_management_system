@@ -29,6 +29,7 @@ Supabase (Postgres, Auth, Storage, Realtime) · Vercel · Zod · Vitest · Playw
 | docs/GIT_WORKFLOW.md | Branching, committing, opening PRs |
 | docs/DEPLOYMENT.md | Environments, env vars, releases |
 | docs/ROADMAP.md | Knowing what is in scope right now |
+| info.md | Current owner requirements, feedback and known gaps. Read every session; this is the active backlog |
 
 ## 3. Non-negotiable rules
 1. **Never trust the client.** Every permission check and every validation happens on the server. UI hiding is cosmetic.
@@ -64,3 +65,15 @@ Supabase (Postgres, Auth, Storage, Realtime) · Vercel · Zod · Vitest · Playw
 ## 5. When unsure
 Stop and ask. Write the question in the PR or issue. A wrong guess in a medical or financial
 system costs more than a delay. For architectural choices, add an ADR in `docs/adr/NNNN-title.md`.
+
+## 6. Active owner backlog (`info.md`)
+`info.md` is the owner's current requirements list and is the active backlog. Current themes:
+- **Staff identity/login:** username is `first.last@medicore.binarycode.tech`; login uses the username after the hospital code; the generated email is not the login identity; duplicate usernames must be rejected.
+- **Hospital preload:** after the hospital code is entered, preload the hospital's users and dashboard data so the app does not feel delayed.
+- **Role consolidation:** one general role per function (doctor, finance/accounting, HR manager, etc.); no department-specific or junior variants; cashier and reception remain valid.
+- **Role dashboards:** every role gets a working dashboard and every tab it is permitted to use; no blank screens.
+- **SPA-only navigation:** cards and buttons must not leave the dashboard for a separate page; they open in the same shell.
+- **Appointment calendar:** hovering an appointment shows an expanded card with doctor, time, and next-step details.
+- **Real data everywhere:** replace mock data in emergency, IPD, EMR, nursing, pharmacy, radiology, inventory, purchases/returns, suppliers, finance, HR, reports and activity log; charts must react to real data.
+- **Permissions end-to-end:** verify every role's permissions, including admin lab-order creation.
+- **Tenant isolation:** each hospital has isolated data/indexing and starts empty except for its admin role.

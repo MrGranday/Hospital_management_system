@@ -3,6 +3,7 @@
 import { useActionState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { toLoginUsername } from "@/lib/auth/identifier";
 import { resetAdminPasswordAction } from "../actions";
 
 export default function ResetAdminPasswordForm({
@@ -35,7 +36,8 @@ export default function ResetAdminPasswordForm({
       {state && "reset" in state ? (
         <div className="mt-2 rounded-lg border border-border bg-card p-3 text-xs">
           <p className="text-muted-foreground">
-            New temporary password for <span className="font-mono">{state.reset.username}</span>{" "}
+            New temporary password for{" "}
+            <span className="font-mono">{toLoginUsername(state.reset.username)}</span>{" "}
             (shown once, must be changed at next sign-in):
           </p>
           <p className="mt-1 font-mono">{state.reset.tempPassword}</p>

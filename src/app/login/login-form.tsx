@@ -1,15 +1,42 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState, useTransition, type FocusEvent } from "react";
 import { LockKeyhole, Stethoscope } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { signInAction } from "@/server/auth/actions";
+import {
+  preloadHospitalAction,
+  signInAction,
+  type PreloadedHospital,
+} from "@/server/auth/actions";
 
 export default function LoginForm() {
   const [state, formAction, pending] = useActionState(signInAction, undefined);
+  const [hospital, setHospital] = useState<PreloadedHospital | null>(null);
+  const [hospitalError, setHospitalError] = useState<string | null>(null);
+  const [preloading, startPreload] = useTransition();
+
+  function handleHospitalBlur(event: FocusEvent<HTMLInputElement>) {
+    const code = event.currentTarget.value.trim();
+    if (!code) {
+      setHospital(null);
+      setHospitalError(null);
+      return;
+    }
+
+    startPreload(async () => {
+      const result = await preloadHospitalAction(code);
+      if (!result.ok) {
+        setHospital(null);
+        setHospitalError("Hospital code not found.");
+        return;
+      }
+      setHospital(result.hospital);
+      setHospitalError(result.hospital.status === "active" ? null : "This hospital is not active.");
+    });
+  }
 
   return (
     <main className="min-h-screen flex items-center justify-center bg-background px-4">
@@ -26,7 +53,7 @@ export default function LoginForm() {
 
         <h1 className="text-xl font-semibold tracking-tight">Sign in</h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          Use the hospital code and username issued by your administrator.
+          Enter your hospital code, then the username issued by your administrator.
         </p>
 
         <form action={formAction} className="mt-6 space-y-4" noValidate>
@@ -38,8 +65,20 @@ export default function LoginForm() {
               autoComplete="organization"
               autoCapitalize="none"
               spellCheck={false}
+              onBlur={handleHospitalBlur}
               required
             />
+            {preloading ? (
+              <p className="text-xs text-muted-foreground">Checking hospital...</p>
+            ) : null}
+            {hospital ? (
+              <p className="text-xs text-muted-foreground">
+                Signing in to <span className="font-medium text-foreground">{hospital.name}</span>
+              </p>
+            ) : null}
+            {hospitalError ? (
+              <p className="text-xs text-destructive">{hospitalError}</p>
+            ) : null}
           </div>
 
           <div className="space-y-2">
@@ -49,6 +88,7 @@ export default function LoginForm() {
               name="username"
               autoComplete="username"
               autoCapitalize="none"
+              placeholder="first.last@medicore.binarycode.tech"
               spellCheck={false}
               required
             />

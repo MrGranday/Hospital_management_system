@@ -26,6 +26,7 @@ import ActivityLog from "@/features/audit-log/components/ActivityLog";
 import Roles from "@/features/users-roles/components/Roles";
 import StaffAccounts from "@/features/users-roles/components/StaffAccounts";
 import Suppliers from "@/features/suppliers/components/Suppliers";
+import { toLoginUsername } from "@/lib/auth/identifier";
 import { useAppStore, type PageKey } from "@/store/app-store";
 import { useRealPatients } from "@/features/patients/use-real-patients";
 import type { DashboardOverview } from "@/server/dashboard/overview";
@@ -104,7 +105,7 @@ export default function HomeClient({
       name: session.name,
       role: LEGACY_ROLE[session.role] ?? "receptionist",
       roleLabel: roleLabelFromKey(session.role),
-      email: session.username,
+      email: session.username ? toLoginUsername(session.username) : "",
     });
   }, [session, setSessionUser]);
 

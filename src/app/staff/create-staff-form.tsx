@@ -7,7 +7,7 @@ import { useActionState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { LOGIN_IDENTIFIER_DOMAIN } from "@/lib/auth/identifier";
+import { LOGIN_IDENTIFIER_DOMAIN, toLoginUsername } from "@/lib/auth/identifier";
 import type { StaffRoleOption } from "@/lib/staff/schema";
 
 import { createStaffAction } from "./actions";
@@ -39,11 +39,7 @@ export default function CreateStaffForm({
         <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-2">
           <div>
             <dt className="text-xs text-muted-foreground">Username</dt>
-            <dd className="font-mono">{state.created.username}</dd>
-          </div>
-          <div>
-            <dt className="text-xs text-muted-foreground">Sign-in email</dt>
-            <dd className="break-all font-mono">{state.created.email}</dd>
+            <dd className="break-all font-mono">{toLoginUsername(state.created.username)}</dd>
           </div>
           <div>
             <dt className="text-xs text-muted-foreground">Password</dt>
@@ -60,7 +56,7 @@ export default function CreateStaffForm({
         <div>
           <h2 className="text-sm font-semibold">Add a staff account</h2>
           <p className="mt-1 text-xs text-muted-foreground">
-            The username and sign-in email are generated from the full name and end with @
+            The username is generated from the full name and ends with @
             {LOGIN_IDENTIFIER_DOMAIN}.
           </p>
         </div>

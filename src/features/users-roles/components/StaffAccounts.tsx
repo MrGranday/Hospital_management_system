@@ -9,6 +9,7 @@ import {
   loadStaffDirectoryAction,
   type StaffDirectoryState,
 } from "@/app/staff/actions";
+import { toLoginUsername } from "@/lib/auth/identifier";
 import { Button } from "@/components/ui/button";
 
 export default function StaffAccounts({
@@ -141,7 +142,9 @@ export default function StaffAccounts({
                         </span>
                       ) : null}
                     </td>
-                    <td className="px-4 py-3 font-mono text-xs">{member.username}</td>
+                    <td className="break-all px-4 py-3 font-mono text-xs">
+                      {toLoginUsername(member.username)}
+                    </td>
                     <td className="px-4 py-3">
                       {member.roleName ?? <span className="text-muted-foreground">No role</span>}
                     </td>

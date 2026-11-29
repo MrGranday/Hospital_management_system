@@ -4,6 +4,7 @@ import { z } from "zod";
 // hospital code and username, so the server derives the internal address.
 // The hospital code keeps usernames globally unique inside Supabase Auth.
 export const LOGIN_IDENTIFIER_DOMAIN = "medicore.binarycode.tech";
+export const LOGIN_USERNAME_SUFFIX = `@${LOGIN_IDENTIFIER_DOMAIN}`;
 export const PLATFORM_HOSPITAL_CODE = "platform";
 export const RESERVED_HOSPITAL_CODES = new Set([PLATFORM_HOSPITAL_CODE]);
 
@@ -27,9 +28,20 @@ export const usernameSchema = z
     "Username may only contain letters, digits, dots, dashes and underscores.",
   );
 
+export const loginUsernameSchema = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .transform((value) =>
+    value.endsWith(LOGIN_USERNAME_SUFFIX)
+      ? value.slice(0, -LOGIN_USERNAME_SUFFIX.length)
+      : value,
+  )
+  .pipe(usernameSchema);
+
 export const loginInputSchema = z.object({
   hospitalCode: hospitalCodeSchema,
-  username: usernameSchema,
+  username: loginUsernameSchema,
   password: z.string().min(1),
 });
 
@@ -49,6 +61,13 @@ export type PasswordChangeInput = z.infer<typeof passwordChangeSchema>;
 
 export function toLoginIdentifier(hospitalCode: string, username: string): string {
   return `${username}@${hospitalCode}.${LOGIN_IDENTIFIER_DOMAIN}`;
+}
+
+export function toLoginUsername(username: string): string {
+  const local = username.endsWith(LOGIN_USERNAME_SUFFIX)
+    ? username.slice(0, -LOGIN_USERNAME_SUFFIX.length)
+    : username;
+  return `${local}${LOGIN_USERNAME_SUFFIX}`;
 }
 
 export function usernameFromFullName(fullName: string): string {
