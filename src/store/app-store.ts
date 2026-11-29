@@ -34,7 +34,7 @@ export type PageKey =
   | "nursing" | "billing" | "pharmacy" | "lab" | "radiology" | "inventory"
   | "blood-bank" | "insurance" | "finance" | "hr" | "reports"
   | "settings" | "activity-log" | "services"
-  | "roles" | "purchases" | "suppliers";
+  | "roles" | "staff" | "purchases" | "suppliers";
 
 export type ModalType =
   | "pos" | "return" | "newPrescription" | "newPurchaseOrder" | "restock"

@@ -1,6 +1,7 @@
 "use client";
 
-import { useActionState } from "react";
+import { useRouter } from "next/navigation";
+import { useActionState, useEffect } from "react";
 
 import { Button } from "@/components/ui/button";
 import type { StaffRoleOption } from "@/lib/staff/schema";
@@ -19,11 +20,14 @@ export default function StaffRowActions({
   member,
   roles,
   isSelf,
+  onChanged,
 }: {
   member: StaffMember;
   roles: StaffRoleOption[];
   isSelf: boolean;
+  onChanged?: () => void;
 }) {
+  const router = useRouter();
   const [roleState, roleAction, rolePending] = useActionState(updateStaffRoleAction, undefined);
   const [statusState, statusAction, statusPending] = useActionState(
     updateStaffStatusAction,
@@ -33,6 +37,17 @@ export default function StaffRowActions({
     resetStaffPasswordAction,
     undefined,
   );
+
+  useEffect(() => {
+    if (
+      (roleState && "ok" in roleState) ||
+      (statusState && "ok" in statusState) ||
+      (resetState && "reset" in resetState)
+    ) {
+      if (onChanged) onChanged();
+      else router.refresh();
+    }
+  }, [roleState, statusState, resetState, onChanged, router]);
 
   if (isSelf) {
     return <p className="text-xs text-muted-foreground">This is your account.</p>;

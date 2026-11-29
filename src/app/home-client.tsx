@@ -24,6 +24,7 @@ import Purchases from "@/features/purchases/components/Purchases";
 import BloodBank from "@/features/blood-bank/components/BloodBank";
 import ActivityLog from "@/features/audit-log/components/ActivityLog";
 import Roles from "@/features/users-roles/components/Roles";
+import StaffAccounts from "@/features/users-roles/components/StaffAccounts";
 import Suppliers from "@/features/suppliers/components/Suppliers";
 import { useAppStore, type PageKey } from "@/store/app-store";
 import { useRealPatients } from "@/features/patients/use-real-patients";
@@ -114,7 +115,10 @@ export default function HomeClient({
       <PageRouter
         page={currentPage}
         dashboard={dashboard}
+        currentUserId={session.id}
         canManageRoles={session.permissions.includes("roles:manage")}
+        canCreateStaff={session.permissions.includes("users:create")}
+        canManageStaff={session.permissions.includes("users:manage")}
       />
     </AppShell>
   );
@@ -123,11 +127,17 @@ export default function HomeClient({
 function PageRouter({
   page,
   dashboard,
+  currentUserId,
   canManageRoles,
+  canCreateStaff,
+  canManageStaff,
 }: {
   page: PageKey;
   dashboard: DashboardOverview | null;
+  currentUserId: string;
   canManageRoles: boolean;
+  canCreateStaff: boolean;
+  canManageStaff: boolean;
 }) {
   switch (page) {
     case "dashboard":
@@ -172,6 +182,14 @@ function PageRouter({
       return <ActivityLog />;
     case "roles":
       return <Roles canManage={canManageRoles} />;
+    case "staff":
+      return (
+        <StaffAccounts
+          currentUserId={currentUserId}
+          canCreate={canCreateStaff}
+          canManage={canManageStaff}
+        />
+      );
     case "settings":
       return <Settings />;
     case "insurance":
