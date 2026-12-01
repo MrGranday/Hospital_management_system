@@ -46,6 +46,14 @@ const dashboardOverviewSchema = z.object({
       averageTurnaroundMinutes: count,
     })
     .optional(),
+  radiology: z
+    .object({
+      pending: count,
+      inProgress: count,
+      completedToday: count,
+      statPending: count,
+    })
+    .optional(),
   pharmacy: z
     .object({
       prescriptionsWaiting: count,
@@ -83,11 +91,22 @@ export type DashboardOverview = z.infer<typeof dashboardOverviewSchema>;
 export async function getDashboardOverview(): Promise<DashboardOverview | null> {
   try {
     const supabase = await createSupabaseServerClient();
-    const { data, error } = await supabase.rpc("hospital_dashboard_overview");
+    const [overviewResult, radiologyResult] = await Promise.all([
+      supabase.rpc("hospital_dashboard_overview"),
+      supabase.rpc("hospital_radiology_overview"),
+    ]);
 
-    if (error) return null;
+    if (overviewResult.error) return null;
 
-    const parsed = dashboardOverviewSchema.safeParse(data);
+    const base = overviewResult.data as Record<string, unknown> | null;
+    if (!base) return null;
+
+    const merged =
+      radiologyResult.error || radiologyResult.data === null
+        ? base
+        : { ...base, radiology: radiologyResult.data };
+
+    const parsed = dashboardOverviewSchema.safeParse(merged);
     return parsed.success ? parsed.data : null;
   } catch {
     return null;

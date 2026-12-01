@@ -28,7 +28,7 @@ The prototype's 13 roles are a reasonable size. We keep roles **few and data-dri
 | `lab_technician` | Laboratory | Lab worklist, sample status, enter results, verify (if senior flag), print reports | Prescriptions, billing, full chart |
 | `radiology_technician` | Imaging (Phase 2) | Imaging worklist, upload report, status | Everything else |
 | `inventory_manager` | Stores / procurement | Items, batches, receipts, POs (create), adjustments (request), supplier records | Approve own PO, clinical data, payments |
-| `accountant` | Finance | Invoices read, payments read, expenses, supplier payables, financial reports, PO approval (finance) | Clinical data, stock edits |
+| `accountant` (Finance Manager) | Finance | Invoices read, payments read, expenses, supplier payables, financial reports, PO approval (finance) | Clinical data, stock edits |
 | `hr_manager` | HR | Staff records, shifts, attendance, leave approvals | Clinical data, finance, user permissions |
 | `auditor` (read-only) | Compliance/internal audit | Audit log, reports, read-only across modules per policy | Any write |
 

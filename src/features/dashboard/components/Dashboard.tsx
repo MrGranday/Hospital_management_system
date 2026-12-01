@@ -8,6 +8,7 @@ import {
   Clock,
   FlaskConical,
   Pill,
+  Radio,
   Receipt,
   RefreshCw,
   Stethoscope,
@@ -120,6 +121,17 @@ export default function Dashboard({ data }: { data: DashboardOverview | null }) 
       accent: "amber",
       sub: `${data.lab.inProgress} in progress`,
       page: "lab",
+    });
+  }
+
+  if (data.radiology) {
+    kpis.push({
+      label: "Imaging pending",
+      value: data.radiology.pending,
+      icon: Radio,
+      accent: "blue",
+      sub: `${data.radiology.inProgress} in progress`,
+      page: "radiology",
     });
   }
 
@@ -296,6 +308,24 @@ export default function Dashboard({ data }: { data: DashboardOverview | null }) 
             <Metric
               label="Average turnaround"
               value={formatMinutes(data.lab.averageTurnaroundMinutes)}
+            />
+          </ModuleCard>
+        ) : null}
+
+        {data.radiology ? (
+          <ModuleCard
+            title="Radiology"
+            subtitle="Imaging worklist and reporting"
+            icon={Radio}
+            action={() => setPage("radiology")}
+          >
+            <Metric label="Pending" value={data.radiology.pending} />
+            <Metric label="In progress" value={data.radiology.inProgress} />
+            <Metric label="Completed today" value={data.radiology.completedToday} />
+            <Metric
+              label="STAT pending"
+              value={data.radiology.statPending}
+              tone={data.radiology.statPending > 0 ? "danger" : "default"}
             />
           </ModuleCard>
         ) : null}

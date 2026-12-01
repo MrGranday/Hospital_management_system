@@ -9,11 +9,14 @@ import {
   appointmentUpdateSchema,
 } from "./schema";
 
+const futureStart = new Date(Date.now() + 60 * 60 * 1000);
+const futureEnd = new Date(futureStart.getTime() + 30 * 60 * 1000);
+
 const base = {
   patientId: "5f7b2c1e-5a65-4f6d-9d5e-0d9b1c8a7e64",
   providerId: "5f7b2c1e-5a65-4f6d-9d5e-0d9b1c8a7e65",
-  startsAt: "2026-12-01T09:00:00Z",
-  endsAt: "2026-12-01T09:30:00Z",
+  startsAt: futureStart.toISOString(),
+  endsAt: futureEnd.toISOString(),
   type: "new" as const,
   status: "scheduled" as const,
   reason: "Initial consultation",
@@ -38,8 +41,8 @@ describe("appointment schema", () => {
     expect(
       appointmentCreateSchema.safeParse({
         ...base,
-        startsAt: "2026-12-01T10:00:00Z",
-        endsAt: "2026-12-01T09:00:00Z",
+        startsAt: new Date(Date.now() + 2 * 60 * 60 * 1000).toISOString(),
+        endsAt: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
       }).success,
     ).toBe(false);
   });

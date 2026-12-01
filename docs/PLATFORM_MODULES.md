@@ -209,7 +209,7 @@ A group with zero visible tabs is hidden. A direct URL to a hidden/disabled tab 
 - **A role can only contain permissions from modules enabled for that hospital** (and core permissions the admin holds). The role editor shows a permission tree grouped by module and hides disabled modules. The server and a database constraint both reject others.
 - The number of roles is not limited. Typically one per department ("Finance Manager" with only finance permissions), but a role may span enabled modules.
 - A hospital admin cannot grant a permission they do not hold, cannot grant platform permissions, and cannot edit `hospital_admin`.
-- **Role templates** (global, read-only, seeded) speed up creation: one click creates a role from a template, limited to enabled modules, then the admin may adjust. Templates: Receptionist, Doctor, Nurse, Lab Technician, Radiology Technician, Pharmacist, Cashier, Finance Manager, Accountant, Store Keeper (Inventory), HR Manager, Auditor (read-only).
+- **Role templates** (global, read-only, seeded) speed up creation: one click creates a role from a template, limited to enabled modules, then the admin may adjust. Templates: Receptionist, Doctor, Nurse, Lab Technician, Radiology Technician, Pharmacist, Cashier, Finance Manager, Store Keeper (Inventory), HR Manager, Auditor (read-only).
 - Re-enabling a disabled module restores the role permissions that were set before; while disabled they are inert.
 - **One role per user in v1** (simple, predictable). Multi-role is a future ADR.
 

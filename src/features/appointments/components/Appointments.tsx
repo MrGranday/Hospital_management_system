@@ -1,9 +1,9 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { useRouter } from "next/navigation";
-import { motion } from "framer-motion";
+import { AnimatePresence, motion } from "framer-motion";
 import {
+  ArrowRight,
   CalendarDays,
   ChevronLeft,
   ChevronRight,
@@ -12,6 +12,8 @@ import {
   User,
   Stethoscope,
   CircleDot,
+  X,
+  type LucideIcon,
 } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -42,11 +44,11 @@ type Provider = { id: string; name: string; specialty: string; avatarColor: stri
 
 export default function Appointments() {
   const { openModal, pushToast, appointmentsVersion } = useAppStore();
-  const router = useRouter();
   const [selectedDate, setSelectedDate] = useState(new Date());
   const [view, setView] = useState<"day" | "week">("day");
   const [realAppointments, setRealAppointments] = useState<Appointment[] | null>(null);
   const [providers, setProviders] = useState<Provider[]>([]);
+  const [selectedAppointment, setSelectedAppointment] = useState<Appointment | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -95,6 +97,15 @@ export default function Appointments() {
     setSelectedDate(d);
   };
 
+  useEffect(() => {
+    if (!selectedAppointment) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setSelectedAppointment(null);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [selectedAppointment]);
+
   return (
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
@@ -113,7 +124,7 @@ export default function Appointments() {
 
       <div className="grid grid-cols-1 lg:grid-cols-4 gap-4">
         {/* Calendar grid */}
-        <Card className="lg:col-span-3 border-border/60 shadow-soft rounded-xl overflow-hidden">
+        <Card className="lg:col-span-3 border-border/60 shadow-soft rounded-xl">
           <div className="p-4 border-b border-border flex items-center justify-between">
             <div className="flex items-center gap-3">
               <Button variant="outline" size="sm" className="h-8 w-8 p-0" onClick={() => shiftDate(-1)} aria-label="Previous day">
@@ -172,18 +183,20 @@ export default function Appointments() {
                       const topOffset = (minutes / 60) * 80; // 80px per hour
                       const height = (apt.duration / 60) * 80;
                       return (
-                        <motion.div
+                        <motion.button
                           key={apt.id}
+                          type="button"
                           initial={{ opacity: 0, scale: 0.97 }}
                           animate={{ opacity: 1, scale: 1 }}
                           transition={{ duration: 0.3, delay: hourIdx * 0.05 + i * 0.03 }}
-                          className="absolute left-2 right-2 rounded-lg border-l-4 bg-card border-border shadow-soft hover:shadow-premium transition-all cursor-pointer overflow-hidden"
+                          className="group absolute left-2 right-2 rounded-lg border-l-4 bg-card border-border shadow-soft hover:z-30 hover:shadow-premium transition-all cursor-pointer text-left"
                           style={{
                             top: topOffset,
                             height: Math.max(60, height - 4),
                             borderLeftColor: typeInfo.color,
                           }}
-                          onClick={() => router.push(`/appointments/${apt.id}`)}
+                          onClick={() => setSelectedAppointment(apt)}
+                          aria-label={`Open appointment for ${apt.patientName} at ${apt.time}`}
                         >
                           <div className="p-2.5">
                             <div className="flex items-start justify-between gap-2">
@@ -204,7 +217,20 @@ export default function Appointments() {
                               </span>
                             </div>
                           </div>
-                        </motion.div>
+                          <div className="pointer-events-none absolute left-0 right-0 top-full z-40 mt-1 hidden rounded-lg border border-border bg-card p-3 text-xs shadow-premium group-hover:block">
+                            <p className="flex items-center gap-1.5 font-medium text-foreground">
+                              <Stethoscope className="h-3.5 w-3.5 text-brand-600" />
+                              {apt.doctorName}
+                            </p>
+                            <p className="mt-1 flex items-center gap-1.5 text-muted-foreground">
+                              <Clock className="h-3.5 w-3.5" />
+                              {apt.time} · {apt.duration} min · {TYPE_INFO[apt.type].label}
+                            </p>
+                            <p className="mt-1.5 text-muted-foreground">
+                              Next: {appointmentNextStep(apt)}
+                            </p>
+                          </div>
+                        </motion.button>
                       );
                     })}
                 </div>
@@ -269,8 +295,138 @@ export default function Appointments() {
           </Card>
         </div>
       </div>
+
+      <AnimatePresence>
+        {selectedAppointment && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm"
+            onClick={() => setSelectedAppointment(null)}
+          >
+            <motion.div
+              role="dialog"
+              aria-modal="true"
+              aria-label={`Appointment for ${selectedAppointment.patientName}`}
+              initial={{ opacity: 0, scale: 0.96, y: 12 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.96, y: 12 }}
+              className="w-full max-w-lg overflow-hidden rounded-2xl border border-border bg-card shadow-premium"
+              onClick={(event) => event.stopPropagation()}
+            >
+              <div className="flex items-start justify-between gap-4 border-b border-border p-5">
+                <div className="min-w-0">
+                  <p className="text-xs font-medium uppercase tracking-wider text-brand-600">Appointment</p>
+                  <h2 className="mt-1 truncate text-lg font-semibold">{selectedAppointment.patientName}</h2>
+                  <p className="mt-0.5 text-sm text-muted-foreground">{selectedAppointment.reason}</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setSelectedAppointment(null)}
+                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:bg-accent"
+                  aria-label="Close appointment details"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+
+              <div className="space-y-4 p-5">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <DetailItem icon={User} label="Patient" value={selectedAppointment.patientName} />
+                  <DetailItem icon={Stethoscope} label="Doctor" value={selectedAppointment.doctorName} />
+                  <DetailItem
+                    icon={CalendarDays}
+                    label="Date"
+                    value={new Date(`${selectedAppointment.date}T00:00:00`).toLocaleDateString("en-US", {
+                      weekday: "short",
+                      month: "short",
+                      day: "numeric",
+                      year: "numeric",
+                    })}
+                  />
+                  <DetailItem
+                    icon={Clock}
+                    label="Time"
+                    value={`${selectedAppointment.time} · ${selectedAppointment.duration} min`}
+                  />
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <StatusPill status={STATUS_INFO[selectedAppointment.status].status}>
+                    {STATUS_INFO[selectedAppointment.status].label}
+                  </StatusPill>
+                  <Badge variant="outline">{TYPE_INFO[selectedAppointment.type].label} patient</Badge>
+                </div>
+
+                <div className="rounded-xl border border-brand-100 bg-brand-50/60 p-4">
+                  <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-brand-700">
+                    <ArrowRight className="h-3.5 w-3.5" />
+                    Next step
+                  </p>
+                  <p className="mt-1 text-sm text-foreground">{appointmentNextStep(selectedAppointment)}</p>
+                </div>
+              </div>
+
+              <div className="flex items-center justify-end gap-2 border-t border-border bg-accent/20 p-4">
+                <Button variant="outline" onClick={() => setSelectedAppointment(null)}>
+                  Close
+                </Button>
+                <Button
+                  className="bg-brand-600 hover:bg-brand-700"
+                  onClick={() => {
+                    setSelectedAppointment(null);
+                    openModal("newAppointment");
+                  }}
+                >
+                  <Plus className="h-4 w-4 mr-1.5" />
+                  New Appointment
+                </Button>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
+}
+
+function DetailItem({
+  icon: Icon,
+  label,
+  value,
+}: {
+  icon: LucideIcon;
+  label: string;
+  value: string;
+}) {
+  return (
+    <div className="rounded-lg border border-border/70 bg-accent/20 p-3">
+      <p className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+        <Icon className="h-3 w-3" />
+        {label}
+      </p>
+      <p className="mt-1 truncate text-sm font-medium text-foreground">{value}</p>
+    </div>
+  );
+}
+
+function appointmentNextStep(appointment: Appointment): string {
+  switch (appointment.status) {
+    case "scheduled":
+      return "Check in at reception, then record vitals before the consultation.";
+    case "checked-in":
+      return "Record vitals and send the patient to the doctor.";
+    case "in-progress":
+      return "Finish the consultation, then issue prescriptions and billing.";
+    case "completed":
+      return "Visit complete. Send to billing or pharmacy if anything was ordered.";
+    case "cancelled":
+      return "No next step. Reschedule if the patient still needs care.";
+    case "no-show":
+      return "Contact the patient to reschedule the appointment.";
+  }
+  return "No next step.";
 }
 
 function SummaryRow({ label, value, color }: { label: string; value: number; color: string }) {

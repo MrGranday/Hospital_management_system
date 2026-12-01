@@ -3,7 +3,13 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
-import { visitCreateSchema, visitIdSchema, visitStatusSchema, visitUpdateSchema } from "@/lib/visits/schema";
+import {
+  visitCreateSchema,
+  visitIdSchema,
+  visitStatusSchema,
+  visitUpdateSchema,
+  vitalsCreateSchema,
+} from "@/lib/visits/schema";
 import { requirePermission } from "@/server/auth/require-permission";
 import { createSupabaseServerClient } from "@/server/supabase/server";
 
@@ -18,6 +24,14 @@ async function getActor(permission: string) {
   } catch {
     return null;
   }
+}
+
+async function getActorWithAnyPermission(permissions: string[]) {
+  for (const permission of permissions) {
+    const actor = await getActor(permission);
+    if (actor) return actor;
+  }
+  return null;
 }
 
 export async function createVisitAction(
@@ -224,22 +238,8 @@ export async function recordVitalsAction(
   _previous: RecordVitalsState,
   formData: FormData,
 ): Promise<RecordVitalsState> {
-  const actor = await getActor("visits:create");
+  const actor = await getActorWithAnyPermission(["visits:create", "visits:update"]);
   if (!actor) return { error: NOT_AUTHORIZED };
-
-  const visitId = formData.get("visitId");
-  if (typeof visitId !== "string" || !visitId) {
-    return { error: "Unknown visit." };
-  }
-  const temperatureC = formData.get("temperatureC");
-  const heartRate = formData.get("heartRate");
-  const respiratoryRate = formData.get("respiratoryRate");
-  const bloodPressureSystolic = formData.get("bloodPressureSystolic");
-  const bloodPressureDiastolic = formData.get("bloodPressureDiastolic");
-  const oxygenSaturation = formData.get("oxygenSaturation");
-  const weightKg = formData.get("weightKg");
-  const heightCm = formData.get("heightCm");
-  const notes = formData.get("notes");
 
   const asNumber = (value: FormDataEntryValue | null): number | undefined => {
     if (typeof value !== "string" || value === "") return undefined;
@@ -247,24 +247,41 @@ export async function recordVitalsAction(
     return Number.isNaN(parsed) ? undefined : parsed;
   };
 
+  const parsed = vitalsCreateSchema.safeParse({
+    visitId: formData.get("visitId"),
+    temperatureC: asNumber(formData.get("temperatureC")),
+    heartRate: asNumber(formData.get("heartRate")),
+    respiratoryRate: asNumber(formData.get("respiratoryRate")),
+    bloodPressureSystolic: asNumber(formData.get("bloodPressureSystolic")),
+    bloodPressureDiastolic: asNumber(formData.get("bloodPressureDiastolic")),
+    oxygenSaturation: asNumber(formData.get("oxygenSaturation")),
+    weightKg: asNumber(formData.get("weightKg")),
+    heightCm: asNumber(formData.get("heightCm")),
+    notes: formData.get("notes"),
+  });
+
+  if (!parsed.success) {
+    return { error: parsed.error.issues[0]?.message ?? "Check the vital signs." };
+  }
+
   const supabase = await createSupabaseServerClient();
   const { data, error } = await supabase.rpc("record_vitals", {
-    p_visit_id: visitId,
-    p_temperature_c: asNumber(temperatureC),
-    p_heart_rate: asNumber(heartRate),
-    p_respiratory_rate: asNumber(respiratoryRate),
-    p_blood_pressure_systolic: asNumber(bloodPressureSystolic),
-    p_blood_pressure_diastolic: asNumber(bloodPressureDiastolic),
-    p_oxygen_saturation: asNumber(oxygenSaturation),
-    p_weight_kg: asNumber(weightKg),
-    p_height_cm: asNumber(heightCm),
-    p_notes: typeof notes === "string" ? notes : undefined,
+    p_visit_id: parsed.data.visitId,
+    p_temperature_c: parsed.data.temperatureC,
+    p_heart_rate: parsed.data.heartRate,
+    p_respiratory_rate: parsed.data.respiratoryRate,
+    p_blood_pressure_systolic: parsed.data.bloodPressureSystolic,
+    p_blood_pressure_diastolic: parsed.data.bloodPressureDiastolic,
+    p_oxygen_saturation: parsed.data.oxygenSaturation,
+    p_weight_kg: parsed.data.weightKg,
+    p_height_cm: parsed.data.heightCm,
+    p_notes: parsed.data.notes ?? undefined,
   });
 
   if (error || !data) {
     return { error: "Could not record vitals. Try again." };
   }
 
-  revalidatePath(`/visits/${visitId}`);
+  revalidatePath(`/visits/${parsed.data.visitId}`);
   return undefined;
 }
