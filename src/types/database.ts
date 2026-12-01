@@ -1475,7 +1475,10 @@ isOneToOne: false
                            },
 "hospital_dashboard_overview":
 { Args: Record<PropertyKey, never>; Returns: Json
-                           },
+                          },
+"hospital_radiology_overview":
+{ Args: Record<PropertyKey, never>; Returns: Json | null
+                          },
 "preload_hospital":
 { Args: { "p_code": string }; Returns: Json
                            },

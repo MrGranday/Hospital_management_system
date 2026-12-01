@@ -1,7 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useEffect, useState, type FormEvent } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   Stethoscope,
@@ -20,14 +19,19 @@ import {
   FlaskConical,
   FileText,
   Plus,
+  X,
 } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import { ColorAvatar, StatusPill, KpiCard } from "@/components/shared/ui-bits";
 import { useAppStore } from "@/store/app-store";
 import type { OpdVisitStatus, OpdVisitUi } from "@/features/visits/opd-types";
 import { listOpdQueueForUi, updateVisitStatusForUi } from "@/features/visits/ui-actions";
+import { recordVitalsAction } from "@/features/visits/actions";
 import { cn } from "@/lib/utils";
 
 type TabKey = "queue" | "waiting" | "vitals" | "consultation" | "completed";
@@ -43,12 +47,12 @@ const TAB_LABELS: { key: TabKey; label: string }[] = [
 export default function OPD() {
   const { pageParam, openModal, pushToast, logActivity, opdVersion, bumpOpdVersion } =
     useAppStore();
-  const router = useRouter();
   const [activeTab, setActiveTab] = useState<TabKey>("queue");
   const [selectedVisit, setSelectedVisit] = useState<string | null>(pageParam || null);
   const [visits, setVisits] = useState<OpdVisitUi[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pendingId, setPendingId] = useState<string | null>(null);
+  const [vitalsVisit, setVitalsVisit] = useState<OpdVisitUi | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -231,7 +235,7 @@ export default function OPD() {
               visit={visit}
               pending={pendingId === visit.id}
               onAdvance={(next) => handleAdvance(visit, next)}
-              onRecord={() => router.push(`/visits/${visit.id}`)}
+              onRecord={() => setVitalsVisit(visit)}
               onRx={() => openModal("newPrescription", { patientId: visit.patientId })}
               onLabs={() => openModal("newLabOrder", { patientId: visit.patientId })}
               onNotes={() => openModal("newNote", { patientId: visit.patientId })}
@@ -247,6 +251,148 @@ export default function OPD() {
           )}
         </div>
       </div>
+
+      <AnimatePresence>
+        {vitalsVisit ? (
+          <VitalsModal
+            visit={vitalsVisit}
+            onClose={() => setVitalsVisit(null)}
+            onSaved={() => {
+              setVitalsVisit(null);
+              bumpOpdVersion();
+              pushToast({
+                title: "Vitals recorded",
+                description: `${vitalsVisit.patientName} (${vitalsVisit.mrn})`,
+                variant: "success",
+              });
+            }}
+          />
+        ) : null}
+      </AnimatePresence>
+    </div>
+  );
+}
+
+function VitalsModal({
+  visit,
+  onClose,
+  onSaved,
+}: {
+  visit: OpdVisitUi;
+  onClose: () => void;
+  onSaved: () => void;
+}) {
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (pending) return;
+    setPending(true);
+    setError(null);
+    const result = await recordVitalsAction(undefined, new FormData(event.currentTarget));
+    setPending(false);
+    if (result?.error) {
+      setError(result.error);
+      return;
+    }
+    onSaved();
+  };
+
+  return (
+    <motion.div
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm"
+      onClick={onClose}
+    >
+      <motion.div
+        role="dialog"
+        aria-modal="true"
+        aria-label={`Record vitals for ${visit.patientName}`}
+        initial={{ opacity: 0, scale: 0.96, y: 12 }}
+        animate={{ opacity: 1, scale: 1, y: 0 }}
+        exit={{ opacity: 0, scale: 0.96, y: 12 }}
+        className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-border bg-card shadow-premium"
+        onClick={(event) => event.stopPropagation()}
+      >
+        <div className="flex items-start justify-between gap-4 border-b border-border p-5">
+          <div>
+            <p className="text-xs font-medium uppercase tracking-wider text-brand-600">OPD Vitals</p>
+            <h2 className="mt-1 text-lg font-semibold">{visit.patientName}</h2>
+            <p className="mt-0.5 font-mono text-xs text-muted-foreground">{visit.mrn}</p>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground hover:bg-accent"
+            aria-label="Close vitals form"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+
+        <form onSubmit={handleSubmit} className="space-y-4 p-5" noValidate>
+          <input type="hidden" name="visitId" value={visit.id} />
+          <div className="grid grid-cols-2 gap-3">
+            <VitalsField id="temperatureC" label="Temperature (°C)" type="number" step="0.1" min="20" max="45" />
+            <VitalsField id="heartRate" label="Heart rate (bpm)" type="number" min="20" max="220" />
+            <VitalsField id="respiratoryRate" label="Respiratory rate" type="number" min="5" max="60" />
+            <VitalsField id="oxygenSaturation" label="SpO2 (%)" type="number" min="50" max="100" />
+            <VitalsField id="bloodPressureSystolic" label="Systolic BP" type="number" min="50" max="300" />
+            <VitalsField id="bloodPressureDiastolic" label="Diastolic BP" type="number" min="20" max="200" />
+            <VitalsField id="weightKg" label="Weight (kg)" type="number" step="0.1" min="0" />
+            <VitalsField id="heightCm" label="Height (cm)" type="number" step="0.1" min="0" />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="notes" className="text-xs uppercase text-muted-foreground">
+              Notes
+            </Label>
+            <Textarea id="notes" name="notes" rows={2} placeholder="Optional vitals notes" />
+          </div>
+
+          {error ? (
+            <p role="alert" className="text-sm text-destructive">
+              {error}
+            </p>
+          ) : null}
+
+          <div className="flex items-center justify-end gap-2 border-t border-border pt-4">
+            <Button type="button" variant="outline" onClick={onClose}>
+              Cancel
+            </Button>
+            <Button type="submit" className="bg-brand-600 hover:bg-brand-700" disabled={pending}>
+              {pending ? "Saving..." : "Save vitals"}
+            </Button>
+          </div>
+        </form>
+      </motion.div>
+    </motion.div>
+  );
+}
+
+function VitalsField({
+  id,
+  label,
+  type,
+  step,
+  min,
+  max,
+}: {
+  id: string;
+  label: string;
+  type: string;
+  step?: string;
+  min?: string;
+  max?: string;
+}) {
+  return (
+    <div className="space-y-1.5">
+      <Label htmlFor={id} className="text-xs uppercase text-muted-foreground">
+        {label}
+      </Label>
+      <Input id={id} name={id} type={type} step={step} min={min} max={max} inputMode="decimal" />
     </div>
   );
 }

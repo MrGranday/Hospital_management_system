@@ -58,7 +58,7 @@ const ROLE_DISPLAY: Record<string, string> = {
   lab_technician: "Lab Technician",
   radiology_technician: "Radiology Technician",
   inventory_manager: "Inventory Manager",
-  accountant: "Accountant",
+  accountant: "Finance Manager",
   hr_manager: "HR Manager",
   auditor: "Auditor",
 };
