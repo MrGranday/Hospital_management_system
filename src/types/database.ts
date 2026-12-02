@@ -813,14 +813,14 @@ isOneToOne: false
                   ]
                 },"orders": {
                   Row: {
-                    "clinical_note": string | null,"created_at": string,"created_by": string | null,"deleted_at": string | null,"hospital_id": string,"id": string,"kind": string,"ordered_by": string,"paper_ref": string | null,"patient_id": string,"priority": string,"source": string,"status": string,"updated_at": string,"updated_by": string | null,"version": number,"visit_id": string | null
+                    "body_part": string | null,"clinical_note": string | null,"created_at": string,"created_by": string | null,"deleted_at": string | null,"exam_name": string | null,"hospital_id": string,"id": string,"kind": string,"modality": string | null,"ordered_by": string,"paper_ref": string | null,"patient_id": string,"priority": string,"report": string | null,"reported_at": string | null,"reported_by": string | null,"source": string,"status": string,"updated_at": string,"updated_by": string | null,"version": number,"visit_id": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "clinical_note"?: string | null,"created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"hospital_id": string,"id"?: string,"kind": string,"ordered_by": string,"paper_ref"?: string | null,"patient_id": string,"priority"?: string,"source": string,"status": string,"updated_at"?: string,"updated_by"?: string | null,"version"?: number,"visit_id"?: string | null
+                    "body_part"?: string | null,"clinical_note"?: string | null,"created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"exam_name"?: string | null,"hospital_id": string,"id"?: string,"kind": string,"modality"?: string | null,"ordered_by": string,"paper_ref"?: string | null,"patient_id": string,"priority"?: string,"report"?: string | null,"reported_at"?: string | null,"reported_by"?: string | null,"source": string,"status": string,"updated_at"?: string,"updated_by"?: string | null,"version"?: number,"visit_id"?: string | null
                   }
                   Update: {
-                    "clinical_note"?: string | null,"created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"hospital_id"?: string,"id"?: string,"kind"?: string,"ordered_by"?: string,"paper_ref"?: string | null,"patient_id"?: string,"priority"?: string,"source"?: string,"status"?: string,"updated_at"?: string,"updated_by"?: string | null,"version"?: number,"visit_id"?: string | null
+                    "body_part"?: string | null,"clinical_note"?: string | null,"created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"exam_name"?: string | null,"hospital_id"?: string,"id"?: string,"kind"?: string,"modality"?: string | null,"ordered_by"?: string,"paper_ref"?: string | null,"patient_id"?: string,"priority"?: string,"report"?: string | null,"reported_at"?: string | null,"reported_by"?: string | null,"source"?: string,"status"?: string,"updated_at"?: string,"updated_by"?: string | null,"version"?: number,"visit_id"?: string | null
                   }
                   Relationships: [
                     {
@@ -841,6 +841,12 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "patients"
       referencedColumns: ["id"]
+    },{
+      foreignKeyName: "orders_reported_by_fkey"
+      columns: ["reported_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["user_id"]
     },{
       foreignKeyName: "orders_visit_id_fkey"
       columns: ["visit_id"]
@@ -1722,6 +1728,11 @@ isOneToOne: false
 "list_providers":
 { Args: Record<PropertyKey, never>; Returns: {
               "full_name": string,"user_id": string
+            }[]
+                           },
+"list_radiology_orders":
+{ Args: { "p_limit"?: number }; Returns: {
+              "body_part": string,"clinical_note": string,"created_at": string,"exam_name": string,"id": string,"modality": string,"ordered_by": string,"patient_id": string,"patient_mrn": string,"patient_name": string,"priority": string,"provider_name": string,"report": string,"status": string,"updated_at": string,"version": number
             }[]
                            },
 "list_visits":
