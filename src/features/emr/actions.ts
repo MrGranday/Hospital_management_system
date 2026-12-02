@@ -2,8 +2,10 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { z } from "zod";
 
 import {
+  NOTE_TYPE_VALUES,
   clinicalNoteCreateSchema,
   clinicalNoteUpdateSchema,
   diagnosisCreateSchema,
@@ -545,4 +547,40 @@ export async function updatePrescriptionItemAction(
 
   revalidatePath(`/prescriptions/${(data as { prescription_id: string }).prescription_id}`);
   redirect(`/prescriptions/${(data as { prescription_id: string }).prescription_id}`);
+}
+
+const emrNoteInputSchema = z.object({
+  visitId: z.string().uuid("Select a valid visit."),
+  noteType: z.enum(NOTE_TYPE_VALUES),
+  title: z.string().trim().min(1, "Enter a title.").max(200, "Use 200 characters or fewer."),
+  content: z.string().trim().min(1, "Enter note content."),
+  isConfidential: z.boolean().default(false),
+});
+
+export type EmrNoteResult = { ok: true } | { ok: false; error: string };
+
+export async function createEmrNoteAction(input: unknown): Promise<EmrNoteResult> {
+  const actor = await getActor("emr:create");
+  if (!actor) return { ok: false, error: NOT_AUTHORIZED };
+
+  const parsed = emrNoteInputSchema.safeParse(input);
+  if (!parsed.success) {
+    return { ok: false, error: parsed.error.issues[0]?.message ?? "Check the note details." };
+  }
+
+  const supabase = await createSupabaseServerClient();
+  const { error } = await supabase.from("clinical_notes").insert({
+    hospital_id: actor.hospitalId,
+    visit_id: parsed.data.visitId,
+    provider_id: actor.userId,
+    note_type: parsed.data.noteType,
+    title: parsed.data.title,
+    content: parsed.data.content,
+    is_confidential: parsed.data.isConfidential,
+  });
+
+  if (error) return { ok: false, error: "Could not create the clinical note. Try again." };
+
+  revalidatePath("/app/emr");
+  return { ok: true };
 }

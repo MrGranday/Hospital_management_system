@@ -1,551 +1,808 @@
 "use client";
 
-import { useState } from "react";
-import { motion } from "framer-motion";
+import { useEffect, useMemo, useState, useTransition, type FormEvent } from "react";
 import {
-  FileText,
-  Pill,
   Activity,
-  Stethoscope,
-  Plus,
-  Calendar,
   AlertTriangle,
-  Heart,
-  Download,
-  Syringe,
   ClipboardList,
-  ArrowRight,
+  Download,
+  FileText,
+  Heart,
+  Pill,
+  Plus,
+  Stethoscope,
 } from "lucide-react";
-import { Card } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import {
-  AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid,
+  CartesianGrid,
+  Line,
+  LineChart,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
 } from "recharts";
-import {
-  PATIENTS, PATIENT_TIMELINE, ACTIVE_MEDICATIONS,
-  type ClinicalNote, type Encounter, type MedicationRecord, type Patient,
-} from "@/_legacy/mock-data/data";
-import { StatusPill, ColorAvatar } from "@/components/shared/ui-bits";
-import { useAppStore } from "@/store/app-store";
-import { printDoc } from "@/lib/print";
 
-const VITALS_TREND = [
-  { day: "Mon", bp_sys: 138, bp_dia: 88, hr: 82, spo2: 97 },
-  { day: "Tue", bp_sys: 142, bp_dia: 91, hr: 88, spo2: 97 },
-  { day: "Wed", bp_sys: 145, bp_dia: 93, hr: 90, spo2: 96 },
-  { day: "Thu", bp_sys: 140, bp_dia: 89, hr: 85, spo2: 97 },
-  { day: "Fri", bp_sys: 138, bp_dia: 87, hr: 80, spo2: 98 },
-  { day: "Sat", bp_sys: 135, bp_dia: 85, hr: 78, spo2: 98 },
-  { day: "Sun", bp_sys: 132, bp_dia: 82, hr: 76, spo2: 99 },
-];
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { KpiCard, ColorAvatar } from "@/components/shared/ui-bits";
+import { createEmrNoteAction } from "@/features/emr/actions";
+import { getPatientChartAction } from "@/features/emr/chart-actions";
+import type { PatientChart } from "@/features/emr/chart-types";
+import { printDoc } from "@/lib/print";
+import { useAppStore } from "@/store/app-store";
 
 const TABS = [
   { key: "overview", label: "Overview", icon: Activity },
   { key: "timeline", label: "Timeline", icon: ClipboardList },
   { key: "medications", label: "Medications", icon: Pill },
-  { key: "vitals", label: "Vitals Chart", icon: Heart },
+  { key: "vitals", label: "Vitals", icon: Heart },
   { key: "notes", label: "Clinical Notes", icon: FileText },
 ] as const;
-type TabKey = typeof TABS[number]["key"];
+type TabKey = (typeof TABS)[number]["key"];
+
+const NOTE_TYPES = [
+  { value: "consultation", label: "Consultation" },
+  { value: "progress", label: "Progress" },
+  { value: "discharge", label: "Discharge" },
+  { value: "procedure", label: "Procedure" },
+] as const;
+
+function formatDate(value: string | null) {
+  if (!value) return "-";
+  return new Date(value).toLocaleDateString("en-US", {
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+  });
+}
+
+function formatDateTime(value: string) {
+  return new Date(value).toLocaleString("en-US", {
+    month: "short",
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
+function statusTone(status: string) {
+  if (status === "completed") return "bg-emerald-50 text-emerald-700 border-emerald-200";
+  if (status === "cancelled") return "bg-rose-50 text-rose-700 border-rose-200";
+  if (status === "consultation" || status === "vitals")
+    return "bg-blue-50 text-blue-700 border-blue-200";
+  return "bg-amber-50 text-amber-700 border-amber-200";
+}
 
 export default function EMR() {
-  const { openModal, pushToast, livePatients, liveNotes } = useAppStore();
+  const { realPatients, pushToast } = useAppStore();
   const [activeTab, setActiveTab] = useState<TabKey>("overview");
-  const firstPatient = PATIENTS[0]!;
-  const [patientId, setPatientId] = useState<string>(firstPatient.id);
-  // Merge live + static patients (live first)
-  const allPatients: Patient[] = [...livePatients, ...PATIENTS];
-  const patient = allPatients.find((p) => p.id === patientId) ?? firstPatient;
+  const [patientId, setPatientId] = useState("");
+  const [charts, setCharts] = useState<Record<string, PatientChart>>({});
+  const [chartErrors, setChartErrors] = useState<Record<string, string>>({});
+  const [noteOpen, setNoteOpen] = useState(false);
+  const [noteError, setNoteError] = useState("");
+  const [isSaving, startSaving] = useTransition();
+
+  const patients = useMemo(() => realPatients ?? [], [realPatients]);
+  const selectedId = patientId || patients[0]?.id || "";
+  const selectedPatient = patients.find((patient) => patient.id === selectedId);
+  const chart = selectedId ? charts[selectedId] : undefined;
+  const chartError = selectedId ? chartErrors[selectedId] : undefined;
+  const isLoading = Boolean(selectedId) && !chart && !chartError;
+
+  useEffect(() => {
+    if (!selectedId || charts[selectedId] || chartErrors[selectedId]) return;
+    let active = true;
+    void getPatientChartAction(selectedId)
+      .then((result) => {
+        if (!active) return;
+        if (result.ok) {
+          setCharts((current) => ({ ...current, [selectedId]: result.chart }));
+        } else {
+          setChartErrors((current) => ({ ...current, [selectedId]: result.error }));
+        }
+      })
+      .catch(() => {
+        if (!active) return;
+        setChartErrors((current) => ({
+          ...current,
+          [selectedId]: "Could not load the patient chart. Try again.",
+        }));
+      });
+    return () => {
+      active = false;
+    };
+  }, [selectedId, charts, chartErrors]);
+
+  const refreshChart = () => {
+    if (!selectedId) return;
+    setCharts((current) => {
+      const next = { ...current };
+      delete next[selectedId];
+      return next;
+    });
+    setChartErrors((current) => {
+      const next = { ...current };
+      delete next[selectedId];
+      return next;
+    });
+  };
 
   const handleExport = () => {
-    const liveNotesForPatient = liveNotes.filter((n) => n.patientId === patient.id);
-    const notesHtml = liveNotesForPatient.length
-      ? liveNotesForPatient.map((n) => `<p><strong>${n.type} — ${n.date}</strong> (${n.author}): ${n.content}</p>`).join("")
-      : "<p>No clinical notes recorded in this session.</p>";
-    const medsHtml = ACTIVE_MEDICATIONS.length
-      ? `<ul>${ACTIVE_MEDICATIONS.map((m) => `<li>${m.name} ${m.dose} — ${m.frequency} (${m.route})</li>`).join("")}</ul>`
-      : "<p>No active medications.</p>";
+    if (!chart) return;
+    const activeMeds = chart.prescriptions
+      .filter((prescription) => prescription.status === "active")
+      .flatMap((prescription) => prescription.items);
     printDoc({
-      title: `Clinical Summary — ${patient.name}`,
+      title: `Clinical Summary - ${chart.patient.name}`,
       docType: "Clinical Summary",
-      docNum: patient.mrn,
-      patient: patient.name,
-      mrn: patient.mrn,
+      docNum: chart.patient.mrn,
+      patient: chart.patient.name,
+      mrn: chart.patient.mrn,
       date: new Date().toISOString(),
-      body: `<h3>Active Problems</h3><p>${patient.chronicConditions.join(", ") || "None"}</p><h3>Allergies</h3><p>${patient.allergies.join(", ") || "No known allergies"}</p><h3>Active Medications</h3>${medsHtml}<h3>Recent Clinical Notes</h3>${notesHtml}`,
+      body: `<h3>Allergies</h3><p>${chart.allergies.filter((a) => a.isActive).map((a) => a.allergen).join(", ") || "No known allergies"}</p><h3>Active Problems</h3><p>${chart.problems.filter((p) => p.isActive).map((p) => p.condition).join(", ") || "None recorded"}</p><h3>Active Medications</h3><p>${activeMeds.map((item) => `${item.medicationName} ${item.dosage} - ${item.frequency}`).join("<br/>") || "No active medications"}</p><h3>Recent Notes</h3><p>${chart.notes.slice(0, 5).map((note) => `${note.title}: ${note.content}`).join("<br/>") || "No notes recorded"}</p>`,
     });
-    pushToast({ title: "Exporting...", description: "Clinical summary sent to print preview", variant: "info" });
   };
+
+  const submitNote = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!chart) return;
+    const form = event.currentTarget;
+    const formData = new FormData(form);
+    const visitId = String(formData.get("visitId") ?? "");
+    if (!visitId) {
+      setNoteError("Select a visit before saving this note.");
+      return;
+    }
+    startSaving(async () => {
+      const result = await createEmrNoteAction({
+        visitId,
+        noteType: formData.get("noteType"),
+        title: formData.get("title"),
+        content: formData.get("content"),
+        isConfidential: formData.get("isConfidential") === "on",
+      });
+      if (!result.ok) {
+        setNoteError(result.error);
+        return;
+      }
+      setNoteError("");
+      setNoteOpen(false);
+      form.reset();
+      refreshChart();
+      pushToast({
+        title: "Note saved",
+        description: "The clinical note was added to the patient chart.",
+        variant: "success",
+      });
+    });
+  };
+
+  const activeAllergies = chart?.allergies.filter((allergy) => allergy.isActive) ?? [];
+  const activeProblems = chart?.problems.filter((problem) => problem.isActive) ?? [];
+  const activeMedications =
+    chart?.prescriptions
+      .filter((prescription) => prescription.status === "active")
+      .flatMap((prescription) => prescription.items) ?? [];
+  const latestVitals = chart?.vitals[0];
+  const vitalSeries = useMemo(() => {
+    if (!chart) return [];
+    return [...chart.vitals]
+      .reverse()
+      .filter(
+        (vital) =>
+          vital.heartRate !== null ||
+          vital.bloodPressureSystolic !== null ||
+          vital.oxygenSaturation !== null,
+      )
+      .map((vital) => ({
+        time: formatDateTime(vital.recordedAt),
+        heartRate: vital.heartRate,
+        systolic: vital.bloodPressureSystolic,
+        diastolic: vital.bloodPressureDiastolic,
+        oxygen: vital.oxygenSaturation,
+      }));
+  }, [chart]);
+
+  if (!patients.length) {
+    return (
+      <div className="space-y-6">
+        <div>
+          <span className="text-xs font-semibold text-brand-600 uppercase tracking-wider">
+            Electronic Medical Record
+          </span>
+          <h1 className="text-2xl font-bold tracking-tight text-foreground">Patient Chart</h1>
+        </div>
+        <Card className="p-10 text-center border-dashed border-border/70">
+          <Stethoscope className="h-8 w-8 text-muted-foreground mx-auto mb-3" />
+          <p className="text-sm font-semibold text-foreground">No patients available</p>
+          <p className="text-sm text-muted-foreground mt-1">
+            Register a patient from the Patients screen to start a medical record.
+          </p>
+        </Card>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <div className="flex items-center gap-2 mb-1">
-            <span className="text-xs font-semibold text-brand-600 uppercase tracking-wider">Electronic Medical Record</span>
+            <span className="text-xs font-semibold text-brand-600 uppercase tracking-wider">
+              Electronic Medical Record
+            </span>
           </div>
           <h1 className="text-2xl font-bold tracking-tight text-foreground">Patient Chart</h1>
-          <p className="text-sm text-muted-foreground mt-1">Longitudinal view of patient history, notes, and medications</p>
+          <p className="text-sm text-muted-foreground mt-1">
+            Longitudinal view of patient history, notes, and medications
+          </p>
         </div>
         <div className="flex items-center gap-2">
           <select
-            value={patientId}
-            onChange={(e) => setPatientId(e.target.value)}
-            className="h-9 rounded-md border border-border bg-card text-sm px-2 py-1 text-foreground focus:outline-none focus:ring-2 focus:ring-brand-500/40"
+            value={selectedId}
+            onChange={(event) => setPatientId(event.target.value)}
+            className="h-9 max-w-[15rem] rounded-md border border-border bg-card text-sm px-2 py-1 text-foreground focus:outline-none focus:ring-2 focus:ring-brand-500/40"
             aria-label="Select patient"
           >
-            {allPatients.map((p) => (
-              <option key={p.id} value={p.id}>{p.name} · {p.mrn}</option>
+            {patients.map((patient) => (
+              <option key={patient.id} value={patient.id}>
+                {patient.name} - {patient.mrn}
+              </option>
             ))}
           </select>
-          <Button variant="outline" size="sm" className="h-9" onClick={handleExport}>
+          <Button
+            variant="outline"
+            size="sm"
+            className="h-9"
+            onClick={handleExport}
+            disabled={!chart}
+          >
             <Download className="h-4 w-4 mr-1.5" />
             Export
           </Button>
-          <Button size="sm" className="h-9 bg-brand-600 hover:bg-brand-700 shadow-blue-glow" onClick={() => openModal("newNote", { patientId: patient.id })}>
+          <Button
+            size="sm"
+            className="h-9 bg-brand-600 hover:bg-brand-700 shadow-blue-glow"
+            disabled={!chart || !chart.visits.length}
+            onClick={() => {
+              setNoteError("");
+              setNoteOpen(true);
+            }}
+          >
             <Plus className="h-4 w-4 mr-1.5" />
             New Note
           </Button>
         </div>
       </div>
 
-      {/* Patient banner */}
-      <Card className="border-border/60 shadow-soft rounded-xl overflow-hidden">
-        <div className="p-5 bg-gradient-to-br from-brand-50 to-brand-100/30 border-b border-border">
-          <div className="flex items-start gap-4">
-            <ColorAvatar name={patient.name} color={patient.avatarColor} size="lg" />
-            <div className="flex-1 min-w-0">
-              <div className="flex items-start justify-between gap-2 flex-wrap">
-                <div>
-                  <h2 className="text-xl font-bold text-foreground">{patient.name}</h2>
-                  <p className="text-xs text-muted-foreground font-mono mt-0.5">{patient.mrn}</p>
-                </div>
-                <div className="flex items-center gap-2 flex-wrap">
-                  <StatusPill status="info">Admitted</StatusPill>
-                  <StatusPill status="danger">⚠ Penicillin</StatusPill>
-                  <Badge variant="outline" className="text-[10px]">{patient.bloodType}</Badge>
-                </div>
-              </div>
-              <div className="flex items-center gap-3 mt-3 text-xs text-muted-foreground flex-wrap">
-                <span>{patient.age}y · {patient.gender === "M" ? "Male" : "Female"}</span>
-                <span>·</span>
-                <span>Registered {new Date(patient.registeredOn).toLocaleDateString("en-US", { year: "numeric", month: "short", day: "numeric" })}</span>
-                <span>·</span>
-                <span>{patient.phone}</span>
-              </div>
-              <div className="flex items-center gap-2 mt-3">
-                {patient.chronicConditions.map((c) => (
-                  <Badge key={c} variant="outline" className="bg-amber-50 text-amber-700 border-amber-200 text-[10px]">
-                    {c}
-                  </Badge>
-                ))}
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Quick stats */}
-        <div className="grid grid-cols-2 md:grid-cols-4 divide-x divide-border">
-          <QuickStat label="Active Meds" value={ACTIVE_MEDICATIONS.length} icon={Pill} />
-          <QuickStat label="Encounters" value={PATIENT_TIMELINE.filter((t) => "type" in t && (t.type === "OPD" || t.type === "Emergency" || t.type === "IPD")).length} icon={Stethoscope} />
-          <QuickStat label="Allergies" value={patient.allergies.length} icon={AlertTriangle} tone="rose" />
-          <QuickStat label="Balance" value={`$${patient.balance.toLocaleString()}`} icon={FileText} tone="amber" />
-        </div>
-      </Card>
-
-      {/* Tabs */}
-      <Card className="border-border/60 shadow-soft rounded-xl overflow-hidden">
-        <div className="border-b border-border p-2 flex items-center gap-1 overflow-x-auto">
-          {TABS.map((tab) => (
-            <button
-              key={tab.key}
-              onClick={() => setActiveTab(tab.key)}
-              className={`px-4 py-2 rounded-lg text-sm font-medium transition-all flex items-center gap-2 whitespace-nowrap ${
-                activeTab === tab.key
-                  ? "bg-brand-50 text-brand-700 border border-brand-200"
-                  : "text-muted-foreground hover:text-foreground hover:bg-accent/50"
-              }`}
-            >
-              <tab.icon className="h-4 w-4" />
-              {tab.label}
-            </button>
-          ))}
-        </div>
-
-        <div className="p-5">
-          {activeTab === "overview" && <OverviewTab patient={patient} />}
-          {activeTab === "timeline" && <TimelineTab />}
-          {activeTab === "medications" && <MedicationsTab />}
-          {activeTab === "vitals" && <VitalsTab />}
-          {activeTab === "notes" && <NotesTab patient={patient} />}
-        </div>
-      </Card>
-    </div>
-  );
-}
-
-function QuickStat({ label, value, icon: Icon, tone = "default" }: { label: string; value: string | number; icon: React.ElementType; tone?: "default" | "rose" | "amber" }) {
-  const colorClass = tone === "rose" ? "text-rose-600 bg-rose-50" : tone === "amber" ? "text-amber-600 bg-amber-50" : "text-brand-600 bg-brand-50";
-  return (
-    <div className="p-4 flex items-center gap-3">
-      <div className={`w-10 h-10 rounded-lg flex items-center justify-center ${colorClass}`}>
-        <Icon className="h-5 w-5" />
-      </div>
-      <div>
-        <p className="text-lg font-bold tabular-nums">{value}</p>
-        <p className="text-[11px] text-muted-foreground uppercase tracking-wide">{label}</p>
-      </div>
-    </div>
-  );
-}
-
-function OverviewTab({ patient }: { patient: typeof PATIENTS[0] }) {
-  return (
-    <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
-      <div className="space-y-4">
-        <div>
-          <p className="text-[10px] uppercase tracking-wider font-semibold text-muted-foreground mb-2">Active Problems</p>
-          <div className="space-y-1.5">
-            {patient.chronicConditions.map((c) => (
-              <div key={c} className="flex items-center gap-2 p-2.5 rounded-lg bg-amber-50 border border-amber-200">
-                <AlertTriangle className="h-3.5 w-3.5 text-amber-600 shrink-0" />
-                <span className="text-sm font-medium text-amber-800">{c}</span>
-              </div>
-            ))}
-          </div>
-        </div>
-        <div>
-          <p className="text-[10px] uppercase tracking-wider font-semibold text-muted-foreground mb-2">Allergies</p>
-          <div className="space-y-1.5">
-            {patient.allergies.length > 0 ? patient.allergies.map((a) => (
-              <div key={a} className="flex items-center gap-2 p-2.5 rounded-lg bg-rose-50 border border-rose-200">
-                <span className="text-rose-600">⚠</span>
-                <span className="text-sm font-medium text-rose-800">{a}</span>
-              </div>
-            )) : <p className="text-sm text-muted-foreground">No known allergies</p>}
-          </div>
-        </div>
-      </div>
-
-      <div className="space-y-4">
-        <div>
-          <p className="text-[10px] uppercase tracking-wider font-semibold text-muted-foreground mb-2">Latest Vitals</p>
-          <div className="grid grid-cols-2 gap-2">
-            <VitalTile label="Blood Pressure" value="132/82" unit="mmHg" tone="brand" />
-            <VitalTile label="Heart Rate" value="76" unit="bpm" tone="rose" />
-            <VitalTile label="Temperature" value="98.4" unit="°F" tone="amber" />
-            <VitalTile label="SpO₂" value="99" unit="%" tone="blue" />
-          </div>
-        </div>
-      </div>
-
-      <div className="space-y-4">
-        <div>
-          <p className="text-[10px] uppercase tracking-wider font-semibold text-muted-foreground mb-2">Recent Encounters</p>
-          <div className="space-y-2">
-            {PATIENT_TIMELINE.filter((t): t is Encounter => "type" in t && (t.type === "OPD" || t.type === "Emergency" || t.type === "IPD")).slice(0, 3).map((enc) => (
-              <div key={enc.id} className="p-2.5 rounded-lg bg-accent/30 border border-border/50">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-semibold text-brand-700">{enc.type}</span>
-                  <span className="text-[10px] text-muted-foreground">{new Date(enc.date).toLocaleDateString("en-US", { month: "short", day: "numeric" })}</span>
-                </div>
-                <p className="text-xs text-foreground mt-1">{enc.reason}</p>
-                <p className="text-[10px] text-muted-foreground mt-0.5">{enc.diagnosis}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function VitalTile({ label, value, unit, tone }: { label: string; value: string; unit: string; tone: "brand" | "rose" | "amber" | "blue" }) {
-  const toneClasses = {
-    brand: "from-brand-500/10 to-brand-500/5 text-brand-600",
-    rose: "from-rose-500/10 to-rose-500/5 text-rose-600",
-    amber: "from-amber-500/10 to-amber-500/5 text-amber-600",
-    blue: "from-blue-500/10 to-blue-500/5 text-blue-600",
-  };
-  return (
-    <div className={`p-3 rounded-lg bg-gradient-to-br ${toneClasses[tone]} border border-border/50`}>
-      <p className="text-[10px] uppercase tracking-wider text-muted-foreground">{label}</p>
-      <p className="text-lg font-bold tabular-nums mt-0.5">
-        {value}<span className="text-[10px] text-muted-foreground ml-0.5">{unit}</span>
-      </p>
-    </div>
-  );
-}
-
-function TimelineTab() {
-  return (
-    <div className="relative pl-6">
-      {/* Vertical line */}
-      <div className="absolute left-2 top-2 bottom-2 w-px bg-border" />
-
-      <div className="space-y-4">
-        {PATIENT_TIMELINE.map((item, i) => {
-          const isNote = "type" in item && (item.type === "SOAP" || item.type === "Progress" || item.type === "Nursing" || item.type === "Discharge" || item.type === "Admission");
-          const isEncounter = "type" in item && (item.type === "OPD" || item.type === "Emergency" || item.type === "IPD" || item.type === "Telemedicine" || item.type === "Procedure");
-          const isMed = "name" in item;
-
-          return (
-            <motion.div
-              key={item.id}
-              initial={{ opacity: 0, x: -8 }}
-              animate={{ opacity: 1, x: 0 }}
-              transition={{ duration: 0.3, delay: i * 0.05 }}
-              className="relative"
-            >
-              <div className={`absolute -left-4 top-3 w-3 h-3 rounded-full border-2 border-background ${
-                isNote ? "bg-brand-500" : isEncounter ? "bg-emerald-500" : "bg-violet-500"
-              }`} />
-
-              <Card className="border-border/60 shadow-soft rounded-xl p-4">
-                <div className="flex items-start justify-between gap-2 mb-2">
-                  <div className="flex items-center gap-2">
-                    <Calendar className="h-3.5 w-3.5 text-muted-foreground" />
-                    <span className="text-xs font-medium text-foreground">
-                      {item.date ? new Date(item.date).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", year: "numeric" }) : "—"}
-                      {"time" in item && item.time && ` · ${item.time}`}
-                    </span>
-                  </div>
-                  {isNote && (
-                    <Badge variant="outline" className="text-[10px] bg-brand-50 text-brand-700 border-brand-200">
-                      {(item as ClinicalNote).type}
-                    </Badge>
-                  )}
-                  {isEncounter && (
-                    <Badge variant="outline" className="text-[10px] bg-emerald-50 text-emerald-700 border-emerald-200">
-                      {(item as Encounter).type}
-                    </Badge>
-                  )}
-                  {isMed && (
-                    <Badge variant="outline" className="text-[10px] bg-violet-50 text-violet-700 border-violet-200">
-                      Medication
-                    </Badge>
-                  )}
-                </div>
-
-                {isNote && (
-                  <NoteContent note={item as ClinicalNote} />
-                )}
-                {isEncounter && (
-                  <div>
-                    <p className="text-sm font-medium text-foreground">{(item as Encounter).reason}</p>
-                    <p className="text-xs text-muted-foreground mt-1">Diagnosis: {(item as Encounter).diagnosis}</p>
-                    <p className="text-[11px] text-muted-foreground mt-2">
-                      Provider: {(item as Encounter).provider} · {(item as Encounter).department}
-                    </p>
-                  </div>
-                )}
-                {isMed && (
-                  <div>
-                    <p className="text-sm font-medium text-foreground">{(item as MedicationRecord).name} {(item as MedicationRecord).dose}</p>
-                    <p className="text-xs text-muted-foreground mt-1">
-                      {(item as MedicationRecord).frequency} · {(item as MedicationRecord).route}
-                    </p>
-                    <p className="text-[11px] text-muted-foreground mt-2">
-                      Prescribed by {(item as MedicationRecord).prescribedBy}
-                    </p>
-                  </div>
-                )}
-              </Card>
-            </motion.div>
-          );
-        })}
-      </div>
-    </div>
-  );
-}
-
-function NoteContent({ note }: { note: ClinicalNote }) {
-  if (note.type === "SOAP" && note.subjective) {
-    return (
-      <div className="space-y-2 text-xs">
-        <div>
-          <p className="text-[10px] uppercase tracking-wider font-semibold text-brand-700">Subjective</p>
-          <p className="text-foreground mt-0.5">{note.subjective}</p>
-        </div>
-        <div>
-          <p className="text-[10px] uppercase tracking-wider font-semibold text-brand-700">Objective</p>
-          <p className="text-foreground mt-0.5">{note.objective}</p>
-        </div>
-        <div>
-          <p className="text-[10px] uppercase tracking-wider font-semibold text-brand-700">Assessment</p>
-          <p className="text-foreground mt-0.5">{note.assessment}</p>
-        </div>
-        <div>
-          <p className="text-[10px] uppercase tracking-wider font-semibold text-brand-700">Plan</p>
-          <p className="text-foreground mt-0.5">{note.plan}</p>
-        </div>
-      </div>
-    );
-  }
-  return <p className="text-sm text-foreground">{note.content}</p>;
-}
-
-function MedicationsTab() {
-  const { openModal } = useAppStore();
-  return (
-    <div className="space-y-3">
-      <div className="flex items-center justify-between">
-        <p className="text-sm text-muted-foreground">Active medications for this patient</p>
-        <Button size="sm" className="h-8 text-xs bg-brand-600 hover:bg-brand-700" onClick={() => openModal("newPrescription")}>
-          <Plus className="h-3.5 w-3.5 mr-1" />
-          Prescribe
-        </Button>
-      </div>
-      <div className="overflow-x-auto">
-        <table className="w-full">
-          <thead>
-            <tr className="border-b border-border">
-              <Th>Medication</Th>
-              <Th>Dose</Th>
-              <Th>Frequency</Th>
-              <Th>Route</Th>
-              <Th>Start Date</Th>
-              <Th>Prescribed By</Th>
-              <Th>Status</Th>
-            </tr>
-          </thead>
-          <tbody>
-            {ACTIVE_MEDICATIONS.map((med, i) => (
-              <motion.tr
-                key={med.id}
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                transition={{ duration: 0.2, delay: i * 0.04 }}
-                className="border-b border-border/50 hover:bg-accent/30"
-              >
-                <Td>
-                  <div className="flex items-center gap-2">
-                    <div className="w-8 h-8 rounded-lg bg-violet-50 text-violet-600 flex items-center justify-center">
-                      <Pill className="h-4 w-4" />
-                    </div>
-                    <span className="text-sm font-medium">{med.name}</span>
-                  </div>
-                </Td>
-                <Td><span className="text-sm font-semibold tabular-nums">{med.dose}</span></Td>
-                <Td><span className="text-sm">{med.frequency}</span></Td>
-                <Td><Badge variant="outline" className="text-[10px]">{med.route}</Badge></Td>
-                <Td><span className="text-xs text-muted-foreground">{new Date(med.startDate).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}</span></Td>
-                <Td><span className="text-xs text-muted-foreground">{med.prescribedBy}</span></Td>
-                <Td><StatusPill status="success">Active</StatusPill></Td>
-              </motion.tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </div>
-  );
-}
-
-function VitalsTab() {
-  return (
-    <div className="space-y-4">
-      <div>
-        <h3 className="font-semibold text-foreground">Vital Signs Trend</h3>
-        <p className="text-xs text-muted-foreground mt-0.5">Last 7 days</p>
-      </div>
-      <div className="h-[280px]">
-        <ResponsiveContainer width="100%" height="100%">
-          <AreaChart data={VITALS_TREND} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
-            <defs>
-              <linearGradient id="bpSysGrad" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="oklch(0.535 0.195 245)" stopOpacity={0.4} />
-                <stop offset="100%" stopColor="oklch(0.535 0.195 245)" stopOpacity={0} />
-              </linearGradient>
-              <linearGradient id="hrGrad" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="oklch(0.65 0.200 15)" stopOpacity={0.3} />
-                <stop offset="100%" stopColor="oklch(0.65 0.200 15)" stopOpacity={0} />
-              </linearGradient>
-            </defs>
-            <CartesianGrid strokeDasharray="3 3" stroke="oklch(0.92 0.008 255)" vertical={false} />
-            <XAxis dataKey="day" stroke="oklch(0.55 0.02 260)" fontSize={11} tickLine={false} axisLine={false} />
-            <YAxis stroke="oklch(0.55 0.02 260)" fontSize={11} tickLine={false} axisLine={false} />
-            <Tooltip
-              contentStyle={{
-                background: "white",
-                border: "1px solid oklch(0.92 0.008 255)",
-                borderRadius: "0.75rem",
-                fontSize: "12px",
-              }}
-            />
-            <Area type="monotone" dataKey="bp_sys" stroke="oklch(0.535 0.195 245)" strokeWidth={2.5} fill="url(#bpSysGrad)" name="BP Systolic" />
-            <Area type="monotone" dataKey="hr" stroke="oklch(0.65 0.200 15)" strokeWidth={2} fill="url(#hrGrad)" name="Heart Rate" />
-          </AreaChart>
-        </ResponsiveContainer>
-      </div>
-    </div>
-  );
-}
-
-function NotesTab({ patient }: { patient: Patient }) {
-  const { openModal, liveNotes } = useAppStore();
-  const staticNotes = PATIENT_TIMELINE.filter((t): t is ClinicalNote => "type" in t && (t.type === "SOAP" || t.type === "Progress" || t.type === "Nursing"));
-  const liveNotesForPatient: ClinicalNote[] = liveNotes
-    .filter((n) => n.patientId === patient.id)
-    .map((n) => ({
-      id: n.id,
-      date: n.date,
-      time: "",
-      author: n.author,
-      authorRole: n.type,
-      type: "Progress" as const,
-      content: n.content,
-    }));
-  const notes = [...liveNotesForPatient, ...staticNotes];
-  return (
-    <div className="space-y-3">
-      <div className="flex items-center justify-between">
-        <p className="text-sm text-muted-foreground">{notes.length} clinical notes on record</p>
-        <Button size="sm" className="h-8 text-xs bg-brand-600 hover:bg-brand-700" onClick={() => openModal("newNote", { patientId: patient.id })}>
-          <Plus className="h-3.5 w-3.5 mr-1" />
-          New Note
-        </Button>
-      </div>
-      <div className="relative pl-6">
-        <div className="absolute left-2 top-2 bottom-2 w-px bg-border" />
-        <div className="space-y-3">
-          {notes.map((note, i) => (
-            <motion.div
-              key={note.id}
-              initial={{ opacity: 0, x: -8 }}
-              animate={{ opacity: 1, x: 0 }}
-              transition={{ duration: 0.3, delay: i * 0.05 }}
-              className="relative"
-            >
-              <div className="absolute -left-4 top-3 w-3 h-3 rounded-full border-2 border-background bg-brand-500" />
-              <Card className="border-border/60 shadow-soft rounded-xl p-4">
-                <div className="flex items-start justify-between gap-2 mb-3">
-                  <div className="flex items-center gap-2">
-                    <div className="w-8 h-8 rounded-lg bg-brand-50 text-brand-600 flex items-center justify-center">
-                      <FileText className="h-4 w-4" />
-                    </div>
+      {isLoading ? (
+        <Card className="p-10 text-center text-sm text-muted-foreground">
+          Loading patient chart...
+        </Card>
+      ) : chartError ? (
+        <Card className="p-10 text-center">
+          <AlertTriangle className="h-7 w-7 text-rose-500 mx-auto mb-3" />
+          <p className="text-sm font-semibold text-foreground">Chart could not be loaded</p>
+          <p className="text-sm text-muted-foreground mt-1">{chartError}</p>
+          <Button variant="outline" size="sm" className="mt-4" onClick={refreshChart}>
+            Try again
+          </Button>
+        </Card>
+      ) : chart ? (
+        <>
+          <Card className="border-border/60 shadow-soft rounded-xl overflow-hidden">
+            <div className="p-5 bg-gradient-to-br from-brand-50 to-brand-100/30 border-b border-border">
+              <div className="flex items-start gap-4">
+                <ColorAvatar
+                  name={chart.patient.name}
+                  color={selectedPatient?.avatarColor ?? "bg-brand-600"}
+                  size="lg"
+                />
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-start justify-between gap-2 flex-wrap">
                     <div>
-                      <p className="text-sm font-semibold text-foreground">{note.type} Note</p>
-                      <p className="text-[11px] text-muted-foreground">
-                        {new Date(note.date).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}{note.time ? ` · ${note.time}` : ""} · {note.author}{note.authorRole ? ` (${note.authorRole})` : ""}
+                      <h2 className="text-xl font-bold text-foreground">{chart.patient.name}</h2>
+                      <p className="text-xs text-muted-foreground font-mono mt-0.5">
+                        {chart.patient.mrn}
                       </p>
                     </div>
+                    <div className="flex items-center gap-2 flex-wrap">
+                      {activeAllergies.length ? (
+                        <Badge
+                          variant="outline"
+                          className="bg-rose-50 text-rose-700 border-rose-200"
+                        >
+                          <AlertTriangle className="h-3 w-3 mr-1" />
+                          {activeAllergies.length} active{" "}
+                          {activeAllergies.length === 1 ? "allergy" : "allergies"}
+                        </Badge>
+                      ) : (
+                        <Badge variant="outline">No known allergies</Badge>
+                      )}
+                      {chart.patient.bloodGroup ? (
+                        <Badge variant="outline">{chart.patient.bloodGroup}</Badge>
+                      ) : null}
+                    </div>
                   </div>
-                  <Badge variant="outline" className="text-[10px]">{note.type}</Badge>
+                  <div className="flex items-center gap-3 mt-3 text-xs text-muted-foreground flex-wrap">
+                    <span>
+                      {chart.patient.age}y -{" "}
+                      {chart.patient.sex === "female"
+                        ? "Female"
+                        : chart.patient.sex === "male"
+                          ? "Male"
+                          : "Other"}
+                    </span>
+                    <span>-</span>
+                    <span>Registered {formatDate(chart.patient.registeredOn)}</span>
+                    <span>-</span>
+                    <span>{chart.patient.phone ?? "No phone"}</span>
+                  </div>
+                  <div className="flex items-center gap-2 mt-3 flex-wrap">
+                    {activeProblems.slice(0, 5).map((problem) => (
+                      <Badge
+                        key={problem.id}
+                        variant="outline"
+                        className="bg-amber-50 text-amber-700 border-amber-200 text-[10px]"
+                      >
+                        {problem.condition}
+                      </Badge>
+                    ))}
+                  </div>
                 </div>
-                <NoteContent note={note} />
-              </Card>
-            </motion.div>
-          ))}
-        </div>
-      </div>
+              </div>
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-4 divide-x divide-border">
+              <div className="p-4">
+                <p className="text-[11px] uppercase tracking-wide text-muted-foreground">
+                  Latest BP
+                </p>
+                <p className="text-lg font-bold text-foreground mt-1">
+                  {latestVitals?.bloodPressureSystolic ?? "-"}/
+                  {latestVitals?.bloodPressureDiastolic ?? "-"}
+                </p>
+                <p className="text-[11px] text-muted-foreground">mmHg</p>
+              </div>
+              <div className="p-4">
+                <p className="text-[11px] uppercase tracking-wide text-muted-foreground">
+                  Heart rate
+                </p>
+                <p className="text-lg font-bold text-foreground mt-1">
+                  {latestVitals?.heartRate ?? "-"}
+                </p>
+                <p className="text-[11px] text-muted-foreground">bpm</p>
+              </div>
+              <div className="p-4">
+                <p className="text-[11px] uppercase tracking-wide text-muted-foreground">
+                  SpO2
+                </p>
+                <p className="text-lg font-bold text-foreground mt-1">
+                  {latestVitals?.oxygenSaturation ?? "-"}
+                </p>
+                <p className="text-[11px] text-muted-foreground">%</p>
+              </div>
+              <div className="p-4">
+                <p className="text-[11px] uppercase tracking-wide text-muted-foreground">
+                  Temperature
+                </p>
+                <p className="text-lg font-bold text-foreground mt-1">
+                  {latestVitals?.temperatureC ?? "-"}
+                </p>
+                <p className="text-[11px] text-muted-foreground">C</p>
+              </div>
+            </div>
+          </Card>
+
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+            <KpiCard label="Total Visits" value={chart.visits.length} icon={Stethoscope} accent="brand" />
+            <KpiCard label="Active Problems" value={activeProblems.length} icon={ClipboardList} accent="amber" />
+            <KpiCard label="Active Medications" value={activeMedications.length} icon={Pill} accent="emerald" />
+            <KpiCard label="Clinical Notes" value={chart.notes.length} icon={FileText} accent="violet" />
+          </div>
+
+          <Card className="border-border/60 shadow-soft rounded-xl overflow-hidden">
+            <div className="flex items-center gap-1 px-4 pt-3 border-b border-border overflow-x-auto">
+              {TABS.map((tab) => {
+                const Icon = tab.icon;
+                return (
+                  <button
+                    key={tab.key}
+                    type="button"
+                    onClick={() => setActiveTab(tab.key)}
+                    className={`flex items-center gap-1.5 px-3 py-2.5 text-xs font-medium border-b-2 transition-colors whitespace-nowrap ${
+                      activeTab === tab.key
+                        ? "border-brand-600 text-brand-700"
+                        : "border-transparent text-muted-foreground hover:text-foreground"
+                    }`}
+                  >
+                    <Icon className="h-3.5 w-3.5" />
+                    {tab.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="p-5">
+              {activeTab === "overview" ? (
+                <div className="grid gap-5 lg:grid-cols-2">
+                  <div>
+                    <h3 className="text-sm font-semibold text-foreground mb-3">Active Problems</h3>
+                    <div className="space-y-2">
+                      {activeProblems.length ? (
+                        activeProblems.map((problem) => (
+                          <div
+                            key={problem.id}
+                            className="flex items-center justify-between gap-3 rounded-lg border border-border/60 px-3 py-2"
+                          >
+                            <div>
+                              <p className="text-sm font-medium text-foreground">{problem.condition}</p>
+                              <p className="text-[11px] text-muted-foreground">
+                                {problem.icdCode ?? "No ICD code"} - onset {formatDate(problem.onsetDate)}
+                              </p>
+                            </div>
+                            <Badge variant="outline" className="bg-amber-50 text-amber-700 border-amber-200">
+                              Active
+                            </Badge>
+                          </div>
+                        ))
+                      ) : (
+                        <p className="text-sm text-muted-foreground">No active problems recorded.</p>
+                      )}
+                    </div>
+                  </div>
+                  <div>
+                    <h3 className="text-sm font-semibold text-foreground mb-3">Allergies</h3>
+                    <div className="space-y-2">
+                      {activeAllergies.length ? (
+                        activeAllergies.map((allergy) => (
+                          <div
+                            key={allergy.id}
+                            className="flex items-center justify-between gap-3 rounded-lg border border-border/60 px-3 py-2"
+                          >
+                            <div>
+                              <p className="text-sm font-medium text-foreground">{allergy.allergen}</p>
+                              <p className="text-[11px] text-muted-foreground">
+                                {allergy.reaction ?? "No reaction recorded"}
+                              </p>
+                            </div>
+                            <Badge
+                              variant="outline"
+                              className={
+                                allergy.severity === "severe"
+                                  ? "bg-rose-50 text-rose-700 border-rose-200"
+                                  : "bg-amber-50 text-amber-700 border-amber-200"
+                              }
+                            >
+                              {allergy.severity ?? "Unknown"}
+                            </Badge>
+                          </div>
+                        ))
+                      ) : (
+                        <p className="text-sm text-muted-foreground">No known allergies.</p>
+                      )}
+                    </div>
+                  </div>
+                  <div className="lg:col-span-2">
+                    <h3 className="text-sm font-semibold text-foreground mb-3">Recent Diagnoses</h3>
+                    <div className="space-y-2">
+                      {chart.diagnoses.length ? (
+                        chart.diagnoses.slice(0, 8).map((diagnosis) => (
+                          <div
+                            key={diagnosis.id}
+                            className="flex items-center justify-between gap-3 rounded-lg border border-border/60 px-3 py-2"
+                          >
+                            <div>
+                              <p className="text-sm font-medium text-foreground">
+                                {diagnosis.description}
+                              </p>
+                              <p className="text-[11px] text-muted-foreground">
+                                {diagnosis.icdCode} - {formatDate(diagnosis.diagnosedAt)}
+                              </p>
+                            </div>
+                            <div className="flex items-center gap-1.5">
+                              {diagnosis.isPrimary ? <Badge variant="outline">Primary</Badge> : null}
+                              {diagnosis.isChronic ? (
+                                <Badge variant="outline" className="bg-amber-50 text-amber-700 border-amber-200">
+                                  Chronic
+                                </Badge>
+                              ) : null}
+                            </div>
+                          </div>
+                        ))
+                      ) : (
+                        <p className="text-sm text-muted-foreground">No diagnoses recorded.</p>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              ) : null}
+
+              {activeTab === "timeline" ? (
+                <div className="space-y-3">
+                  {chart.visits.length ? (
+                    chart.visits.map((visit) => (
+                      <div
+                        key={visit.id}
+                        className="flex gap-3 rounded-lg border border-border/60 p-3"
+                      >
+                        <div className="mt-1 h-2.5 w-2.5 rounded-full bg-brand-500 shrink-0" />
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center justify-between gap-2 flex-wrap">
+                            <p className="text-sm font-medium text-foreground">
+                              {visit.chiefComplaint ?? "General visit"}
+                            </p>
+                            <Badge variant="outline" className={statusTone(visit.status)}>
+                              {visit.status}
+                            </Badge>
+                          </div>
+                          <p className="text-[11px] text-muted-foreground mt-1">
+                            {formatDateTime(visit.createdAt)} - visit {visit.id.slice(0, 8)}
+                          </p>
+                          {visit.notes ? (
+                            <p className="text-xs text-muted-foreground mt-2">{visit.notes}</p>
+                          ) : null}
+                        </div>
+                      </div>
+                    ))
+                  ) : (
+                    <p className="text-sm text-muted-foreground">No visits recorded.</p>
+                  )}
+                </div>
+              ) : null}
+
+              {activeTab === "medications" ? (
+                <div className="space-y-3">
+                  {chart.prescriptions.length ? (
+                    chart.prescriptions.map((prescription) => (
+                      <div key={prescription.id} className="rounded-lg border border-border/60 p-3">
+                        <div className="flex items-center justify-between gap-2 flex-wrap">
+                          <p className="text-sm font-medium text-foreground">
+                            Prescription {prescription.id.slice(0, 8)}
+                          </p>
+                          <div className="flex items-center gap-2">
+                            <Badge variant="outline" className={statusTone(prescription.status)}>
+                              {prescription.status}
+                            </Badge>
+                            <span className="text-[11px] text-muted-foreground">
+                              {formatDate(prescription.prescribedAt)}
+                            </span>
+                          </div>
+                        </div>
+                        <div className="mt-2 space-y-1.5">
+                          {prescription.items.length ? (
+                            prescription.items.map((item) => (
+                              <div
+                                key={item.id}
+                                className="flex items-center justify-between gap-3 rounded-md bg-muted/40 px-2.5 py-1.5"
+                              >
+                                <div>
+                                  <p className="text-xs font-medium text-foreground">
+                                    {item.medicationName} - {item.dosage}
+                                  </p>
+                                  <p className="text-[11px] text-muted-foreground">
+                                    {item.frequency}
+                                    {item.duration ? ` for ${item.duration}` : ""}
+                                    {item.quantity ? ` - qty ${item.quantity}` : ""}
+                                  </p>
+                                </div>
+                                {item.instructions ? (
+                                  <span className="text-[11px] text-muted-foreground text-right">
+                                    {item.instructions}
+                                  </span>
+                                ) : null}
+                              </div>
+                            ))
+                          ) : (
+                            <p className="text-xs text-muted-foreground">
+                              No medication items on this prescription.
+                            </p>
+                          )}
+                        </div>
+                      </div>
+                    ))
+                  ) : (
+                    <p className="text-sm text-muted-foreground">No prescriptions recorded.</p>
+                  )}
+                </div>
+              ) : null}
+
+              {activeTab === "vitals" ? (
+                <div className="space-y-5">
+                  {vitalSeries.length > 1 ? (
+                    <div className="h-64 w-full">
+                      <ResponsiveContainer width="100%" height="100%">
+                        <LineChart data={vitalSeries}>
+                          <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+                          <XAxis dataKey="time" tick={{ fontSize: 10 }} />
+                          <YAxis tick={{ fontSize: 10 }} />
+                          <Tooltip />
+                          <Line type="monotone" dataKey="systolic" stroke="#2563eb" dot={false} name="Systolic" />
+                          <Line type="monotone" dataKey="diastolic" stroke="#0ea5e9" dot={false} name="Diastolic" />
+                          <Line type="monotone" dataKey="heartRate" stroke="#f43f5e" dot={false} name="Heart rate" />
+                          <Line type="monotone" dataKey="oxygen" stroke="#10b981" dot={false} name="SpO2" />
+                        </LineChart>
+                      </ResponsiveContainer>
+                    </div>
+                  ) : (
+                    <p className="text-sm text-muted-foreground">
+                      Record at least two vitals readings to see the trend.
+                    </p>
+                  )}
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-sm">
+                      <thead>
+                        <tr className="border-b border-border text-left text-[11px] uppercase tracking-wide text-muted-foreground">
+                          <th className="py-2 pr-3">Recorded</th>
+                          <th className="py-2 pr-3">Temp</th>
+                          <th className="py-2 pr-3">HR</th>
+                          <th className="py-2 pr-3">RR</th>
+                          <th className="py-2 pr-3">BP</th>
+                          <th className="py-2 pr-3">SpO2</th>
+                          <th className="py-2 pr-3">Weight</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {chart.vitals.length ? (
+                          chart.vitals.map((vital) => (
+                            <tr key={vital.id} className="border-b border-border/50 last:border-0">
+                              <td className="py-2 pr-3 text-muted-foreground">
+                                {formatDateTime(vital.recordedAt)}
+                              </td>
+                              <td className="py-2 pr-3">{vital.temperatureC ?? "-"}</td>
+                              <td className="py-2 pr-3">{vital.heartRate ?? "-"}</td>
+                              <td className="py-2 pr-3">{vital.respiratoryRate ?? "-"}</td>
+                              <td className="py-2 pr-3">
+                                {vital.bloodPressureSystolic ?? "-"}/{vital.bloodPressureDiastolic ?? "-"}
+                              </td>
+                              <td className="py-2 pr-3">{vital.oxygenSaturation ?? "-"}</td>
+                              <td className="py-2 pr-3">{vital.weightKg ?? "-"}</td>
+                            </tr>
+                          ))
+                        ) : (
+                          <tr>
+                            <td colSpan={7} className="py-4 text-muted-foreground">
+                              No vitals recorded.
+                            </td>
+                          </tr>
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              ) : null}
+
+              {activeTab === "notes" ? (
+                <div className="space-y-3">
+                  {chart.notes.length ? (
+                    chart.notes.map((note) => (
+                      <div key={note.id} className="rounded-lg border border-border/60 p-3">
+                        <div className="flex items-center justify-between gap-2 flex-wrap">
+                          <p className="text-sm font-medium text-foreground">{note.title}</p>
+                          <div className="flex items-center gap-2">
+                            <Badge variant="outline">{note.noteType}</Badge>
+                            {note.isConfidential ? (
+                              <Badge variant="outline" className="bg-rose-50 text-rose-700 border-rose-200">
+                                Confidential
+                              </Badge>
+                            ) : null}
+                            <span className="text-[11px] text-muted-foreground">
+                              {formatDateTime(note.createdAt)}
+                            </span>
+                          </div>
+                        </div>
+                        <p className="text-xs text-muted-foreground mt-2 whitespace-pre-wrap">
+                          {note.content}
+                        </p>
+                      </div>
+                    ))
+                  ) : (
+                    <p className="text-sm text-muted-foreground">No clinical notes recorded.</p>
+                  )}
+                </div>
+              ) : null}
+            </div>
+          </Card>
+        </>
+      ) : null}
+
+      <Dialog open={noteOpen} onOpenChange={setNoteOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>New Clinical Note</DialogTitle>
+            <DialogDescription>
+              Add a note to a visit for {chart?.patient.name ?? "this patient"}.
+            </DialogDescription>
+          </DialogHeader>
+          <form onSubmit={submitNote} className="space-y-3">
+            <div>
+              <label htmlFor="note-visit" className="text-xs font-medium text-foreground">
+                Visit
+              </label>
+              <select
+                id="note-visit"
+                name="visitId"
+                className="mt-1 w-full h-9 rounded-md border border-border bg-card text-sm px-2"
+                defaultValue={chart?.visits[0]?.id ?? ""}
+                required
+              >
+                {chart?.visits.map((visit) => (
+                  <option key={visit.id} value={visit.id}>
+                    {formatDateTime(visit.createdAt)} - {visit.chiefComplaint ?? "General visit"}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label htmlFor="note-type" className="text-xs font-medium text-foreground">
+                  Type
+                </label>
+                <select
+                  id="note-type"
+                  name="noteType"
+                  className="mt-1 w-full h-9 rounded-md border border-border bg-card text-sm px-2"
+                  defaultValue="consultation"
+                >
+                  {NOTE_TYPES.map((type) => (
+                    <option key={type.value} value={type.value}>
+                      {type.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="flex items-end pb-2">
+                <label className="flex items-center gap-2 text-xs text-foreground">
+                  <input type="checkbox" name="isConfidential" className="h-4 w-4" />
+                  Confidential
+                </label>
+              </div>
+            </div>
+            <div>
+              <label htmlFor="note-title" className="text-xs font-medium text-foreground">
+                Title
+              </label>
+              <input
+                id="note-title"
+                name="title"
+                required
+                maxLength={200}
+                className="mt-1 w-full h-9 rounded-md border border-border bg-card text-sm px-2"
+              />
+            </div>
+            <div>
+              <label htmlFor="note-content" className="text-xs font-medium text-foreground">
+                Note
+              </label>
+              <textarea
+                id="note-content"
+                name="content"
+                required
+                rows={5}
+                className="mt-1 w-full rounded-md border border-border bg-card text-sm px-2 py-2"
+              />
+            </div>
+            {noteError ? <p className="text-xs text-rose-600">{noteError}</p> : null}
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setNoteOpen(false)}>
+                Cancel
+              </Button>
+              <Button type="submit" disabled={isSaving} className="bg-brand-600 hover:bg-brand-700">
+                {isSaving ? "Saving..." : "Save Note"}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
     </div>
   );
-}
-
-function Th({ children }: { children: React.ReactNode }) {
-  return <th className="text-left px-3 py-2.5 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">{children}</th>;
-}
-function Td({ children }: { children: React.ReactNode }) {
-  return <td className="px-3 py-2.5">{children}</td>;
 }
