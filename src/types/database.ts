@@ -1,8 +1,8 @@
-
+﻿
 export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[]
 
 export type Database = {
-
+  
   "graphql_public": {
           Tables: {
             [_ in never]: never
@@ -23,7 +23,45 @@ export type Database = {
           }
         },"public": {
           Tables: {
-            "allergies": {
+            "admissions": {
+                  Row: {
+                    "admitted_at": string,"admitting_provider_id": string,"bed_id": string,"condition": string,"created_at": string,"created_by": string | null,"diagnosis": string,"discharged_at": string | null,"expected_stay_days": number | null,"hospital_id": string,"id": string,"notes": string | null,"patient_id": string,"status": string,"updated_at": string,"updated_by": string | null,"version": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "admitted_at"?: string,"admitting_provider_id": string,"bed_id": string,"condition"?: string,"created_at"?: string,"created_by"?: string | null,"diagnosis": string,"discharged_at"?: string | null,"expected_stay_days"?: number | null,"hospital_id": string,"id"?: string,"notes"?: string | null,"patient_id": string,"status"?: string,"updated_at"?: string,"updated_by"?: string | null,"version"?: number
+                  }
+                  Update: {
+                    "admitted_at"?: string,"admitting_provider_id"?: string,"bed_id"?: string,"condition"?: string,"created_at"?: string,"created_by"?: string | null,"diagnosis"?: string,"discharged_at"?: string | null,"expected_stay_days"?: number | null,"hospital_id"?: string,"id"?: string,"notes"?: string | null,"patient_id"?: string,"status"?: string,"updated_at"?: string,"updated_by"?: string | null,"version"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "admissions_admitting_provider_id_fkey"
+      columns: ["admitting_provider_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["user_id"]
+    },{
+      foreignKeyName: "admissions_bed_id_fkey"
+      columns: ["bed_id"]
+isOneToOne: false
+      referencedRelation: "beds"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "admissions_hospital_id_fkey"
+      columns: ["hospital_id"]
+isOneToOne: false
+      referencedRelation: "hospitals"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "admissions_patient_id_fkey"
+      columns: ["patient_id"]
+isOneToOne: false
+      referencedRelation: "patients"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"allergies": {
                   Row: {
                     "allergen": string,"created_at": string,"deleted_at": string | null,"hospital_id": string,"id": string,"is_active": boolean,"patient_id": string,"reaction": string | null,"recorded_at": string,"recorded_by": string,"severity": string | null,"updated_at": string,"version": number
                   }
@@ -116,6 +154,32 @@ isOneToOne: false
       columns: ["staff_id"]
 isOneToOne: false
       referencedRelation: "staff"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"beds": {
+                  Row: {
+                    "bed_number": string,"created_at": string,"created_by": string | null,"currency": string,"daily_price_minor": number,"hospital_id": string,"id": string,"status": string,"updated_at": string,"updated_by": string | null,"version": number,"ward_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "bed_number": string,"created_at"?: string,"created_by"?: string | null,"currency"?: string,"daily_price_minor"?: number,"hospital_id": string,"id"?: string,"status"?: string,"updated_at"?: string,"updated_by"?: string | null,"version"?: number,"ward_id": string
+                  }
+                  Update: {
+                    "bed_number"?: string,"created_at"?: string,"created_by"?: string | null,"currency"?: string,"daily_price_minor"?: number,"hospital_id"?: string,"id"?: string,"status"?: string,"updated_at"?: string,"updated_by"?: string | null,"version"?: number,"ward_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "beds_hospital_id_fkey"
+      columns: ["hospital_id"]
+isOneToOne: false
+      referencedRelation: "hospitals"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "beds_ward_id_fkey"
+      columns: ["ward_id"]
+isOneToOne: false
+      referencedRelation: "wards"
       referencedColumns: ["id"]
     }
                   ]
@@ -337,6 +401,38 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"emergency_cases": {
+                  Row: {
+                    "arrival_mode": string,"arrived_at": string,"assessed_at": string | null,"blood_pressure_diastolic": number | null,"blood_pressure_systolic": number | null,"chief_complaint": string,"created_at": string,"created_by": string | null,"heart_rate": number | null,"hospital_id": string,"id": string,"notes": string | null,"outcome_notes": string | null,"oxygen_saturation": number | null,"patient_id": string,"provider_id": string | null,"respiratory_rate": number | null,"status": string,"temperature_c": number | null,"triage_level": number,"updated_at": string,"updated_by": string | null,"version": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "arrival_mode"?: string,"arrived_at"?: string,"assessed_at"?: string | null,"blood_pressure_diastolic"?: number | null,"blood_pressure_systolic"?: number | null,"chief_complaint": string,"created_at"?: string,"created_by"?: string | null,"heart_rate"?: number | null,"hospital_id": string,"id"?: string,"notes"?: string | null,"outcome_notes"?: string | null,"oxygen_saturation"?: number | null,"patient_id": string,"provider_id"?: string | null,"respiratory_rate"?: number | null,"status"?: string,"temperature_c"?: number | null,"triage_level": number,"updated_at"?: string,"updated_by"?: string | null,"version"?: number
+                  }
+                  Update: {
+                    "arrival_mode"?: string,"arrived_at"?: string,"assessed_at"?: string | null,"blood_pressure_diastolic"?: number | null,"blood_pressure_systolic"?: number | null,"chief_complaint"?: string,"created_at"?: string,"created_by"?: string | null,"heart_rate"?: number | null,"hospital_id"?: string,"id"?: string,"notes"?: string | null,"outcome_notes"?: string | null,"oxygen_saturation"?: number | null,"patient_id"?: string,"provider_id"?: string | null,"respiratory_rate"?: number | null,"status"?: string,"temperature_c"?: number | null,"triage_level"?: number,"updated_at"?: string,"updated_by"?: string | null,"version"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "emergency_cases_hospital_id_fkey"
+      columns: ["hospital_id"]
+isOneToOne: false
+      referencedRelation: "hospitals"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "emergency_cases_patient_id_fkey"
+      columns: ["patient_id"]
+isOneToOne: false
+      referencedRelation: "patients"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "emergency_cases_provider_id_fkey"
+      columns: ["provider_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["user_id"]
+    }
+                  ]
                 },"goods_receipts": {
                   Row: {
                     "created_at": string,"deleted_at": string | null,"hospital_id": string,"id": string,"notes": string | null,"purchase_order_id": string,"receipt_no": string,"received_at": string,"received_by": string,"updated_at": string,"version": number
@@ -441,7 +537,7 @@ isOneToOne: true
                     "address"?: string | null,"auth_version"?: number,"code"?: string,"country"?: string,"created_at"?: string,"created_by"?: string | null,"currency"?: string,"id"?: string,"name"?: string,"phone"?: string | null,"status"?: string,"timezone"?: string,"updated_at"?: string,"updated_by"?: string | null
                   }
                   Relationships: [
-
+                    
                   ]
                 },"invoice_lines": {
                   Row: {
@@ -549,14 +645,14 @@ isOneToOne: false
                   ]
                 },"lab_order_items": {
                   Row: {
-                    "created_at": string,"deleted_at": string | null,"entered_at": string | null,"entered_by": string | null,"hospital_id": string,"id": string,"is_abnormal": boolean | null,"lab_order_id": string,"reference_range": string | null,"result_unit": string | null,"result_value": string | null,"status": string,"test_code": string | null,"test_name": string,"updated_at": string,"verified": boolean,"verified_at": string | null,"verified_by": string | null,"version": number
+                    "created_at": string,"created_by": string | null,"deleted_at": string | null,"entered_at": string | null,"entered_by": string | null,"hospital_id": string,"id": string,"is_abnormal": boolean | null,"lab_order_id": string,"reference_range": string | null,"result_unit": string | null,"result_value": string | null,"status": string,"test_code": string | null,"test_name": string,"updated_at": string,"updated_by": string | null,"verified": boolean,"verified_at": string | null,"verified_by": string | null,"version": number
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"deleted_at"?: string | null,"entered_at"?: string | null,"entered_by"?: string | null,"hospital_id": string,"id"?: string,"is_abnormal"?: boolean | null,"lab_order_id": string,"reference_range"?: string | null,"result_unit"?: string | null,"result_value"?: string | null,"status": string,"test_code"?: string | null,"test_name": string,"updated_at"?: string,"verified"?: boolean,"verified_at"?: string | null,"verified_by"?: string | null,"version"?: number
+                    "created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"entered_at"?: string | null,"entered_by"?: string | null,"hospital_id": string,"id"?: string,"is_abnormal"?: boolean | null,"lab_order_id": string,"reference_range"?: string | null,"result_unit"?: string | null,"result_value"?: string | null,"status": string,"test_code"?: string | null,"test_name": string,"updated_at"?: string,"updated_by"?: string | null,"verified"?: boolean,"verified_at"?: string | null,"verified_by"?: string | null,"version"?: number
                   }
                   Update: {
-                    "created_at"?: string,"deleted_at"?: string | null,"entered_at"?: string | null,"entered_by"?: string | null,"hospital_id"?: string,"id"?: string,"is_abnormal"?: boolean | null,"lab_order_id"?: string,"reference_range"?: string | null,"result_unit"?: string | null,"result_value"?: string | null,"status"?: string,"test_code"?: string | null,"test_name"?: string,"updated_at"?: string,"verified"?: boolean,"verified_at"?: string | null,"verified_by"?: string | null,"version"?: number
+                    "created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"entered_at"?: string | null,"entered_by"?: string | null,"hospital_id"?: string,"id"?: string,"is_abnormal"?: boolean | null,"lab_order_id"?: string,"reference_range"?: string | null,"result_unit"?: string | null,"result_value"?: string | null,"status"?: string,"test_code"?: string | null,"test_name"?: string,"updated_at"?: string,"updated_by"?: string | null,"verified"?: boolean,"verified_at"?: string | null,"verified_by"?: string | null,"version"?: number
                   }
                   Relationships: [
                     {
@@ -681,7 +777,39 @@ isOneToOne: false
                     "created_at"?: string,"created_by"?: string | null,"description"?: string | null,"id"?: string,"is_core"?: boolean,"is_deferred"?: boolean,"key"?: string,"name"?: string,"requires"?: (string)[],"soft_requires"?: (string)[],"sort"?: number,"updated_at"?: string,"updated_by"?: string | null,"version"?: number
                   }
                   Relationships: [
-
+                    
+                  ]
+                },"nursing_tasks": {
+                  Row: {
+                    "admission_id": string,"completed_at": string | null,"completed_by": string | null,"created_at": string,"created_by": string | null,"due_at": string | null,"hospital_id": string,"id": string,"notes": string | null,"status": string,"task_type": string,"title": string,"updated_at": string,"updated_by": string | null,"version": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "admission_id": string,"completed_at"?: string | null,"completed_by"?: string | null,"created_at"?: string,"created_by"?: string | null,"due_at"?: string | null,"hospital_id": string,"id"?: string,"notes"?: string | null,"status"?: string,"task_type"?: string,"title": string,"updated_at"?: string,"updated_by"?: string | null,"version"?: number
+                  }
+                  Update: {
+                    "admission_id"?: string,"completed_at"?: string | null,"completed_by"?: string | null,"created_at"?: string,"created_by"?: string | null,"due_at"?: string | null,"hospital_id"?: string,"id"?: string,"notes"?: string | null,"status"?: string,"task_type"?: string,"title"?: string,"updated_at"?: string,"updated_by"?: string | null,"version"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "nursing_tasks_admission_id_fkey"
+      columns: ["admission_id"]
+isOneToOne: false
+      referencedRelation: "admissions"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "nursing_tasks_completed_by_fkey"
+      columns: ["completed_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["user_id"]
+    },{
+      foreignKeyName: "nursing_tasks_hospital_id_fkey"
+      columns: ["hospital_id"]
+isOneToOne: false
+      referencedRelation: "hospitals"
+      referencedColumns: ["id"]
+    }
                   ]
                 },"orders": {
                   Row: {
@@ -843,7 +971,7 @@ isOneToOne: false
                     "action"?: string,"clinical_authoring"?: boolean,"created_at"?: string,"description"?: string | null,"id"?: string,"key"?: string,"label"?: string,"module"?: string,"sod_group"?: string | null
                   }
                   Relationships: [
-
+                    
                   ]
                 },"po_lines": {
                   Row: {
@@ -1403,14 +1531,14 @@ isOneToOne: false
                   ]
                 },"vitals": {
                   Row: {
-                    "blood_pressure_diastolic": number | null,"blood_pressure_systolic": number | null,"created_at": string,"heart_rate": number | null,"height_cm": number | null,"hospital_id": string,"id": string,"notes": string | null,"oxygen_saturation": number | null,"recorded_at": string,"recorded_by": string,"respiratory_rate": number | null,"temperature_c": number | null,"updated_at": string,"version": number,"visit_id": string,"weight_kg": number | null
+                    "blood_pressure_diastolic": number | null,"blood_pressure_systolic": number | null,"created_at": string,"created_by": string | null,"heart_rate": number | null,"height_cm": number | null,"hospital_id": string,"id": string,"notes": string | null,"oxygen_saturation": number | null,"recorded_at": string,"recorded_by": string,"respiratory_rate": number | null,"temperature_c": number | null,"updated_at": string,"updated_by": string | null,"version": number,"visit_id": string,"weight_kg": number | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "blood_pressure_diastolic"?: number | null,"blood_pressure_systolic"?: number | null,"created_at"?: string,"heart_rate"?: number | null,"height_cm"?: number | null,"hospital_id": string,"id"?: string,"notes"?: string | null,"oxygen_saturation"?: number | null,"recorded_at"?: string,"recorded_by": string,"respiratory_rate"?: number | null,"temperature_c"?: number | null,"updated_at"?: string,"version"?: number,"visit_id": string,"weight_kg"?: number | null
+                    "blood_pressure_diastolic"?: number | null,"blood_pressure_systolic"?: number | null,"created_at"?: string,"created_by"?: string | null,"heart_rate"?: number | null,"height_cm"?: number | null,"hospital_id": string,"id"?: string,"notes"?: string | null,"oxygen_saturation"?: number | null,"recorded_at"?: string,"recorded_by": string,"respiratory_rate"?: number | null,"temperature_c"?: number | null,"updated_at"?: string,"updated_by"?: string | null,"version"?: number,"visit_id": string,"weight_kg"?: number | null
                   }
                   Update: {
-                    "blood_pressure_diastolic"?: number | null,"blood_pressure_systolic"?: number | null,"created_at"?: string,"heart_rate"?: number | null,"height_cm"?: number | null,"hospital_id"?: string,"id"?: string,"notes"?: string | null,"oxygen_saturation"?: number | null,"recorded_at"?: string,"recorded_by"?: string,"respiratory_rate"?: number | null,"temperature_c"?: number | null,"updated_at"?: string,"version"?: number,"visit_id"?: string,"weight_kg"?: number | null
+                    "blood_pressure_diastolic"?: number | null,"blood_pressure_systolic"?: number | null,"created_at"?: string,"created_by"?: string | null,"heart_rate"?: number | null,"height_cm"?: number | null,"hospital_id"?: string,"id"?: string,"notes"?: string | null,"oxygen_saturation"?: number | null,"recorded_at"?: string,"recorded_by"?: string,"respiratory_rate"?: number | null,"temperature_c"?: number | null,"updated_at"?: string,"updated_by"?: string | null,"version"?: number,"visit_id"?: string,"weight_kg"?: number | null
                   }
                   Relationships: [
                     {
@@ -1433,13 +1561,36 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"wards": {
+                  Row: {
+                    "created_at": string,"created_by": string | null,"hospital_id": string,"id": string,"is_active": boolean,"name": string,"updated_at": string,"updated_by": string | null,"version": number,"ward_type": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"created_by"?: string | null,"hospital_id": string,"id"?: string,"is_active"?: boolean,"name": string,"updated_at"?: string,"updated_by"?: string | null,"version"?: number,"ward_type"?: string
+                  }
+                  Update: {
+                    "created_at"?: string,"created_by"?: string | null,"hospital_id"?: string,"id"?: string,"is_active"?: boolean,"name"?: string,"updated_at"?: string,"updated_by"?: string | null,"version"?: number,"ward_type"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "wards_hospital_id_fkey"
+      columns: ["hospital_id"]
+isOneToOne: false
+      referencedRelation: "hospitals"
+      referencedColumns: ["id"]
+    }
+                  ]
                 }
           }
           Views: {
             [_ in never]: never
           }
           Functions: {
-            "archive_patient":
+            "admit_patient":
+{ Args: { "p_bed_id": string,"p_condition": string,"p_diagnosis": string,"p_expected_stay_days"?: number,"p_notes"?: string,"p_patient_id": string }; Returns: string
+                           },
+"archive_patient":
 { Args: { "p_patient_id": string }; Returns: boolean
                            },
 "create_appointment":
@@ -1467,20 +1618,11 @@ isOneToOne: false
         isOneToOne: true
         isSetofReturn: false
       } },
-            "create_hospital":
+"create_hospital":
 { Args: { "p_input": Json,"p_user_id": string }; Returns: string
                            },
 "create_hospital_admin":
 { Args: { "p_full_name": string,"p_hospital_id": string,"p_user_id": string,"p_username": string }; Returns: string
-                           },
-"hospital_dashboard_overview":
-{ Args: Record<PropertyKey, never>; Returns: Json
-                          },
-"hospital_radiology_overview":
-{ Args: Record<PropertyKey, never>; Returns: Json | null
-                          },
-"preload_hospital":
-{ Args: { "p_code": string }; Returns: Json
                            },
 "create_invoice":
 { Args: { "p_currency"?: string,"p_lines"?: Json,"p_patient_id": string,"p_status"?: string,"p_tax_minor"?: number }; Returns: string
@@ -1514,11 +1656,23 @@ isOneToOne: false
         isOneToOne: true
         isSetofReturn: false
       } },
+"current_user_access":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
 "custom_access_token_hook":
 { Args: { "event": Json }; Returns: Json
                            },
 "delete_patient_document":
 { Args: { "p_document_id": string }; Returns: boolean
+                           },
+"discharge_admission":
+{ Args: { "p_admission_id": string,"p_outcome_notes"?: string }; Returns: undefined
+                           },
+"hospital_dashboard_overview":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"hospital_radiology_overview":
+{ Args: Record<PropertyKey, never>; Returns: Json
                            },
 "list_appointments":
 { Args: { "p_limit"?: number,"p_offset"?: number,"p_provider_id"?: string,"p_query"?: string,"p_status"?: string }; Returns: {
@@ -1581,6 +1735,9 @@ isOneToOne: false
 "merge_patients":
 { Args: { "p_reason": string,"p_source_id": string,"p_target_id": string }; Returns: string
                            },
+"preload_hospital":
+{ Args: { "p_code": string }; Returns: Json
+                           },
 "record_invoice_payment":
 { Args: { "p_amount_minor": number,"p_invoice_id": string,"p_payment_method": string,"p_reference"?: string }; Returns: string
                            },
@@ -1592,6 +1749,7 @@ isOneToOne: false
               "blood_pressure_diastolic": number | null,
 "blood_pressure_systolic": number | null,
 "created_at": string,
+"created_by": string | null,
 "heart_rate": number | null,
 "height_cm": number | null,
 "hospital_id": string,
@@ -1603,6 +1761,7 @@ isOneToOne: false
 "respiratory_rate": number | null,
 "temperature_c": number | null,
 "updated_at": string,
+"updated_by": string | null,
 "version": number,
 "visit_id": string,
 "weight_kg": number | null
@@ -1770,11 +1929,11 @@ export type CompositeTypes<
 export const Constants = {
   "graphql_public": {
           Enums: {
-
+            
           }
         },"public": {
           Enums: {
-
+            
           }
         }
 } as const

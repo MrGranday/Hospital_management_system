@@ -1,289 +1,776 @@
 "use client";
 
-import { useState, useMemo } from "react";
-import { motion } from "framer-motion";
+import { useEffect, useMemo, useState, useTransition, type FormEvent } from "react";
 import {
-  BedDouble,
   Activity,
-  Clock,
+  BedDouble,
   CheckCircle2,
+  Clock,
   Plus,
+  RefreshCw,
   Users,
-  Wrench,
-  Sparkles,
-  Lock,
 } from "lucide-react";
-import { Card } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
+
 import { Badge } from "@/components/ui/badge";
-import { WARDS, BEDS, type Bed } from "@/_legacy/mock-data/data";
-import { KpiCard, StatusPill, ColorAvatar } from "@/components/shared/ui-bits";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { KpiCard } from "@/components/shared/ui-bits";
+import {
+  admitPatientAction,
+  createBedAction,
+  createWardAction,
+  dischargePatientAction,
+  getInpatientSnapshotAction,
+} from "@/features/inpatient/actions";
+import type {
+  AdmissionSummary,
+  BedSummary,
+  InpatientSnapshot,
+} from "@/features/inpatient/snapshot-types";
 import { useAppStore } from "@/store/app-store";
 
-const BED_STATUS: Record<Bed["status"], { label: string; color: string; bg: string; text: string }> = {
-  available: { label: "Available", color: "oklch(0.62 0.150 155)", bg: "bg-emerald-50 border-emerald-200", text: "text-emerald-700" },
-  occupied: { label: "Occupied", color: "oklch(0.535 0.195 245)", bg: "bg-brand-50 border-brand-200", text: "text-brand-700" },
-  reserved: { label: "Reserved", color: "oklch(0.72 0.160 75)", bg: "bg-amber-50 border-amber-200", text: "text-amber-700" },
-  cleaning: { label: "Cleaning", color: "oklch(0.62 0.130 240)", bg: "bg-blue-50 border-blue-200", text: "text-blue-700" },
-  maintenance: { label: "Maintenance", color: "oklch(0.55 0.02 260)", bg: "bg-muted border-border", text: "text-muted-foreground" },
+const WARD_TYPES = ["general", "private", "icu", "maternity", "pediatric"] as const;
+const CONDITIONS = ["stable", "observation", "serious", "critical"] as const;
+
+const BED_STATUS: Record<BedSummary["status"], string> = {
+  available: "bg-emerald-50 border-emerald-200 text-emerald-700",
+  occupied: "bg-brand-50 border-brand-200 text-brand-700",
+  reserved: "bg-amber-50 border-amber-200 text-amber-700",
+  cleaning: "bg-blue-50 border-blue-200 text-blue-700",
+  maintenance: "bg-muted border-border text-muted-foreground",
 };
 
-const CONDITION_INFO: Record<NonNullable<Bed["condition"]>, { status: "success" | "warning" | "danger" | "info" | "neutral"; label: string }> = {
-  stable: { status: "success", label: "Stable" },
-  observation: { status: "info", label: "Observation" },
-  serious: { status: "warning", label: "Serious" },
-  critical: { status: "danger", label: "Critical" },
+const CONDITION_TONE: Record<string, string> = {
+  stable: "bg-emerald-50 text-emerald-700 border-emerald-200",
+  observation: "bg-blue-50 text-blue-700 border-blue-200",
+  serious: "bg-amber-50 text-amber-700 border-amber-200",
+  critical: "bg-rose-50 text-rose-700 border-rose-200",
 };
+
+function formatDateTime(value: string) {
+  return new Date(value).toLocaleString("en-US", {
+    month: "short",
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
+function money(minor: number, currency: string) {
+  return `${currency} ${(minor / 100).toFixed(2)}`;
+}
 
 export default function IPD() {
-  const [selectedWard, setSelectedWard] = useState<string>("all");
-  const { openModal, pushToast, liveBeds, dischargeBed } = useAppStore();
+  const { realPatients, pushToast } = useAppStore();
+  const [snapshot, setSnapshot] = useState<InpatientSnapshot | null>(null);
+  const [error, setError] = useState("");
+  const [selectedWard, setSelectedWard] = useState("all");
+  const [dialog, setDialog] = useState<"ward" | "bed" | "admit" | null>(null);
+  const [discharging, setDischarging] = useState<AdmissionSummary | null>(null);
+  const [formError, setFormError] = useState("");
+  const [isPending, startTransition] = useTransition();
 
-  // Merge live + static beds (live first). Map LiveBed → Bed shape.
-  const allBeds: (Bed & { _live?: boolean })[] = useMemo(() => [
-    ...liveBeds.map((b) => ({
-      id: b.id,
-      ward: b.ward,
-      number: b.bedNumber,
-      status: b.status,
-      patientName: b.patientName,
-      mrn: undefined as string | undefined,
-      admittedOn: b.admittedOn,
-      expectedDischarge: undefined as string | undefined,
-      attending: b.attending,
-      condition: b.condition as Bed["condition"],
-      _live: true as const,
-    })),
-    ...BEDS,
-  ], [liveBeds]);
-
-  const filteredBeds = useMemo(() => {
-    return allBeds.filter((b) => selectedWard === "all" || b.ward === selectedWard);
-  }, [selectedWard, allBeds]);
-
-  const stats = useMemo(() => {
-    const total = allBeds.length;
-    const occupied = allBeds.filter((b) => b.status === "occupied").length;
-    const available = allBeds.filter((b) => b.status === "available").length;
-    const critical = allBeds.filter((b) => b.condition === "critical").length;
-    return { total, occupied, available, critical };
-  }, [allBeds]);
-
-  const handleDischarge = (bed: Bed & { _live?: boolean }) => {
-    if (bed._live) {
-      dischargeBed(bed.id);
-      pushToast({ title: "Patient discharged", description: `${bed.number} is now being cleaned`, variant: "success" });
+  const load = async () => {
+    const result = await getInpatientSnapshotAction();
+    if (result.ok) {
+      setSnapshot(result.snapshot);
+      setError("");
     } else {
-      pushToast({ title: "Demo bed", description: "Static demo beds can't be mutated", variant: "info" });
+      setError(result.error);
     }
   };
+
+  useEffect(() => {
+    let active = true;
+    void getInpatientSnapshotAction().then((result) => {
+      if (!active) return;
+      if (result.ok) {
+        setSnapshot(result.snapshot);
+        setError("");
+      } else {
+        setError(result.error);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const beds = useMemo(
+    () =>
+      (snapshot?.beds ?? []).filter(
+        (bed) => selectedWard === "all" || bed.wardId === selectedWard,
+      ),
+    [selectedWard, snapshot],
+  );
+  const bedsById = useMemo(
+    () => new Map((snapshot?.beds ?? []).map((bed) => [bed.id, bed])),
+    [snapshot],
+  );
+  const admissionsByBed = useMemo(
+    () =>
+      new Map(
+        (snapshot?.admissions ?? []).map((admission) => [admission.bedId, admission]),
+      ),
+    [snapshot],
+  );
+  const availableBeds = (snapshot?.beds ?? []).filter((bed) => bed.status === "available");
+
+  const run = (action: () => Promise<{ ok: true } | { ok: false; error: string }>, done: () => void) => {
+    startTransition(async () => {
+      const result = await action();
+      if (!result.ok) {
+        setFormError(result.error);
+        return;
+      }
+      setFormError("");
+      done();
+      await load();
+      pushToast({ title: "Saved", description: "Inpatient data was updated.", variant: "success" });
+    });
+  };
+
+  const submitWard = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const formData = new FormData(form);
+    run(
+      () =>
+        createWardAction({
+          name: formData.get("name"),
+          wardType: formData.get("wardType"),
+        }),
+      () => {
+        form.reset();
+        setDialog(null);
+      },
+    );
+  };
+
+  const submitBed = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const formData = new FormData(form);
+    run(
+      () =>
+        createBedAction({
+          wardId: formData.get("wardId"),
+          bedNumber: formData.get("bedNumber"),
+          dailyPriceMinor: formData.get("dailyPriceMinor"),
+          currency: formData.get("currency"),
+        }),
+      () => {
+        form.reset();
+        setDialog(null);
+      },
+    );
+  };
+
+  const submitAdmission = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const formData = new FormData(form);
+    run(
+      () =>
+        admitPatientAction({
+          patientId: formData.get("patientId"),
+          bedId: formData.get("bedId"),
+          diagnosis: formData.get("diagnosis"),
+          condition: formData.get("condition"),
+          expectedStayDays: formData.get("expectedStayDays"),
+          notes: formData.get("notes"),
+        }),
+      () => {
+        form.reset();
+        setDialog(null);
+      },
+    );
+  };
+
+  const submitDischarge = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!discharging) return;
+    const form = event.currentTarget;
+    const formData = new FormData(form);
+    run(
+      () =>
+        dischargePatientAction({
+          admissionId: discharging.id,
+          outcomeNotes: formData.get("outcomeNotes"),
+        }),
+      () => {
+        form.reset();
+        setDischarging(null);
+      },
+    );
+  };
+
+  if (error && !snapshot) {
+    return (
+      <Card className="p-10 text-center">
+        <Activity className="h-8 w-8 text-rose-500 mx-auto mb-3" />
+        <p className="text-sm font-semibold text-foreground">Inpatient data could not be loaded</p>
+        <p className="text-sm text-muted-foreground mt-1">{error}</p>
+        <Button variant="outline" size="sm" className="mt-4" onClick={() => void load()}>
+          Try again
+        </Button>
+      </Card>
+    );
+  }
 
   return (
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <div className="flex items-center gap-2 mb-1">
-            <span className="text-xs font-semibold text-brand-600 uppercase tracking-wider">Inpatient Department</span>
-          </div>
-          <h1 className="text-2xl font-bold tracking-tight text-foreground">Wards & Beds</h1>
-          <p className="text-sm text-muted-foreground mt-1">Real-time bed management and patient monitoring</p>
+          <span className="text-xs font-semibold text-brand-600 uppercase tracking-wider">
+            Inpatient Department
+          </span>
+          <h1 className="text-2xl font-bold tracking-tight text-foreground">Ward & Bed Board</h1>
+          <p className="text-sm text-muted-foreground mt-1">
+            Live admissions, bed occupancy, and discharge workflow
+          </p>
         </div>
-        <div className="flex items-center gap-2">
-          <Button variant="outline" size="sm" className="h-9" onClick={() => openModal("admitPatient")}>
-            <Activity className="h-4 w-4 mr-1.5" />
+        <div className="flex items-center gap-2 flex-wrap">
+          <Button variant="outline" size="sm" className="h-9" onClick={() => void load()}>
+            <RefreshCw className="h-4 w-4 mr-1.5" />
+            Refresh
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            className="h-9"
+            onClick={() => {
+              setFormError("");
+              setDialog("ward");
+            }}
+          >
+            <Plus className="h-4 w-4 mr-1.5" />
+            Add Ward
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            className="h-9"
+            disabled={!snapshot?.wards.length}
+            onClick={() => {
+              setFormError("");
+              setDialog("bed");
+            }}
+          >
+            <BedDouble className="h-4 w-4 mr-1.5" />
+            Add Bed
+          </Button>
+          <Button
+            size="sm"
+            className="h-9 bg-brand-600 hover:bg-brand-700 shadow-blue-glow"
+            disabled={!availableBeds.length || !realPatients?.length}
+            onClick={() => {
+              setFormError("");
+              setDialog("admit");
+            }}
+          >
+            <Plus className="h-4 w-4 mr-1.5" />
             Admit Patient
           </Button>
-          <Button size="sm" className="h-9 bg-brand-600 hover:bg-brand-700 shadow-blue-glow" onClick={() => pushToast({ title: "Bed management (demo)", variant: "info" })}>
-            <Plus className="h-4 w-4 mr-1.5" />
-            New Bed
-          </Button>
         </div>
       </div>
 
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        <KpiCard label="Total Beds" value={stats.total} icon={BedDouble} accent="brand" delay={0} />
-        <KpiCard label="Occupied" value={stats.occupied} icon={Users} accent="violet" sub={`${Math.round((stats.occupied/stats.total)*100)}% occupancy`} sparkline={[10, 11, 12, 10, 11, 12, 12]} delay={0.05} />
-        <KpiCard label="Available" value={stats.available} icon={CheckCircle2} accent="emerald" sub="ready for admission" sparkline={[5, 4, 3, 5, 4, 3, 6]} delay={0.1} />
-        <KpiCard label="Critical Patients" value={stats.critical} icon={Activity} accent="rose" sub="ICU level care" sparkline={[1, 2, 1, 2, 3, 2, 1]} delay={0.15} />
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <KpiCard
+          label="Total Beds"
+          value={snapshot?.stats.totalBeds ?? 0}
+          icon={BedDouble}
+          accent="brand"
+          sub={`${snapshot?.stats.availableBeds ?? 0} available`}
+        />
+        <KpiCard
+          label="Occupied"
+          value={snapshot?.stats.occupiedBeds ?? 0}
+          icon={Users}
+          accent="blue"
+          sub={`${snapshot?.stats.activeAdmissions ?? 0} active admissions`}
+        />
+        <KpiCard
+          label="Available"
+          value={snapshot?.stats.availableBeds ?? 0}
+          icon={CheckCircle2}
+          accent="emerald"
+        />
+        <KpiCard
+          label="Pending Tasks"
+          value={snapshot?.stats.pendingTasks ?? 0}
+          icon={Clock}
+          accent="amber"
+        />
       </div>
 
-      {/* Ward overview cards */}
-      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
-        {WARDS.map((ward, i) => {
-          const pct = ((ward.total - ward.available) / ward.total) * 100;
-          const isSelected = selectedWard === ward.id;
-          return (
-            <motion.button
-              key={ward.id}
-              initial={{ opacity: 0, y: 6 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.3, delay: i * 0.04 }}
-              onClick={() => setSelectedWard(isSelected ? "all" : ward.id)}
-              className={`text-left p-3 rounded-xl border transition-all ${
-                isSelected
-                  ? "border-brand-300 bg-brand-50 ring-2 ring-brand-100"
-                  : "border-border/60 bg-card hover:border-brand-200"
-              }`}
-            >
-              <p className="text-xs font-semibold text-foreground truncate">{ward.name}</p>
-              <div className="flex items-baseline gap-1 mt-1">
-                <p className="text-xl font-bold tabular-nums" style={{ color: ward.color }}>{ward.total - ward.available}</p>
-                <p className="text-xs text-muted-foreground">/ {ward.total}</p>
-              </div>
-              <div className="h-1.5 rounded-full bg-muted mt-2 overflow-hidden">
-                <motion.div
-                  initial={{ width: 0 }}
-                  animate={{ width: `${pct}%` }}
-                  transition={{ duration: 0.6, delay: 0.1 + i * 0.04 }}
-                  className="h-full rounded-full"
-                  style={{ background: ward.color }}
-                />
-              </div>
-              <p className="text-[10px] text-muted-foreground mt-1">{ward.available} available</p>
-            </motion.button>
-          );
-        })}
-      </div>
-
-      {/* Filter bar */}
       <div className="flex items-center gap-2 flex-wrap">
         <button
+          type="button"
           onClick={() => setSelectedWard("all")}
-          className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all border ${
+          className={`rounded-full border px-3 py-1.5 text-xs font-medium ${
             selectedWard === "all"
-              ? "bg-foreground text-background border-foreground"
-              : "bg-card text-muted-foreground border-border hover:border-foreground/30"
+              ? "border-brand-300 bg-brand-50 text-brand-700"
+              : "border-border text-muted-foreground hover:text-foreground"
           }`}
         >
-          All Wards ({allBeds.length})
+          All wards
         </button>
-        {WARDS.map((w) => (
+        {(snapshot?.wards ?? []).map((ward) => (
           <button
-            key={w.id}
-            onClick={() => setSelectedWard(w.id)}
-            className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all border ${
-              selectedWard === w.id
-                ? "bg-foreground text-background border-foreground"
-                : "bg-card text-muted-foreground border-border hover:border-foreground/30"
+            key={ward.id}
+            type="button"
+            onClick={() => setSelectedWard(ward.id)}
+            className={`rounded-full border px-3 py-1.5 text-xs font-medium ${
+              selectedWard === ward.id
+                ? "border-brand-300 bg-brand-50 text-brand-700"
+                : "border-border text-muted-foreground hover:text-foreground"
             }`}
           >
-            {w.name}
+            {ward.name}
           </button>
         ))}
       </div>
 
-      {/* Bed grid */}
-      <Card className="border-border/60 shadow-soft rounded-xl p-5">
-        <div className="flex items-center justify-between mb-4">
-          <div>
-            <h3 className="font-semibold text-foreground">
-              {selectedWard === "all" ? "All Beds" : WARDS.find((w) => w.id === selectedWard)?.name}
-            </h3>
-            <p className="text-xs text-muted-foreground mt-0.5">{filteredBeds.length} beds · click any bed for details</p>
+      {!snapshot ? (
+        <Card className="p-10 text-center text-sm text-muted-foreground">
+          Loading bed board...
+        </Card>
+      ) : !snapshot.wards.length ? (
+        <Card className="p-10 text-center border-dashed border-border/70">
+          <BedDouble className="h-8 w-8 text-muted-foreground mx-auto mb-3" />
+          <p className="text-sm font-semibold text-foreground">No wards configured</p>
+          <p className="text-sm text-muted-foreground mt-1">
+            Add the first ward, then add beds to start admitting patients.
+          </p>
+          <Button size="sm" className="mt-4 bg-brand-600 hover:bg-brand-700" onClick={() => setDialog("ward")}>
+            <Plus className="h-4 w-4 mr-1.5" />
+            Add Ward
+          </Button>
+        </Card>
+      ) : !beds.length ? (
+        <Card className="p-10 text-center border-dashed border-border/70">
+          <BedDouble className="h-8 w-8 text-muted-foreground mx-auto mb-3" />
+          <p className="text-sm font-semibold text-foreground">No beds in this ward</p>
+          <p className="text-sm text-muted-foreground mt-1">Add beds to make them available for admission.</p>
+        </Card>
+      ) : (
+        <Card className="p-4">
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3">
+            {beds.map((bed) => {
+              const admission = admissionsByBed.get(bed.id);
+              return (
+                <div
+                  key={bed.id}
+                  className={`rounded-xl border p-3 ${BED_STATUS[bed.status]}`}
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <p className="text-sm font-bold">{bed.bedNumber}</p>
+                      <p className="text-[11px] opacity-80">{bed.wardName}</p>
+                    </div>
+                    <Badge variant="outline" className={`text-[10px] capitalize ${BED_STATUS[bed.status]}`}>
+                      {bed.status}
+                    </Badge>
+                  </div>
+                  <p className="text-[11px] mt-2 opacity-80">{money(bed.dailyPriceMinor, bed.currency)} / day</p>
+                  {admission ? (
+                    <div className="mt-2 border-t border-current/10 pt-2">
+                      <p className="text-xs font-semibold truncate">{admission.patientName}</p>
+                      <p className="text-[10px] opacity-80 font-mono">{admission.mrn}</p>
+                      <div className="flex items-center justify-between gap-2 mt-2">
+                        <Badge
+                          variant="outline"
+                          className={`text-[10px] capitalize ${CONDITION_TONE[admission.condition] ?? ""}`}
+                        >
+                          {admission.condition}
+                        </Badge>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="h-6 px-2 text-[10px] bg-card/60"
+                          onClick={() => {
+                            setFormError("");
+                            setDischarging(admission);
+                          }}
+                        >
+                          Discharge
+                        </Button>
+                      </div>
+                    </div>
+                  ) : bed.status === "available" ? (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="mt-3 h-7 w-full text-[11px] bg-card/60"
+                      onClick={() => {
+                        setFormError("");
+                        setDialog("admit");
+                      }}
+                    >
+                      Admit here
+                    </Button>
+                  ) : (
+                    <p className="text-[11px] mt-3 opacity-70">Not available</p>
+                  )}
+                </div>
+              );
+            })}
           </div>
-          {/* Legend */}
-          <div className="flex items-center gap-3 flex-wrap">
-            {Object.entries(BED_STATUS).map(([key, info]) => (
-              <div key={key} className="flex items-center gap-1.5">
-                <span className="w-2.5 h-2.5 rounded-sm" style={{ background: info.color }} />
-                <span className="text-[10px] text-muted-foreground">{info.label}</span>
-              </div>
-            ))}
-          </div>
-        </div>
+        </Card>
+      )}
 
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3">
-          {filteredBeds.map((bed, i) => (
-            <BedCard key={bed.id} bed={bed} delay={i * 0.03} onDischarge={() => handleDischarge(bed)} />
-          ))}
+      <Card className="overflow-hidden">
+        <div className="px-4 py-3 border-b border-border">
+          <h2 className="text-sm font-semibold text-foreground">Active Admissions</h2>
+        </div>
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="border-b border-border text-left text-[11px] uppercase tracking-wide text-muted-foreground">
+                <th className="px-4 py-2">Patient</th>
+                <th className="px-4 py-2">Bed</th>
+                <th className="px-4 py-2">Diagnosis</th>
+                <th className="px-4 py-2">Condition</th>
+                <th className="px-4 py-2">Admitted</th>
+                <th className="px-4 py-2 text-right">Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              {(snapshot?.admissions ?? []).length ? (
+                snapshot?.admissions.map((admission) => (
+                  <tr key={admission.id} className="border-b border-border/50 last:border-0">
+                    <td className="px-4 py-2.5">
+                      <p className="font-medium text-foreground">{admission.patientName}</p>
+                      <p className="text-[11px] text-muted-foreground font-mono">{admission.mrn}</p>
+                    </td>
+                    <td className="px-4 py-2.5">
+                      <p className="text-foreground">{admission.bedNumber}</p>
+                      <p className="text-[11px] text-muted-foreground">{admission.wardName}</p>
+                    </td>
+                    <td className="px-4 py-2.5 max-w-[16rem] truncate text-muted-foreground">
+                      {admission.diagnosis}
+                    </td>
+                    <td className="px-4 py-2.5">
+                      <Badge
+                        variant="outline"
+                        className={`capitalize ${CONDITION_TONE[admission.condition] ?? ""}`}
+                      >
+                        {admission.condition}
+                      </Badge>
+                    </td>
+                    <td className="px-4 py-2.5 text-muted-foreground">
+                      {formatDateTime(admission.admittedAt)}
+                    </td>
+                    <td className="px-4 py-2.5 text-right">
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="h-7 text-[11px]"
+                        onClick={() => {
+                          setFormError("");
+                          setDischarging(admission);
+                        }}
+                      >
+                        Discharge
+                      </Button>
+                    </td>
+                  </tr>
+                ))
+              ) : (
+                <tr>
+                  <td colSpan={6} className="px-4 py-8 text-center text-sm text-muted-foreground">
+                    No active admissions.
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
         </div>
       </Card>
-    </div>
-  );
-}
 
-function BedCard({ bed, delay, onDischarge }: { bed: Bed & { _live?: boolean }; delay: number; onDischarge?: () => void }) {
-  const statusInfo = BED_STATUS[bed.status];
-  return (
-    <motion.div
-      initial={{ opacity: 0, scale: 0.95 }}
-      animate={{ opacity: 1, scale: 1 }}
-      transition={{ duration: 0.3, delay }}
-      whileHover={{ y: -2 }}
-      className={`p-3 rounded-xl border ${statusInfo.bg} transition-all cursor-pointer relative overflow-hidden`}
-    >
-      <div className="flex items-start justify-between mb-2">
-        <div className="flex items-center gap-1.5">
-          <BedDouble className={`h-4 w-4 ${statusInfo.text}`} />
-          <span className="text-xs font-mono font-semibold">{bed.number}</span>
-        </div>
-        <span className="w-2 h-2 rounded-full" style={{ background: statusInfo.color }} />
-      </div>
+      <Dialog open={dialog === "ward"} onOpenChange={(open) => !open && setDialog(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Add Ward</DialogTitle>
+            <DialogDescription>Create a ward before adding beds.</DialogDescription>
+          </DialogHeader>
+          <form onSubmit={submitWard} className="space-y-3">
+            <div>
+              <label htmlFor="ward-name" className="text-xs font-medium text-foreground">
+                Ward name
+              </label>
+              <input
+                id="ward-name"
+                name="name"
+                required
+                maxLength={80}
+                className="mt-1 w-full h-9 rounded-md border border-border bg-card text-sm px-2"
+              />
+            </div>
+            <div>
+              <label htmlFor="ward-type" className="text-xs font-medium text-foreground">
+                Type
+              </label>
+              <select
+                id="ward-type"
+                name="wardType"
+                className="mt-1 w-full h-9 rounded-md border border-border bg-card text-sm px-2 capitalize"
+                defaultValue="general"
+              >
+                {WARD_TYPES.map((type) => (
+                  <option key={type} value={type}>
+                    {type}
+                  </option>
+                ))}
+              </select>
+            </div>
+            {formError ? <p className="text-xs text-rose-600">{formError}</p> : null}
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setDialog(null)}>
+                Cancel
+              </Button>
+              <Button type="submit" disabled={isPending} className="bg-brand-600 hover:bg-brand-700">
+                {isPending ? "Saving..." : "Add Ward"}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
 
-      {bed.status === "occupied" && bed.patientName ? (
-        <div>
-          <div className="flex items-center gap-2 mb-2">
-            <ColorAvatar name={bed.patientName} color="oklch(0.535 0.195 245)" size="sm" />
-            <div className="min-w-0">
-              <p className="text-xs font-medium truncate">{bed.patientName}</p>
-              <p className="text-[10px] text-muted-foreground font-mono">{bed.mrn}</p>
+      <Dialog open={dialog === "bed"} onOpenChange={(open) => !open && setDialog(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Add Bed</DialogTitle>
+            <DialogDescription>Add a bed to an existing ward.</DialogDescription>
+          </DialogHeader>
+          <form onSubmit={submitBed} className="space-y-3">
+            <div>
+              <label htmlFor="bed-ward" className="text-xs font-medium text-foreground">
+                Ward
+              </label>
+              <select
+                id="bed-ward"
+                name="wardId"
+                className="mt-1 w-full h-9 rounded-md border border-border bg-card text-sm px-2"
+                defaultValue={snapshot?.wards[0]?.id ?? ""}
+                required
+              >
+                {(snapshot?.wards ?? []).map((ward) => (
+                  <option key={ward.id} value={ward.id}>
+                    {ward.name}
+                  </option>
+                ))}
+              </select>
             </div>
-          </div>
-          <div className="space-y-1 text-[10px] text-muted-foreground">
-            <div className="flex items-center justify-between">
-              <span>Admitted</span>
-              <span className="font-medium text-foreground">{bed.admittedOn}</span>
-            </div>
-            <div className="flex items-center justify-between">
-              <span>Discharge</span>
-              <span className="font-medium text-foreground">{bed.expectedDischarge}</span>
-            </div>
-            <div className="flex items-center justify-between">
-              <span>Attending</span>
-              <span className="font-medium text-foreground truncate ml-1">{bed.attending?.split(" ").slice(-1)[0]}</span>
-            </div>
-          </div>
-          {bed.condition && (
-            <div className="mt-2 pt-2 border-t border-border/40">
-              <div className="flex items-center justify-between gap-2">
-                <StatusPill status={CONDITION_INFO[bed.condition].status}>
-                  {CONDITION_INFO[bed.condition].label}
-                </StatusPill>
-                {bed.status === "occupied" && (
-                  <Button size="sm" variant="outline" className="h-6 text-[10px] px-2" onClick={(e) => { e.stopPropagation(); onDischarge?.(); }}>Discharge</Button>
-                )}
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label htmlFor="bed-number" className="text-xs font-medium text-foreground">
+                  Bed number
+                </label>
+                <input
+                  id="bed-number"
+                  name="bedNumber"
+                  required
+                  maxLength={20}
+                  className="mt-1 w-full h-9 rounded-md border border-border bg-card text-sm px-2"
+                />
+              </div>
+              <div>
+                <label htmlFor="bed-price" className="text-xs font-medium text-foreground">
+                  Daily price (minor units)
+                </label>
+                <input
+                  id="bed-price"
+                  name="dailyPriceMinor"
+                  type="number"
+                  min={0}
+                  defaultValue={0}
+                  className="mt-1 w-full h-9 rounded-md border border-border bg-card text-sm px-2"
+                />
               </div>
             </div>
-          )}
-          {bed.status === "occupied" && !bed.condition && (
-            <div className="mt-2 pt-2 border-t border-border/40">
-              <Button size="sm" variant="outline" className="w-full h-6 text-[10px]" onClick={(e) => { e.stopPropagation(); onDischarge?.(); }}>Discharge</Button>
+            <div>
+              <label htmlFor="bed-currency" className="text-xs font-medium text-foreground">
+                Currency
+              </label>
+              <input
+                id="bed-currency"
+                name="currency"
+                defaultValue="AFN"
+                maxLength={3}
+                required
+                className="mt-1 w-full h-9 rounded-md border border-border bg-card text-sm px-2 uppercase"
+              />
             </div>
-          )}
-        </div>
-      ) : bed.status === "cleaning" ? (
-        <div className="py-3 text-center">
-          <Sparkles className="h-5 w-5 text-blue-500 mx-auto mb-1" />
-          <p className="text-[10px] text-blue-700 font-medium">Cleaning in progress</p>
-        </div>
-      ) : bed.status === "reserved" ? (
-        <div className="py-3 text-center">
-          <Lock className="h-5 w-5 text-amber-500 mx-auto mb-1" />
-          <p className="text-[10px] text-amber-700 font-medium">Reserved</p>
-          <p className="text-[9px] text-muted-foreground mt-0.5">Awaiting admission</p>
-        </div>
-      ) : bed.status === "maintenance" ? (
-        <div className="py-3 text-center">
-          <Wrench className="h-5 w-5 text-muted-foreground mx-auto mb-1" />
-          <p className="text-[10px] text-muted-foreground font-medium">Under maintenance</p>
-        </div>
-      ) : (
-        <div className="py-3 text-center">
-          <BedDouble className="h-5 w-5 text-emerald-500 mx-auto mb-1" />
-          <p className="text-[10px] text-emerald-700 font-medium">Available</p>
-          <p className="text-[9px] text-muted-foreground mt-0.5">Ready for admission</p>
-        </div>
-      )}
-    </motion.div>
+            {formError ? <p className="text-xs text-rose-600">{formError}</p> : null}
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setDialog(null)}>
+                Cancel
+              </Button>
+              <Button type="submit" disabled={isPending} className="bg-brand-600 hover:bg-brand-700">
+                {isPending ? "Saving..." : "Add Bed"}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={dialog === "admit"} onOpenChange={(open) => !open && setDialog(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Admit Patient</DialogTitle>
+            <DialogDescription>
+              Assign an available bed and record the admitting diagnosis.
+            </DialogDescription>
+          </DialogHeader>
+          <form onSubmit={submitAdmission} className="space-y-3">
+            <div>
+              <label htmlFor="admit-patient" className="text-xs font-medium text-foreground">
+                Patient
+              </label>
+              <select
+                id="admit-patient"
+                name="patientId"
+                className="mt-1 w-full h-9 rounded-md border border-border bg-card text-sm px-2"
+                required
+              >
+                {(realPatients ?? []).map((patient) => (
+                  <option key={patient.id} value={patient.id}>
+                    {patient.name} - {patient.mrn}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label htmlFor="admit-bed" className="text-xs font-medium text-foreground">
+                Available bed
+              </label>
+              <select
+                id="admit-bed"
+                name="bedId"
+                className="mt-1 w-full h-9 rounded-md border border-border bg-card text-sm px-2"
+                required
+              >
+                {availableBeds.map((bed) => (
+                  <option key={bed.id} value={bed.id}>
+                    {bed.wardName} - {bed.bedNumber}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label htmlFor="admit-diagnosis" className="text-xs font-medium text-foreground">
+                Admitting diagnosis
+              </label>
+              <input
+                id="admit-diagnosis"
+                name="diagnosis"
+                required
+                maxLength={500}
+                className="mt-1 w-full h-9 rounded-md border border-border bg-card text-sm px-2"
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label htmlFor="admit-condition" className="text-xs font-medium text-foreground">
+                  Condition
+                </label>
+                <select
+                  id="admit-condition"
+                  name="condition"
+                  className="mt-1 w-full h-9 rounded-md border border-border bg-card text-sm px-2 capitalize"
+                  defaultValue="stable"
+                >
+                  {CONDITIONS.map((condition) => (
+                    <option key={condition} value={condition}>
+                      {condition}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label htmlFor="admit-stay" className="text-xs font-medium text-foreground">
+                  Expected stay (days)
+                </label>
+                <input
+                  id="admit-stay"
+                  name="expectedStayDays"
+                  type="number"
+                  min={0}
+                  max={365}
+                  className="mt-1 w-full h-9 rounded-md border border-border bg-card text-sm px-2"
+                />
+              </div>
+            </div>
+            <div>
+              <label htmlFor="admit-notes" className="text-xs font-medium text-foreground">
+                Notes
+              </label>
+              <textarea
+                id="admit-notes"
+                name="notes"
+                rows={3}
+                maxLength={2000}
+                className="mt-1 w-full rounded-md border border-border bg-card text-sm px-2 py-2"
+              />
+            </div>
+            {formError ? <p className="text-xs text-rose-600">{formError}</p> : null}
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setDialog(null)}>
+                Cancel
+              </Button>
+              <Button type="submit" disabled={isPending} className="bg-brand-600 hover:bg-brand-700">
+                {isPending ? "Admitting..." : "Admit Patient"}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={Boolean(discharging)} onOpenChange={(open) => !open && setDischarging(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Discharge Patient</DialogTitle>
+            <DialogDescription>
+              {discharging
+                ? `${discharging.patientName} from ${discharging.wardName} ${discharging.bedNumber}`
+                : ""}
+            </DialogDescription>
+          </DialogHeader>
+          <form onSubmit={submitDischarge} className="space-y-3">
+            <div>
+              <label htmlFor="discharge-notes" className="text-xs font-medium text-foreground">
+                Discharge summary
+              </label>
+              <textarea
+                id="discharge-notes"
+                name="outcomeNotes"
+                rows={4}
+                maxLength={2000}
+                className="mt-1 w-full rounded-md border border-border bg-card text-sm px-2 py-2"
+              />
+            </div>
+            {formError ? <p className="text-xs text-rose-600">{formError}</p> : null}
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setDischarging(null)}>
+                Cancel
+              </Button>
+              <Button type="submit" disabled={isPending} className="bg-brand-600 hover:bg-brand-700">
+                {isPending ? "Discharging..." : "Discharge"}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+    </div>
   );
 }

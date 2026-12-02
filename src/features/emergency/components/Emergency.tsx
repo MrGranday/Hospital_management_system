@@ -1,219 +1,581 @@
-"use client";
+﻿"use client";
 
-import { useState, useMemo } from "react";
-import { motion } from "framer-motion";
+import { useEffect, useMemo, useState, useTransition, type FormEvent } from "react";
 import {
-  Ambulance,
   Activity,
-  Clock,
   AlertTriangle,
-  Heart,
-  Thermometer,
-  Droplet,
-  Wind,
+  Ambulance,
+  Clock,
   Plus,
+  RefreshCw,
   Stethoscope,
 } from "lucide-react";
-import { Card } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
+
 import { Badge } from "@/components/ui/badge";
-import { EMERGENCY_CASES, type EmergencyCase } from "@/_legacy/mock-data/data";
-import { KpiCard, StatusPill, ColorAvatar } from "@/components/shared/ui-bits";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { KpiCard } from "@/components/shared/ui-bits";
+import {
+  createEmergencyCaseAction,
+  disposeEmergencyCaseAction,
+  getInpatientSnapshotAction,
+} from "@/features/inpatient/actions";
+import type {
+  EmergencySummary,
+  InpatientSnapshot,
+} from "@/features/inpatient/snapshot-types";
 import { useAppStore } from "@/store/app-store";
 
-const TRIAGE_LEVELS = [
-  { key: "1-critical", label: "1 - Critical", color: "oklch(0.65 0.200 15)", bg: "bg-rose-500", text: "text-rose-700", border: "border-rose-500" },
-  { key: "2-emergent", label: "2 - Emergent", color: "oklch(0.65 0.180 25)", bg: "bg-orange-500", text: "text-orange-700", border: "border-orange-500" },
-  { key: "3-urgent", label: "3 - Urgent", color: "oklch(0.72 0.160 75)", bg: "bg-amber-500", text: "text-amber-700", border: "border-amber-500" },
-  { key: "4-less-urgent", label: "4 - Less Urgent", color: "oklch(0.62 0.130 240)", bg: "bg-blue-500", text: "text-blue-700", border: "border-blue-500" },
-  { key: "5-non-urgent", label: "5 - Non-Urgent", color: "oklch(0.62 0.130 200)", bg: "bg-cyan-500", text: "text-cyan-700", border: "border-cyan-500" },
-];
+const ARRIVAL_MODES = [
+  { value: "walk_in", label: "Walk-in" },
+  { value: "ambulance", label: "Ambulance" },
+  { value: "referral", label: "Referral" },
+  { value: "police", label: "Police" },
+  { value: "other", label: "Other" },
+] as const;
 
-const STATUS_INFO: Record<EmergencyCase["status"], { status: "success" | "warning" | "danger" | "info" | "neutral"; label: string }> = {
-  waiting: { status: "warning", label: "Waiting" },
-  "in-treatment": { status: "info", label: "In Treatment" },
-  admitted: { status: "neutral", label: "Admitted" },
-  discharged: { status: "success", label: "Discharged" },
-  observed: { status: "info", label: "Observation" },
+const DISPOSITIONS = [
+  { value: "admitted", label: "Admit to ward" },
+  { value: "discharged", label: "Discharge home" },
+  { value: "referred", label: "Refer to another facility" },
+  { value: "died", label: "Record death" },
+] as const;
+
+const TRIAGE: Record<number, { label: string; tone: string; dot: string }> = {
+  1: { label: "Resuscitation", tone: "bg-rose-50 text-rose-700 border-rose-200", dot: "bg-rose-500" },
+  2: { label: "Emergent", tone: "bg-orange-50 text-orange-700 border-orange-200", dot: "bg-orange-500" },
+  3: { label: "Urgent", tone: "bg-amber-50 text-amber-700 border-amber-200", dot: "bg-amber-500" },
+  4: { label: "Less urgent", tone: "bg-blue-50 text-blue-700 border-blue-200", dot: "bg-blue-500" },
+  5: { label: "Non-urgent", tone: "bg-emerald-50 text-emerald-700 border-emerald-200", dot: "bg-emerald-500" },
 };
 
+function formatDateTime(value: string) {
+  return new Date(value).toLocaleString("en-US", {
+    month: "short",
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
+function formatTime(value: string) {
+  return new Date(value).toLocaleTimeString("en-US", {
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
 export default function Emergency() {
-  const [selectedTriage, setSelectedTriage] = useState<string>("all");
-  const { openModal, pushToast } = useAppStore();
+  const { realPatients, pushToast } = useAppStore();
+  const [snapshot, setSnapshot] = useState<InpatientSnapshot | null>(null);
+  const [error, setError] = useState("");
+  const [intakeOpen, setIntakeOpen] = useState(false);
+  const [disposing, setDisposing] = useState<EmergencySummary | null>(null);
+  const [formError, setFormError] = useState("");
+  const [isPending, startTransition] = useTransition();
 
-  const filtered = useMemo(() => {
-    return EMERGENCY_CASES
-      .filter((c) => selectedTriage === "all" || c.triage === selectedTriage)
-      .sort((a, b) => a.triage.localeCompare(b.triage));
-  }, [selectedTriage]);
+  const load = async () => {
+    const result = await getInpatientSnapshotAction();
+    if (result.ok) {
+      setSnapshot(result.snapshot);
+      setError("");
+    } else {
+      setError(result.error);
+    }
+  };
 
-  const stats = useMemo(() => {
-    return {
-      critical: EMERGENCY_CASES.filter((c) => c.triage === "1-critical").length,
-      inTreatment: EMERGENCY_CASES.filter((c) => c.status === "in-treatment").length,
-      waiting: EMERGENCY_CASES.filter((c) => c.status === "waiting").length,
-      avgWait: Math.round(EMERGENCY_CASES.reduce((s, c) => s + c.waitedMin, 0) / EMERGENCY_CASES.length),
+  useEffect(() => {
+    let active = true;
+    void getInpatientSnapshotAction().then((result) => {
+      if (!active) return;
+      if (result.ok) {
+        setSnapshot(result.snapshot);
+        setError("");
+      } else {
+        setError(result.error);
+      }
+    });
+    return () => {
+      active = false;
     };
   }, []);
+
+  const activeCases = useMemo(
+    () =>
+      (snapshot?.emergency ?? []).filter(
+        (item) => item.status === "waiting" || item.status === "in_treatment",
+      ),
+    [snapshot],
+  );
+  const closedCases = useMemo(
+    () =>
+      (snapshot?.emergency ?? []).filter(
+        (item) => item.status !== "waiting" && item.status !== "in_treatment",
+      ),
+    [snapshot],
+  );
+  const criticalCount = activeCases.filter((item) => item.triageLevel <= 2).length;
+
+  const run = (action: () => Promise<{ ok: true } | { ok: false; error: string }>, done: () => void) => {
+    startTransition(async () => {
+      const result = await action();
+      if (!result.ok) {
+        setFormError(result.error);
+        return;
+      }
+      setFormError("");
+      done();
+      await load();
+      pushToast({ title: "Saved", description: "Emergency board was updated.", variant: "success" });
+    });
+  };
+
+  const submitIntake = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const formData = new FormData(form);
+    run(
+      () =>
+        createEmergencyCaseAction({
+          patientId: formData.get("patientId"),
+          arrivalMode: formData.get("arrivalMode"),
+          chiefComplaint: formData.get("chiefComplaint"),
+          triageLevel: formData.get("triageLevel"),
+          temperatureC: formData.get("temperatureC"),
+          heartRate: formData.get("heartRate"),
+          respiratoryRate: formData.get("respiratoryRate"),
+          bloodPressureSystolic: formData.get("bloodPressureSystolic"),
+          bloodPressureDiastolic: formData.get("bloodPressureDiastolic"),
+          oxygenSaturation: formData.get("oxygenSaturation"),
+          notes: formData.get("notes"),
+        }),
+      () => {
+        form.reset();
+        setIntakeOpen(false);
+      },
+    );
+  };
+
+  const submitDisposition = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!disposing) return;
+    const form = event.currentTarget;
+    const formData = new FormData(form);
+    run(
+      () =>
+        disposeEmergencyCaseAction({
+          caseId: disposing.id,
+          version: disposing.version,
+          status: formData.get("status"),
+          outcomeNotes: formData.get("outcomeNotes"),
+        }),
+      () => {
+        form.reset();
+        setDisposing(null);
+      },
+    );
+  };
+
+  if (error && !snapshot) {
+    return (
+      <Card className="p-10 text-center">
+        <AlertTriangle className="h-8 w-8 text-rose-500 mx-auto mb-3" />
+        <p className="text-sm font-semibold text-foreground">Emergency board could not be loaded</p>
+        <p className="text-sm text-muted-foreground mt-1">{error}</p>
+        <Button variant="outline" size="sm" className="mt-4" onClick={() => void load()}>
+          Try again
+        </Button>
+      </Card>
+    );
+  }
 
   return (
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <div className="flex items-center gap-2 mb-1">
-            <span className="text-xs font-semibold text-rose-600 uppercase tracking-wider">Emergency Department</span>
-            <span className="inline-flex items-center gap-1 text-[10px] text-rose-700 bg-rose-50 border border-rose-200 px-1.5 py-0.5 rounded-md font-medium">
-              <span className="w-1.5 h-1.5 rounded-full bg-rose-500 animate-pulse" />
-              TRIAGE ACTIVE
-            </span>
-          </div>
-          <h1 className="text-2xl font-bold tracking-tight text-foreground">Emergency</h1>
-          <p className="text-sm text-muted-foreground mt-1">Real-time triage board · critical cases first</p>
+          <span className="text-xs font-semibold text-rose-600 uppercase tracking-wider">
+            Emergency Department
+          </span>
+          <h1 className="text-2xl font-bold tracking-tight text-foreground">Triage Board</h1>
+          <p className="text-sm text-muted-foreground mt-1">
+            Live arrivals, triage priority, and disposition tracking
+          </p>
         </div>
-        <Button size="sm" className="h-9 bg-rose-600 hover:bg-rose-700 shadow-blue-glow" onClick={() => openModal("newPatient")}>
-          <Plus className="h-4 w-4 mr-1.5" />
-          Register ED Patient
-        </Button>
+        <div className="flex items-center gap-2">
+          <Button variant="outline" size="sm" className="h-9" onClick={() => void load()}>
+            <RefreshCw className="h-4 w-4 mr-1.5" />
+            Refresh
+          </Button>
+          <Button
+            size="sm"
+            className="h-9 bg-rose-600 hover:bg-rose-700"
+            disabled={!realPatients?.length}
+            onClick={() => {
+              setFormError("");
+              setIntakeOpen(true);
+            }}
+          >
+            <Plus className="h-4 w-4 mr-1.5" />
+            Register Arrival
+          </Button>
+        </div>
       </div>
 
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        <KpiCard label="Critical (L1)" value={stats.critical} icon={AlertTriangle} accent="rose" sub="immediate attention" sparkline={[1, 2, 1, 2, 3, 2, 2]} delay={0} />
-        <KpiCard label="In Treatment" value={stats.inTreatment} icon={Activity} accent="brand" sub="active cases" sparkline={[3, 4, 3, 5, 4, 4, 4]} delay={0.05} />
-        <KpiCard label="Waiting" value={stats.waiting} icon={Clock} accent="amber" sub="awaiting provider" sparkline={[2, 3, 2, 4, 3, 3, 3]} delay={0.1} />
-        <KpiCard label="Avg Wait" value={stats.avgWait} format={(v) => `${Math.round(v)}m`} icon={Clock} accent="violet" sub="across all cases" sparkline={[15, 18, 22, 20, 25, 18, 18]} delay={0.15} />
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <KpiCard label="Active Cases" value={activeCases.length} icon={Stethoscope} accent="rose" />
+        <KpiCard label="Critical" value={criticalCount} icon={AlertTriangle} accent="amber" />
+        <KpiCard
+          label="Waiting"
+          value={activeCases.filter((item) => item.status === "waiting").length}
+          icon={Clock}
+          accent="blue"
+        />
+        <KpiCard
+          label="Closed Today"
+          value={
+            closedCases.filter(
+              (item) => new Date(item.arrivedAt).toDateString() === new Date().toDateString(),
+            ).length
+          }
+          icon={Activity}
+          accent="emerald"
+        />
       </div>
 
-      {/* Triage filter */}
-      <div className="flex items-center gap-2 flex-wrap">
-        <button
-          onClick={() => setSelectedTriage("all")}
-          className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all border ${
-            selectedTriage === "all"
-              ? "bg-foreground text-background border-foreground"
-              : "bg-card text-muted-foreground border-border hover:border-foreground/30"
-          }`}
-        >
-          All ({EMERGENCY_CASES.length})
-        </button>
-        {TRIAGE_LEVELS.map((level) => {
-          const count = EMERGENCY_CASES.filter((c) => c.triage === level.key).length;
-          return (
-            <button
-              key={level.key}
-              onClick={() => setSelectedTriage(level.key)}
-              className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all border flex items-center gap-1.5 ${
-                selectedTriage === level.key
-                  ? `${level.bg} text-white border-transparent`
-                  : "bg-card text-muted-foreground border-border hover:border-foreground/30"
-              }`}
-            >
-              <span className={`w-2 h-2 rounded-full ${level.bg}`} />
-              {level.label} ({count})
-            </button>
-          );
-        })}
-      </div>
-
-      {/* Triage board - grouped by acuity */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        {filtered.map((case_, i) => {
-          const triageInfo = TRIAGE_LEVELS.find((t) => t.key === case_.triage)!;
-          return (
-            <motion.div
-              key={case_.id}
-              initial={{ opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.3, delay: i * 0.05 }}
-              whileHover={{ y: -2 }}
-              onClick={() => pushToast({ title: "Opening case", description: case_.patientName, variant: "info" })}
-              className={`rounded-xl border-l-4 ${triageInfo.border} border border-border/60 bg-card shadow-soft hover:shadow-premium transition-all overflow-hidden cursor-pointer`}
-            >
-              <div className="p-4">
-                <div className="flex items-start gap-3 mb-3">
-                  <ColorAvatar name={case_.patientName} color={case_.avatarColor} size="lg" />
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-start justify-between gap-2">
-                      <div>
-                        <p className="font-semibold text-foreground">{case_.patientName}</p>
-                        <p className="text-xs text-muted-foreground mt-0.5">
-                          {case_.age}{case_.gender === "M" ? "M" : "F"} · {case_.mrn}
-                        </p>
-                      </div>
-                      <div className="flex flex-col items-end gap-1.5">
-                        <span className={`text-[10px] font-bold px-2 py-0.5 rounded-md text-white ${triageInfo.bg}`}>
-                          {triageInfo.label}
-                        </span>
-                        <StatusPill status={STATUS_INFO[case_.status].status}>{STATUS_INFO[case_.status].label}</StatusPill>
+      {!snapshot ? (
+        <Card className="p-10 text-center text-sm text-muted-foreground">
+          Loading emergency cases...
+        </Card>
+      ) : (
+        <div className="grid gap-4 lg:grid-cols-[1.4fr_1fr]">
+          <Card className="overflow-hidden">
+            <div className="px-4 py-3 border-b border-border flex items-center justify-between">
+              <h2 className="text-sm font-semibold text-foreground">Active Cases</h2>
+              <Badge variant="outline">{activeCases.length} open</Badge>
+            </div>
+            <div className="divide-y divide-border">
+              {activeCases.length ? (
+                activeCases.map((item) => {
+                  const triage = TRIAGE[item.triageLevel] ?? TRIAGE[3]!;
+                  return (
+                    <div key={item.id} className="p-4">
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className={`h-2.5 w-2.5 rounded-full ${triage.dot}`} />
+                            <p className="text-sm font-semibold text-foreground">{item.patientName}</p>
+                            <span className="text-[11px] text-muted-foreground font-mono">{item.mrn}</span>
+                            <Badge variant="outline" className={triage.tone}>
+                              L{item.triageLevel} {triage.label}
+                            </Badge>
+                            <Badge variant="outline" className="capitalize">
+                              {item.status.replace("_", " ")}
+                            </Badge>
+                          </div>
+                          <p className="text-sm text-foreground mt-2">{item.chiefComplaint}</p>
+                          <div className="flex items-center gap-3 mt-1.5 text-[11px] text-muted-foreground flex-wrap">
+                            <span className="flex items-center gap-1">
+                              <Ambulance className="h-3 w-3" />
+                              {item.arrivalMode.replace("_", " ")}
+                            </span>
+                            <span>Arrived {formatTime(item.arrivedAt)}</span>
+                            {item.heartRate ? <span>HR {item.heartRate}</span> : null}
+                            {item.bloodPressureSystolic ? (
+                              <span>
+                                BP {item.bloodPressureSystolic}/{item.bloodPressureDiastolic ?? "-"}
+                              </span>
+                            ) : null}
+                            {item.oxygenSaturation ? <span>SpO2 {item.oxygenSaturation}%</span> : null}
+                            {item.temperatureC ? <span>Temp {item.temperatureC}C</span> : null}
+                          </div>
+                          {item.notes ? (
+                            <p className="text-xs text-muted-foreground mt-2">{item.notes}</p>
+                          ) : null}
+                        </div>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="h-8 shrink-0"
+                          onClick={() => {
+                            setFormError("");
+                            setDisposing(item);
+                          }}
+                        >
+                          Disposition
+                        </Button>
                       </div>
                     </div>
-                    <p className="text-sm text-foreground mt-2 leading-relaxed">{case_.complaint}</p>
-                  </div>
+                  );
+                })
+              ) : (
+                <div className="p-10 text-center">
+                  <Stethoscope className="h-7 w-7 text-muted-foreground mx-auto mb-2" />
+                  <p className="text-sm text-muted-foreground">No active emergency cases.</p>
                 </div>
+              )}
+            </div>
+          </Card>
 
-                <div className="grid grid-cols-5 gap-2 mt-3">
-                  <VitalCard icon={Heart} label="BP" value={case_.vitals.bp} unit="mmHg" tone="rose" />
-                  <VitalCard icon={Activity} label="HR" value={case_.vitals.pulse} unit="bpm" tone="brand" />
-                  <VitalCard icon={Thermometer} label="Temp" value={case_.vitals.temp} unit="°F" tone="amber" />
-                  <VitalCard icon={Droplet} label="SpO₂" value={case_.vitals.spo2} unit="%" tone="blue" />
-                  <VitalCard icon={Wind} label="RR" value={case_.vitals.rr} unit="/min" tone="violet" />
-                </div>
+          <Card className="overflow-hidden">
+            <div className="px-4 py-3 border-b border-border">
+              <h2 className="text-sm font-semibold text-foreground">Recent Dispositions</h2>
+            </div>
+            <div className="divide-y divide-border max-h-[32rem] overflow-y-auto">
+              {closedCases.length ? (
+                closedCases.map((item) => (
+                  <div key={item.id} className="p-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="text-sm font-medium text-foreground truncate">{item.patientName}</p>
+                      <Badge variant="outline" className="capitalize">
+                        {item.status.replace("_", " ")}
+                      </Badge>
+                    </div>
+                    <p className="text-[11px] text-muted-foreground mt-1">
+                      {item.mrn} - {formatDateTime(item.arrivedAt)}
+                    </p>
+                    {item.outcomeNotes ? (
+                      <p className="text-xs text-muted-foreground mt-1">{item.outcomeNotes}</p>
+                    ) : null}
+                  </div>
+                ))
+              ) : (
+                <p className="p-6 text-center text-sm text-muted-foreground">
+                  No closed cases yet.
+                </p>
+              )}
+            </div>
+          </Card>
+        </div>
+      )}
 
-                <div className="flex items-center justify-between mt-3 pt-3 border-t border-border/50">
-                  <div className="flex items-center gap-3 text-xs">
-                    <span className="flex items-center gap-1 text-muted-foreground">
-                      <Clock className="h-3 w-3" />
-                      Arrived {case_.arrivalTime}
-                    </span>
-                    <span className="text-muted-foreground">·</span>
-                    <span className="flex items-center gap-1 text-muted-foreground">
-                      <Stethoscope className="h-3 w-3" />
-                      {case_.attending}
-                    </span>
-                  </div>
-                  <div className="flex items-center gap-1.5">
-                    <span className="text-[10px] text-amber-700 bg-amber-50 border border-amber-200 px-1.5 py-0.5 rounded-md font-medium">
-                      Wait {case_.waitedMin}m
-                    </span>
-                  </div>
-                </div>
+      <Dialog open={intakeOpen} onOpenChange={setIntakeOpen}>
+        <DialogContent className="max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Register Emergency Arrival</DialogTitle>
+            <DialogDescription>
+              Record triage priority and the first set of vitals.
+            </DialogDescription>
+          </DialogHeader>
+          <form onSubmit={submitIntake} className="space-y-3">
+            <div>
+              <label htmlFor="emergency-patient" className="text-xs font-medium text-foreground">
+                Patient
+              </label>
+              <select
+                id="emergency-patient"
+                name="patientId"
+                className="mt-1 w-full h-9 rounded-md border border-border bg-card text-sm px-2"
+                required
+              >
+                {(realPatients ?? []).map((patient) => (
+                  <option key={patient.id} value={patient.id}>
+                    {patient.name} - {patient.mrn}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label htmlFor="emergency-arrival" className="text-xs font-medium text-foreground">
+                  Arrival mode
+                </label>
+                <select
+                  id="emergency-arrival"
+                  name="arrivalMode"
+                  className="mt-1 w-full h-9 rounded-md border border-border bg-card text-sm px-2"
+                  defaultValue="walk_in"
+                >
+                  {ARRIVAL_MODES.map((mode) => (
+                    <option key={mode.value} value={mode.value}>
+                      {mode.label}
+                    </option>
+                  ))}
+                </select>
               </div>
-            </motion.div>
-          );
-        })}
-      </div>
+              <div>
+                <label htmlFor="emergency-triage" className="text-xs font-medium text-foreground">
+                  Triage level
+                </label>
+                <select
+                  id="emergency-triage"
+                  name="triageLevel"
+                  className="mt-1 w-full h-9 rounded-md border border-border bg-card text-sm px-2"
+                  defaultValue="3"
+                >
+                  {[1, 2, 3, 4, 5].map((level) => (
+                    <option key={level} value={level}>
+                      L{level} - {TRIAGE[level]!.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+            <div>
+              <label htmlFor="emergency-complaint" className="text-xs font-medium text-foreground">
+                Chief complaint
+              </label>
+              <input
+                id="emergency-complaint"
+                name="chiefComplaint"
+                required
+                maxLength={500}
+                className="mt-1 w-full h-9 rounded-md border border-border bg-card text-sm px-2"
+              />
+            </div>
+            <div className="grid grid-cols-3 gap-2">
+              <div>
+                <label htmlFor="emergency-temp" className="text-[11px] font-medium text-foreground">
+                  Temp (C)
+                </label>
+                <input
+                  id="emergency-temp"
+                  name="temperatureC"
+                  type="number"
+                  step="0.1"
+                  className="mt-1 w-full h-9 rounded-md border border-border bg-card text-sm px-2"
+                />
+              </div>
+              <div>
+                <label htmlFor="emergency-hr" className="text-[11px] font-medium text-foreground">
+                  HR
+                </label>
+                <input
+                  id="emergency-hr"
+                  name="heartRate"
+                  type="number"
+                  className="mt-1 w-full h-9 rounded-md border border-border bg-card text-sm px-2"
+                />
+              </div>
+              <div>
+                <label htmlFor="emergency-rr" className="text-[11px] font-medium text-foreground">
+                  RR
+                </label>
+                <input
+                  id="emergency-rr"
+                  name="respiratoryRate"
+                  type="number"
+                  className="mt-1 w-full h-9 rounded-md border border-border bg-card text-sm px-2"
+                />
+              </div>
+              <div>
+                <label htmlFor="emergency-sys" className="text-[11px] font-medium text-foreground">
+                  BP systolic
+                </label>
+                <input
+                  id="emergency-sys"
+                  name="bloodPressureSystolic"
+                  type="number"
+                  className="mt-1 w-full h-9 rounded-md border border-border bg-card text-sm px-2"
+                />
+              </div>
+              <div>
+                <label htmlFor="emergency-dia" className="text-[11px] font-medium text-foreground">
+                  BP diastolic
+                </label>
+                <input
+                  id="emergency-dia"
+                  name="bloodPressureDiastolic"
+                  type="number"
+                  className="mt-1 w-full h-9 rounded-md border border-border bg-card text-sm px-2"
+                />
+              </div>
+              <div>
+                <label htmlFor="emergency-spo2" className="text-[11px] font-medium text-foreground">
+                  SpO2 (%)
+                </label>
+                <input
+                  id="emergency-spo2"
+                  name="oxygenSaturation"
+                  type="number"
+                  className="mt-1 w-full h-9 rounded-md border border-border bg-card text-sm px-2"
+                />
+              </div>
+            </div>
+            <div>
+              <label htmlFor="emergency-notes" className="text-xs font-medium text-foreground">
+                Notes
+              </label>
+              <textarea
+                id="emergency-notes"
+                name="notes"
+                rows={3}
+                maxLength={2000}
+                className="mt-1 w-full rounded-md border border-border bg-card text-sm px-2 py-2"
+              />
+            </div>
+            {formError ? <p className="text-xs text-rose-600">{formError}</p> : null}
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setIntakeOpen(false)}>
+                Cancel
+              </Button>
+              <Button type="submit" disabled={isPending} className="bg-rose-600 hover:bg-rose-700">
+                {isPending ? "Registering..." : "Register Arrival"}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={Boolean(disposing)} onOpenChange={(open) => !open && setDisposing(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Close Emergency Case</DialogTitle>
+            <DialogDescription>
+              {disposing ? `${disposing.patientName} - ${disposing.chiefComplaint}` : ""}
+            </DialogDescription>
+          </DialogHeader>
+          <form onSubmit={submitDisposition} className="space-y-3">
+            <div>
+              <label htmlFor="disposition-status" className="text-xs font-medium text-foreground">
+                Disposition
+              </label>
+              <select
+                id="disposition-status"
+                name="status"
+                className="mt-1 w-full h-9 rounded-md border border-border bg-card text-sm px-2"
+                defaultValue="discharged"
+              >
+                {DISPOSITIONS.map((item) => (
+                  <option key={item.value} value={item.value}>
+                    {item.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label htmlFor="disposition-notes" className="text-xs font-medium text-foreground">
+                Outcome note
+              </label>
+              <textarea
+                id="disposition-notes"
+                name="outcomeNotes"
+                required
+                rows={4}
+                maxLength={2000}
+                className="mt-1 w-full rounded-md border border-border bg-card text-sm px-2 py-2"
+              />
+            </div>
+            {formError ? <p className="text-xs text-rose-600">{formError}</p> : null}
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setDisposing(null)}>
+                Cancel
+              </Button>
+              <Button type="submit" disabled={isPending} className="bg-rose-600 hover:bg-rose-700">
+                {isPending ? "Saving..." : "Close Case"}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
 
-function VitalCard({
-  icon: Icon,
-  label,
-  value,
-  unit,
-  tone,
-}: {
-  icon: React.ElementType;
-  label: string;
-  value: string | number;
-  unit: string;
-  tone: "rose" | "brand" | "amber" | "blue" | "violet";
-}) {
-  const toneClasses = {
-    rose: "text-rose-600 bg-rose-50",
-    brand: "text-brand-600 bg-brand-50",
-    amber: "text-amber-600 bg-amber-50",
-    blue: "text-blue-600 bg-blue-50",
-    violet: "text-violet-600 bg-violet-50",
-  };
-  return (
-    <div className="p-2 rounded-lg bg-accent/30 border border-border/50 text-center">
-      <div className={`w-6 h-6 rounded-md ${toneClasses[tone]} flex items-center justify-center mx-auto mb-1`}>
-        <Icon className="h-3 w-3" />
-      </div>
-      <p className="text-[9px] uppercase tracking-wider text-muted-foreground">{label}</p>
-      <p className="text-xs font-semibold tabular-nums mt-0.5">
-        {value}<span className="text-[9px] text-muted-foreground ml-0.5">{unit}</span>
-      </p>
-    </div>
-  );
-}
