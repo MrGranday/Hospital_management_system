@@ -20,12 +20,10 @@ import Finance from "@/features/finance/components/Finance";
 import HR from "@/features/hr/components/HR";
 import Reports from "@/features/reports/components/Reports";
 import Settings from "@/features/settings/components/Settings";
-import Purchases from "@/features/purchases/components/Purchases";
 import BloodBank from "@/features/blood-bank/components/BloodBank";
 import ActivityLog from "@/features/audit-log/components/ActivityLog";
 import Roles from "@/features/users-roles/components/Roles";
 import StaffAccounts from "@/features/users-roles/components/StaffAccounts";
-import Suppliers from "@/features/suppliers/components/Suppliers";
 import { toLoginUsername } from "@/lib/auth/identifier";
 import { useAppStore, type PageKey } from "@/store/app-store";
 import { useRealPatients } from "@/features/patients/use-real-patients";
@@ -174,11 +172,11 @@ function PageRouter({
     case "reports":
       return <Reports />;
     case "purchases":
-      return <Purchases />;
+      return <Inventory />;
     case "blood-bank":
       return <BloodBank />;
     case "suppliers":
-      return <Suppliers />;
+      return <Inventory />;
     case "activity-log":
       return <ActivityLog />;
     case "roles":

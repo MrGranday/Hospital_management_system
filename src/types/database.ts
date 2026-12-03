@@ -1,27 +1,9 @@
-﻿
+
 export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[]
 
 export type Database = {
   
-  "graphql_public": {
-          Tables: {
-            [_ in never]: never
-          }
-          Views: {
-            [_ in never]: never
-          }
-          Functions: {
-            "graphql":
-{ Args: { "extensions"?: Json,"operationName"?: string,"query"?: string,"variables"?: Json }; Returns: Json
-                           }
-          }
-          Enums: {
-            [_ in never]: never
-          }
-          CompositeTypes: {
-            [_ in never]: never
-          }
-        },"public": {
+  "public": {
           Tables: {
             "admissions": {
                   Row: {
@@ -435,14 +417,14 @@ isOneToOne: false
                   ]
                 },"goods_receipts": {
                   Row: {
-                    "created_at": string,"deleted_at": string | null,"hospital_id": string,"id": string,"notes": string | null,"purchase_order_id": string,"receipt_no": string,"received_at": string,"received_by": string,"updated_at": string,"version": number
+                    "created_at": string,"created_by": string | null,"deleted_at": string | null,"hospital_id": string,"id": string,"location_id": string | null,"notes": string | null,"purchase_order_id": string,"receipt_no": string,"received_at": string,"received_by": string,"updated_at": string,"updated_by": string | null,"version": number
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"deleted_at"?: string | null,"hospital_id": string,"id"?: string,"notes"?: string | null,"purchase_order_id": string,"receipt_no": string,"received_at"?: string,"received_by": string,"updated_at"?: string,"version"?: number
+                    "created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"hospital_id": string,"id"?: string,"location_id"?: string | null,"notes"?: string | null,"purchase_order_id": string,"receipt_no": string,"received_at"?: string,"received_by": string,"updated_at"?: string,"updated_by"?: string | null,"version"?: number
                   }
                   Update: {
-                    "created_at"?: string,"deleted_at"?: string | null,"hospital_id"?: string,"id"?: string,"notes"?: string | null,"purchase_order_id"?: string,"receipt_no"?: string,"received_at"?: string,"received_by"?: string,"updated_at"?: string,"version"?: number
+                    "created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"hospital_id"?: string,"id"?: string,"location_id"?: string | null,"notes"?: string | null,"purchase_order_id"?: string,"receipt_no"?: string,"received_at"?: string,"received_by"?: string,"updated_at"?: string,"updated_by"?: string | null,"version"?: number
                   }
                   Relationships: [
                     {
@@ -452,10 +434,60 @@ isOneToOne: false
       referencedRelation: "hospitals"
       referencedColumns: ["id"]
     },{
+      foreignKeyName: "goods_receipts_location_id_fkey"
+      columns: ["location_id"]
+isOneToOne: false
+      referencedRelation: "stock_locations"
+      referencedColumns: ["id"]
+    },{
       foreignKeyName: "goods_receipts_purchase_order_id_fkey"
       columns: ["purchase_order_id"]
 isOneToOne: false
       referencedRelation: "purchase_orders"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"grn_lines": {
+                  Row: {
+                    "batch_id": string,"created_at": string,"created_by": string | null,"goods_receipt_id": string,"hospital_id": string,"id": string,"item_id": string,"po_line_id": string,"quantity": number,"unit_cost_minor": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "batch_id": string,"created_at"?: string,"created_by"?: string | null,"goods_receipt_id": string,"hospital_id": string,"id"?: string,"item_id": string,"po_line_id": string,"quantity": number,"unit_cost_minor": number
+                  }
+                  Update: {
+                    "batch_id"?: string,"created_at"?: string,"created_by"?: string | null,"goods_receipt_id"?: string,"hospital_id"?: string,"id"?: string,"item_id"?: string,"po_line_id"?: string,"quantity"?: number,"unit_cost_minor"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "grn_lines_batch_id_fkey"
+      columns: ["batch_id"]
+isOneToOne: false
+      referencedRelation: "item_batches"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "grn_lines_goods_receipt_id_fkey"
+      columns: ["goods_receipt_id"]
+isOneToOne: false
+      referencedRelation: "goods_receipts"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "grn_lines_hospital_id_fkey"
+      columns: ["hospital_id"]
+isOneToOne: false
+      referencedRelation: "hospitals"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "grn_lines_item_id_fkey"
+      columns: ["item_id"]
+isOneToOne: false
+      referencedRelation: "items"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "grn_lines_po_line_id_fkey"
+      columns: ["po_line_id"]
+isOneToOne: false
+      referencedRelation: "po_lines"
       referencedColumns: ["id"]
     }
                   ]
@@ -599,14 +631,14 @@ isOneToOne: false
                   ]
                 },"item_batches": {
                   Row: {
-                    "batch_no": string,"cost_price_minor": number,"created_at": string,"currency": string,"deleted_at": string | null,"expiry_date": string,"hospital_id": string,"id": string,"item_id": string,"received_at": string,"received_by": string | null,"sale_price_minor": number,"updated_at": string,"version": number
+                    "batch_no": string,"cost_price_minor": number,"created_at": string,"created_by": string | null,"currency": string,"deleted_at": string | null,"expiry_date": string,"hospital_id": string,"id": string,"item_id": string,"received_at": string,"received_by": string | null,"sale_price_minor": number,"updated_at": string,"updated_by": string | null,"version": number
                   }
                   ComputedFields: never
                   Insert: {
-                    "batch_no": string,"cost_price_minor": number,"created_at"?: string,"currency"?: string,"deleted_at"?: string | null,"expiry_date": string,"hospital_id": string,"id"?: string,"item_id": string,"received_at"?: string,"received_by"?: string | null,"sale_price_minor": number,"updated_at"?: string,"version"?: number
+                    "batch_no": string,"cost_price_minor": number,"created_at"?: string,"created_by"?: string | null,"currency"?: string,"deleted_at"?: string | null,"expiry_date": string,"hospital_id": string,"id"?: string,"item_id": string,"received_at"?: string,"received_by"?: string | null,"sale_price_minor": number,"updated_at"?: string,"updated_by"?: string | null,"version"?: number
                   }
                   Update: {
-                    "batch_no"?: string,"cost_price_minor"?: number,"created_at"?: string,"currency"?: string,"deleted_at"?: string | null,"expiry_date"?: string,"hospital_id"?: string,"id"?: string,"item_id"?: string,"received_at"?: string,"received_by"?: string | null,"sale_price_minor"?: number,"updated_at"?: string,"version"?: number
+                    "batch_no"?: string,"cost_price_minor"?: number,"created_at"?: string,"created_by"?: string | null,"currency"?: string,"deleted_at"?: string | null,"expiry_date"?: string,"hospital_id"?: string,"id"?: string,"item_id"?: string,"received_at"?: string,"received_by"?: string | null,"sale_price_minor"?: number,"updated_at"?: string,"updated_by"?: string | null,"version"?: number
                   }
                   Relationships: [
                     {
@@ -1223,6 +1255,50 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"purchase_return_lines": {
+                  Row: {
+                    "batch_id": string,"created_at": string,"created_by": string | null,"hospital_id": string,"id": string,"item_id": string,"line_total_minor": number,"po_line_id": string | null,"purchase_return_id": string,"quantity": number,"unit_cost_minor": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "batch_id": string,"created_at"?: string,"created_by"?: string | null,"hospital_id": string,"id"?: string,"item_id": string,"line_total_minor": number,"po_line_id"?: string | null,"purchase_return_id": string,"quantity": number,"unit_cost_minor": number
+                  }
+                  Update: {
+                    "batch_id"?: string,"created_at"?: string,"created_by"?: string | null,"hospital_id"?: string,"id"?: string,"item_id"?: string,"line_total_minor"?: number,"po_line_id"?: string | null,"purchase_return_id"?: string,"quantity"?: number,"unit_cost_minor"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "purchase_return_lines_batch_id_fkey"
+      columns: ["batch_id"]
+isOneToOne: false
+      referencedRelation: "item_batches"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "purchase_return_lines_hospital_id_fkey"
+      columns: ["hospital_id"]
+isOneToOne: false
+      referencedRelation: "hospitals"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "purchase_return_lines_item_id_fkey"
+      columns: ["item_id"]
+isOneToOne: false
+      referencedRelation: "items"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "purchase_return_lines_po_line_id_fkey"
+      columns: ["po_line_id"]
+isOneToOne: false
+      referencedRelation: "po_lines"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "purchase_return_lines_purchase_return_id_fkey"
+      columns: ["purchase_return_id"]
+isOneToOne: false
+      referencedRelation: "purchase_returns"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"purchase_returns": {
                   Row: {
                     "amount_minor": number,"created_at": string,"created_by": string | null,"currency": string,"deleted_at": string | null,"goods_receipt_id": string | null,"hospital_id": string,"id": string,"purchase_order_id": string | null,"reason": string,"return_no": string,"status": string
@@ -1660,8 +1736,20 @@ isOneToOne: false
             "admit_patient":
 { Args: { "p_bed_id": string,"p_condition": string,"p_diagnosis": string,"p_expected_stay_days"?: number,"p_notes"?: string,"p_patient_id": string }; Returns: string
                            },
+"approve_purchase_order":
+{ Args: { "p_purchase_order_id": string }; Returns: undefined
+                           },
+"approve_purchase_return":
+{ Args: { "p_purchase_return_id": string }; Returns: undefined
+                           },
 "archive_patient":
 { Args: { "p_patient_id": string }; Returns: boolean
+                           },
+"cancel_purchase_order":
+{ Args: { "p_purchase_order_id": string,"p_reason": string }; Returns: undefined
+                           },
+"complete_purchase_return":
+{ Args: { "p_purchase_return_id": string }; Returns: undefined
                            },
 "create_appointment":
 { Args: { "p_ends_at": string,"p_notes"?: string,"p_patient_id": string,"p_provider_id": string,"p_reason": string,"p_starts_at": string,"p_type": string }; Returns: {
@@ -1694,6 +1782,9 @@ isOneToOne: false
 "create_hospital_admin":
 { Args: { "p_full_name": string,"p_hospital_id": string,"p_user_id": string,"p_username": string }; Returns: string
                            },
+"create_inventory_item":
+{ Args: { "p_category": string,"p_description"?: string,"p_name": string,"p_reorder_level": number,"p_sku": string,"p_unit": string }; Returns: string
+                           },
 "create_invoice":
 { Args: { "p_currency"?: string,"p_lines"?: Json,"p_patient_id": string,"p_status"?: string,"p_tax_minor"?: number }; Returns: string
                            },
@@ -1705,6 +1796,12 @@ isOneToOne: false
                            },
 "create_pharmacy_sale":
 { Args: { "p_customer_name"?: string,"p_discount_minor"?: number,"p_items": Json,"p_notes"?: string,"p_patient_id"?: string,"p_payment_method"?: string }; Returns: string
+                           },
+"create_purchase_order":
+{ Args: { "p_lines": Json,"p_notes"?: string,"p_supplier_id": string }; Returns: string
+                           },
+"create_purchase_return":
+{ Args: { "p_goods_receipt_id": string,"p_lines": Json,"p_purchase_order_id": string,"p_reason": string }; Returns: string
                            },
 "create_visit":
 { Args: { "p_appointment_id"?: string,"p_chief_complaint"?: string,"p_patient_id": string,"p_provider_id": string }; Returns: {
@@ -1847,8 +1944,17 @@ isOneToOne: false
 "preload_hospital":
 { Args: { "p_code": string }; Returns: Json
                            },
+"receive_inventory_stock":
+{ Args: { "p_batch_no": string,"p_cost_price_minor": number,"p_currency": string,"p_expiry_date": string,"p_item_id": string,"p_location_id": string,"p_notes"?: string,"p_quantity": number,"p_sale_price_minor": number }; Returns: string
+                           },
 "receive_pharmacy_stock":
 { Args: { "p_batch_no": string,"p_cost_price_minor": number,"p_currency": string,"p_expiry_date": string,"p_item_id": string,"p_notes"?: string,"p_quantity": number,"p_sale_price_minor": number }; Returns: string
+                           },
+"receive_purchase_order":
+{ Args: { "p_lines": Json,"p_location_id"?: string,"p_notes"?: string,"p_purchase_order_id": string }; Returns: string
+                           },
+"record_inventory_movement":
+{ Args: { "p_batch_id": string,"p_item_id": string,"p_location_id": string,"p_movement_type": string,"p_notes"?: string,"p_quantity": number }; Returns: string
                            },
 "record_invoice_payment":
 { Args: { "p_amount_minor": number,"p_invoice_id": string,"p_payment_method": string,"p_reference"?: string }; Returns: string
@@ -1916,6 +2022,9 @@ isOneToOne: false
                            },
 "set_hospital_status":
 { Args: { "p_hospital_id": string,"p_reason"?: string,"p_status": string }; Returns: undefined
+                           },
+"transfer_inventory_stock":
+{ Args: { "p_batch_id": string,"p_from_location_id": string,"p_item_id": string,"p_notes"?: string,"p_quantity": number,"p_to_location_id": string }; Returns: undefined
                            },
 "verify_lab_result":
 { Args: { "p_result_id": string,"p_verified"?: boolean }; Returns: boolean
@@ -2039,11 +2148,7 @@ export type CompositeTypes<
   : never
 
 export const Constants = {
-  "graphql_public": {
-          Enums: {
-            
-          }
-        },"public": {
+  "public": {
           Enums: {
             
           }
