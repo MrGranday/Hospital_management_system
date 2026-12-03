@@ -559,14 +559,14 @@ isOneToOne: false
                   ]
                 },"hospital_settings": {
                   Row: {
-                    "created_at": string,"created_by": string | null,"currency": string,"hospital_id": string,"logo_path": string | null,"number_formats": NonNullable<Json>,"tax_rate": number,"timezone": string,"updated_at": string
+                    "created_at": string,"created_by": string | null,"currency": string,"hospital_id": string,"logo_path": string | null,"notification_preferences": NonNullable<Json>,"number_formats": NonNullable<Json>,"tax_rate": number,"timezone": string,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"created_by"?: string | null,"currency": string,"hospital_id": string,"logo_path"?: string | null,"number_formats"?: NonNullable<Json>,"tax_rate"?: number,"timezone": string,"updated_at"?: string
+                    "created_at"?: string,"created_by"?: string | null,"currency": string,"hospital_id": string,"logo_path"?: string | null,"notification_preferences"?: NonNullable<Json>,"number_formats"?: NonNullable<Json>,"tax_rate"?: number,"timezone": string,"updated_at"?: string
                   }
                   Update: {
-                    "created_at"?: string,"created_by"?: string | null,"currency"?: string,"hospital_id"?: string,"logo_path"?: string | null,"number_formats"?: NonNullable<Json>,"tax_rate"?: number,"timezone"?: string,"updated_at"?: string
+                    "created_at"?: string,"created_by"?: string | null,"currency"?: string,"hospital_id"?: string,"logo_path"?: string | null,"notification_preferences"?: NonNullable<Json>,"number_formats"?: NonNullable<Json>,"tax_rate"?: number,"timezone"?: string,"updated_at"?: string
                   }
                   Relationships: [
                     {
