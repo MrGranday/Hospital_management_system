@@ -20,6 +20,7 @@ import {
   X,
 } from "lucide-react";
 import { Card } from "@/components/ui/card";
+import { ModuleSkeleton } from "@/components/shared/module-skeleton";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -215,8 +216,8 @@ export default function Patients() {
             <tbody>
               {loadingPatients && realPatients === null && (
                 <tr>
-                  <td colSpan={8} className="px-4 py-10 text-center text-sm text-muted-foreground">
-                    Loading patients…
+                  <td colSpan={8} className="p-3">
+                    <ModuleSkeleton kind="patients" contentOnly />
                   </td>
                 </tr>
               )}

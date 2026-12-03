@@ -45,7 +45,9 @@ import {
 } from "lucide-react";
 import { useAppStore, type PageKey } from "@/store/app-store";
 import { pageFromPath, pagePath } from "@/lib/app-routes";
-import { NOTIFICATIONS, ROLE_LABELS, type Role } from "@/_legacy/mock-data/data";
+import { ROLE_LABELS } from "@/lib/rbac";
+import type { NotificationFeedItem } from "@/lib/notifications";
+import { getNotificationFeedAction } from "@/server/notifications/actions";
 import { ModalHost } from "./ModalHost";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -582,9 +584,31 @@ function TopBar({
   }, [commandOpen, setCommandOpen]);
 
   const { notificationsRead, markAllNotificationsRead } = useAppStore();
+  const [notifications, setNotifications] = useState<NotificationFeedItem[]>([]);
+  const [notificationsLoading, setNotificationsLoading] = useState(true);
+  const [notificationsError, setNotificationsError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    void (async () => {
+      const result = await getNotificationFeedAction();
+      if (!active) return;
+      if (result.ok) {
+        setNotifications(result.notifications);
+        setNotificationsError(null);
+      } else {
+        setNotificationsError(result.error);
+      }
+      setNotificationsLoading(false);
+    })();
+    return () => {
+      active = false;
+    };
+  }, []);
+
   const unread = useMemo(
-    () => NOTIFICATIONS.filter((n) => !n.read && !notificationsRead.has(n.id) && !notificationsRead.has("all")).length,
-    [notificationsRead],
+    () => notifications.filter((n) => !notificationsRead.has(n.id) && !notificationsRead.has("all")).length,
+    [notifications, notificationsRead],
   );
 
   const initials = user?.name
@@ -595,7 +619,8 @@ function TopBar({
     .toUpperCase() || "U";
 
   const roleLabel =
-    user?.roleLabel ?? (user?.role ? (ROLE_LABELS[user.role as Role] ?? user.role) : "User");
+    user?.roleLabel ??
+    (user?.role ? (ROLE_LABELS[user.role as keyof typeof ROLE_LABELS] ?? user.role) : "User");
 
   return (
     <header className="h-16 shrink-0 bg-card/80 backdrop-blur-xl border-b border-border z-30 flex items-center gap-3 px-4 md:px-6">
@@ -639,6 +664,8 @@ function TopBar({
           <button
             onClick={() => setNotifOpen((o) => !o)}
             className="relative p-2 rounded-lg hover:bg-accent text-muted-foreground transition-colors"
+            aria-label="Notifications"
+            title="Notifications"
           >
             <Bell className="h-[18px] w-[18px]" />
             {unread > 0 && (
@@ -675,44 +702,58 @@ function TopBar({
                     )}
                   </div>
                   <div className="max-h-[420px] overflow-y-auto">
-                    {NOTIFICATIONS.map((n) => {
-                      const isUnread = !n.read && !notificationsRead.has(n.id) && !notificationsRead.has("all");
-                      const Icon =
-                        n.type === "critical" ? AlertCircle :
-                        n.type === "warning" ? AlertTriangle :
-                        n.type === "success" ? CheckCircle2 :
-                        Info;
-                      const color =
-                        n.type === "critical" ? "text-rose-500 bg-rose-50" :
-                        n.type === "warning" ? "text-amber-500 bg-amber-50" :
-                        n.type === "success" ? "text-emerald-500 bg-emerald-50" :
-                        "text-brand-500 bg-brand-50";
-                      return (
-                        <button
-                          key={n.id}
-                          onClick={() => {
-                            if (n.action) setPage(n.action.route as PageKey);
-                            setNotifOpen(false);
-                          }}
-                          className={cn(
-                            "w-full text-left px-4 py-3 hover:bg-accent/50 transition-colors border-b border-border/50 flex gap-3 relative",
-                            isUnread && "bg-brand-50/40",
-                          )}
-                        >
-                          {isUnread && (
-                            <span className="absolute left-1.5 top-1/2 -translate-y-1/2 w-1.5 h-1.5 rounded-full bg-brand-500" />
-                          )}
-                          <div className={cn("w-8 h-8 rounded-lg flex items-center justify-center shrink-0", color)}>
-                            <Icon className="h-4 w-4" />
-                          </div>
-                          <div className="flex-1 min-w-0">
-                            <p className="text-sm font-medium text-foreground leading-snug">{n.title}</p>
-                            <p className="text-xs text-muted-foreground mt-0.5 leading-relaxed">{n.message}</p>
-                            <p className="text-[10px] text-muted-foreground/70 mt-1">{n.time}</p>
-                          </div>
-                        </button>
-                      );
-                    })}
+                    {notificationsLoading ? (
+                      <div className="px-4 py-8 text-center text-xs text-muted-foreground">
+                        Loading notifications...
+                      </div>
+                    ) : notificationsError ? (
+                      <div className="px-4 py-8 text-center text-xs text-rose-600">
+                        {notificationsError}
+                      </div>
+                    ) : notifications.length === 0 ? (
+                      <div className="px-4 py-8 text-center text-xs text-muted-foreground">
+                        No notifications right now.
+                      </div>
+                    ) : (
+                      notifications.map((n) => {
+                        const isUnread = !notificationsRead.has(n.id) && !notificationsRead.has("all");
+                        const Icon =
+                          n.type === "critical" ? AlertCircle :
+                          n.type === "warning" ? AlertTriangle :
+                          n.type === "success" ? CheckCircle2 :
+                          Info;
+                        const color =
+                          n.type === "critical" ? "text-rose-500 bg-rose-50" :
+                          n.type === "warning" ? "text-amber-500 bg-amber-50" :
+                          n.type === "success" ? "text-emerald-500 bg-emerald-50" :
+                          "text-brand-500 bg-brand-50";
+                        return (
+                          <button
+                            key={n.id}
+                            onClick={() => {
+                              setPage(n.route as PageKey);
+                              setNotifOpen(false);
+                            }}
+                            className={cn(
+                              "w-full text-left px-4 py-3 hover:bg-accent/50 transition-colors border-b border-border/50 flex gap-3 relative",
+                              isUnread && "bg-brand-50/40",
+                            )}
+                          >
+                            {isUnread && (
+                              <span className="absolute left-1.5 top-1/2 -translate-y-1/2 w-1.5 h-1.5 rounded-full bg-brand-500" />
+                            )}
+                            <div className={cn("w-8 h-8 rounded-lg flex items-center justify-center shrink-0", color)}>
+                              <Icon className="h-4 w-4" />
+                            </div>
+                            <div className="flex-1 min-w-0">
+                              <p className="text-sm font-medium text-foreground leading-snug">{n.title}</p>
+                              <p className="text-xs text-muted-foreground mt-0.5 leading-relaxed">{n.message}</p>
+                              <p className="text-[10px] text-muted-foreground/70 mt-1">{relativeTime(n.createdAt)}</p>
+                            </div>
+                          </button>
+                        );
+                      })
+                    )}
                   </div>
                 </motion.div>
               </>
@@ -896,6 +937,19 @@ function CommandPalette({
       )}
     </AnimatePresence>
   );
+}
+
+function relativeTime(value: string): string {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  const diffMinutes = Math.round((Date.now() - date.getTime()) / 60_000);
+  if (diffMinutes < 1) return "Just now";
+  if (diffMinutes < 60) return `${diffMinutes}m ago`;
+  const diffHours = Math.round(diffMinutes / 60);
+  if (diffHours < 24) return `${diffHours}h ago`;
+  const diffDays = Math.round(diffHours / 24);
+  if (diffDays < 7) return `${diffDays}d ago`;
+  return date.toLocaleDateString(undefined, { month: "short", day: "numeric" });
 }
 
 // ============================================================================

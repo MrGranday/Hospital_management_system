@@ -16,6 +16,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { Card } from "@/components/ui/card";
+import { ModuleSkeleton } from "@/components/shared/module-skeleton";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import type { Appointment } from "@/_legacy/mock-data/data";
@@ -157,7 +158,13 @@ export default function Appointments() {
             </div>
           </div>
 
-          <div className="grid grid-cols-[60px_1fr]">
+          {realAppointments === null ? (
+            <div className="p-4">
+              <ModuleSkeleton kind="appointments" contentOnly />
+            </div>
+          ) : null}
+
+          <div className={realAppointments === null ? "hidden" : "grid grid-cols-[60px_1fr]"}>
             {/* Hours column */}
             <div className="border-r border-border">
               {HOURS.map((h) => (

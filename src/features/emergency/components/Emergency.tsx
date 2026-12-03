@@ -14,6 +14,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { ModuleSkeleton } from "@/components/shared/module-skeleton";
 import {
   Dialog,
   DialogContent,
@@ -251,9 +252,7 @@ export default function Emergency() {
       </div>
 
       {!snapshot ? (
-        <Card className="p-10 text-center text-sm text-muted-foreground">
-          Loading emergency cases...
-        </Card>
+        <ModuleSkeleton kind="emergency" contentOnly />
       ) : (
         <div className="grid gap-4 lg:grid-cols-[1.4fr_1fr]">
           <Card className="overflow-hidden">

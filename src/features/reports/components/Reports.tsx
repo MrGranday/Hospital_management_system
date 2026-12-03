@@ -36,6 +36,7 @@ import {
 } from "recharts";
 
 import { Badge } from "@/components/ui/badge";
+import { ModuleSkeleton } from "@/components/shared/module-skeleton";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { KpiCard } from "@/components/shared/ui-bits";
@@ -298,7 +299,7 @@ export default function Reports() {
   };
 
   if (loading && !snapshot) {
-    return <Card className="p-10 text-sm text-muted-foreground">Loading report data.</Card>;
+    return <ModuleSkeleton kind="reports" />;
   }
 
   if (loadError || !snapshot) {

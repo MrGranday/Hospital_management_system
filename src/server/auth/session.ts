@@ -1,5 +1,7 @@
 import "server-only";
 
+import { cache } from "react";
+
 import { parseSessionClaims } from "@/lib/auth/claims";
 import { createSupabaseServerClient } from "@/server/supabase/server";
 
@@ -37,7 +39,7 @@ function parseFreshAccess(value: unknown): FreshAccess | null {
   };
 }
 
-export async function getAuthContext(): Promise<AuthContext | null> {
+export const getAuthContext = cache(async (): Promise<AuthContext | null> => {
   const supabase = await createSupabaseServerClient();
   const { data, error } = await supabase.auth.getClaims();
 
@@ -70,4 +72,4 @@ export async function getAuthContext(): Promise<AuthContext | null> {
     fullName: profile?.full_name ?? claims.username,
     aal: claims.aal,
   };
-}
+});

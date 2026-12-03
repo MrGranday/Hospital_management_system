@@ -24,6 +24,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { ModuleSkeleton } from "@/components/shared/module-skeleton";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -160,7 +161,7 @@ export default function Settings() {
   }, [snapshot, search]);
 
   if (loading && !snapshot) {
-    return <Card className="p-10 text-sm text-muted-foreground">Loading settings.</Card>;
+    return <ModuleSkeleton kind="settings" />;
   }
 
   if (loadError || !snapshot) {

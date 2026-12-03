@@ -22,6 +22,7 @@ import {
   X,
 } from "lucide-react";
 import { Card } from "@/components/ui/card";
+import { ModuleSkeleton } from "@/components/shared/module-skeleton";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
@@ -184,11 +185,7 @@ export default function OPD() {
 
           {/* Visit cards */}
           <div className="space-y-2">
-            {loading && (
-              <Card className="border-border/60 shadow-soft rounded-xl p-8 text-center text-sm text-muted-foreground">
-                Loading today&apos;s OPD queue…
-              </Card>
-            )}
+            {loading && <ModuleSkeleton kind="opd" contentOnly />}
 
             {!loading && error && (
               <Card className="border-border/60 shadow-soft rounded-xl p-8 text-center">

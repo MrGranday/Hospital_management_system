@@ -23,6 +23,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { ModuleSkeleton } from "@/components/shared/module-skeleton";
 import {
   Dialog,
   DialogContent,
@@ -214,9 +215,7 @@ export default function Inventory() {
   };
 
   if (loading && !snapshot) {
-    return (
-      <Card className="p-10 text-sm text-muted-foreground">Loading inventory and purchasing data.</Card>
-    );
+    return <ModuleSkeleton kind="inventory" />;
   }
 
   if (loadError || !snapshot) {

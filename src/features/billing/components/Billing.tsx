@@ -16,6 +16,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { Card } from "@/components/ui/card";
+import { ModuleSkeleton } from "@/components/shared/module-skeleton";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ColorAvatar, KpiCard, StatusPill } from "@/components/shared/ui-bits";
@@ -212,8 +213,8 @@ export default function Billing() {
             <tbody>
               {loading && (
                 <tr>
-                  <td colSpan={8} className="px-4 py-12 text-center text-sm text-muted-foreground">
-                    Loading invoices.
+                  <td colSpan={8} className="p-3">
+                    <ModuleSkeleton kind="billing" contentOnly />
                   </td>
                 </tr>
               )}

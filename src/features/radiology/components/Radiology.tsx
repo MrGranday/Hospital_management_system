@@ -18,6 +18,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { ModuleSkeleton } from "@/components/shared/module-skeleton";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -262,9 +263,7 @@ export default function Radiology() {
         </div>
 
         {loading ? (
-          <div className="py-16 text-center text-sm text-muted-foreground">
-            Loading imaging orders.
-          </div>
+          <ModuleSkeleton kind="radiology" contentOnly />
         ) : loadError ? (
           <div className="py-16 text-center">
             <p className="text-sm font-medium text-foreground">{loadError}</p>

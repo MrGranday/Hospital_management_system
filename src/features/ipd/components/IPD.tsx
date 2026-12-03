@@ -14,6 +14,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { ModuleSkeleton } from "@/components/shared/module-skeleton";
 import {
   Dialog,
   DialogContent,
@@ -341,9 +342,7 @@ export default function IPD() {
       </div>
 
       {!snapshot ? (
-        <Card className="p-10 text-center text-sm text-muted-foreground">
-          Loading bed board...
-        </Card>
+        <ModuleSkeleton kind="ipd" contentOnly />
       ) : !snapshot.wards.length ? (
         <Card className="p-10 text-center border-dashed border-border/70">
           <BedDouble className="h-8 w-8 text-muted-foreground mx-auto mb-3" />
