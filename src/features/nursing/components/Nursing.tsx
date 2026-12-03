@@ -13,6 +13,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { ModuleSkeleton } from "@/components/shared/module-skeleton";
 import {
   Dialog,
   DialogContent,
@@ -242,8 +243,8 @@ export default function Nursing() {
             <tbody>
               {!snapshot ? (
                 <tr>
-                  <td colSpan={6} className="px-4 py-8 text-center text-muted-foreground">
-                    Loading tasks...
+                  <td colSpan={6} className="p-3">
+                    <ModuleSkeleton kind="nursing" contentOnly />
                   </td>
                 </tr>
               ) : tasks.length ? (

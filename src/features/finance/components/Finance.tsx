@@ -33,6 +33,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { ModuleSkeleton } from "@/components/shared/module-skeleton";
 import {
   Dialog,
   DialogContent,
@@ -304,9 +305,7 @@ export default function Finance() {
   };
 
   if (loading && !snapshot) {
-    return (
-      <Card className="p-10 text-sm text-muted-foreground">Loading finance data.</Card>
-    );
+    return <ModuleSkeleton kind="finance" />;
   }
 
   if (loadError || !snapshot) {

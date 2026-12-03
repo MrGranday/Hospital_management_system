@@ -25,6 +25,7 @@ import {
   ResponsiveContainer,
 } from "recharts";
 import { Card } from "@/components/ui/card";
+import { ModuleSkeleton } from "@/components/shared/module-skeleton";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -233,17 +234,7 @@ export default function HR() {
   };
 
   if (loading) {
-    return (
-      <div className="space-y-4">
-        <div className="h-9 w-64 rounded-md bg-muted animate-pulse" />
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-          {[0, 1, 2, 3].map((index) => (
-            <div key={index} className="h-28 rounded-xl bg-muted animate-pulse" />
-          ))}
-        </div>
-        <div className="h-72 rounded-xl bg-muted animate-pulse" />
-      </div>
-    );
+    return <ModuleSkeleton kind="hr" />;
   }
 
   if (loadError || !snapshot) {

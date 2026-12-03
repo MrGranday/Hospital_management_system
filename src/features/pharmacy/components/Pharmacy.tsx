@@ -31,6 +31,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { ModuleSkeleton } from "@/components/shared/module-skeleton";
 import {
   Dialog,
   DialogContent,
@@ -383,9 +384,7 @@ export default function Pharmacy() {
 
         <div className="p-5">
           {loading ? (
-            <div className="py-16 text-center text-sm text-muted-foreground">
-              Loading pharmacy data.
-            </div>
+            <ModuleSkeleton kind="pharmacy" contentOnly />
           ) : loadError ? (
             <div className="py-16 text-center">
               <p className="text-sm font-medium text-foreground">{loadError}</p>

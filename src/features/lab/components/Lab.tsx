@@ -16,6 +16,7 @@ import {
   AlertTriangle,
 } from "lucide-react";
 import { Card } from "@/components/ui/card";
+import { ModuleSkeleton } from "@/components/shared/module-skeleton";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -211,9 +212,8 @@ export default function Lab() {
 
         <div className="divide-y divide-border/50">
           {loading && (
-            <div className="py-16 text-center text-sm text-muted-foreground">
-              <FlaskConical className="h-10 w-10 mx-auto mb-3 opacity-30" />
-              Loading lab orders.
+            <div className="p-4">
+              <ModuleSkeleton kind="lab" contentOnly />
             </div>
           )}
 

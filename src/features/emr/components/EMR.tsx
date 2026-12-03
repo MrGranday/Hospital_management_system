@@ -25,6 +25,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { ModuleSkeleton } from "@/components/shared/module-skeleton";
 import {
   Dialog,
   DialogContent,
@@ -286,9 +287,7 @@ export default function EMR() {
       </div>
 
       {isLoading ? (
-        <Card className="p-10 text-center text-sm text-muted-foreground">
-          Loading patient chart...
-        </Card>
+        <ModuleSkeleton kind="emr" contentOnly />
       ) : chartError ? (
         <Card className="p-10 text-center">
           <AlertTriangle className="h-7 w-7 text-rose-500 mx-auto mb-3" />

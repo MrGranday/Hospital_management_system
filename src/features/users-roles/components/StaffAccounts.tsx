@@ -11,6 +11,7 @@ import {
 } from "@/app/staff/actions";
 import { toLoginUsername } from "@/lib/auth/identifier";
 import { Button } from "@/components/ui/button";
+import { ModuleSkeleton } from "@/components/shared/module-skeleton";
 
 export default function StaffAccounts({
   currentUserId,
@@ -62,10 +63,7 @@ export default function StaffAccounts({
     return (
       <div className="space-y-8">
         <Header />
-        <div className="rounded-lg border border-border bg-card p-8 text-center text-sm text-muted-foreground">
-          <Loader2 className="mx-auto mb-2 h-4 w-4 animate-spin" />
-          Loading staff accounts...
-        </div>
+        <ModuleSkeleton kind="staff" contentOnly />
       </div>
     );
   }

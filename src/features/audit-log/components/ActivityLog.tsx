@@ -12,6 +12,7 @@ import {
   Search,
 } from "lucide-react";
 import { Card } from "@/components/ui/card";
+import { ModuleSkeleton } from "@/components/shared/module-skeleton";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -293,7 +294,11 @@ export default function ActivityLog() {
                 </motion.tr>
               ))}
               {loading && (
-                <tr><td colSpan={7} className="text-center py-12 text-sm text-muted-foreground">Loading activity log...</td></tr>
+                <tr>
+                  <td colSpan={7} className="p-3">
+                    <ModuleSkeleton kind="activity-log" contentOnly />
+                  </td>
+                </tr>
               )}
               {!loading && error && (
                 <tr>
