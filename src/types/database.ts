@@ -415,6 +415,26 @@ isOneToOne: false
       referencedColumns: ["user_id"]
     }
                   ]
+                },"expenses": {
+                  Row: {
+                    "amount_minor": number,"category": string,"created_at": string,"created_by": string | null,"currency": string,"deleted_at": string | null,"description": string,"expense_date": string,"expense_no": string,"hospital_id": string,"id": string,"notes": string | null,"paid_at": string | null,"payment_method": string,"status": string,"updated_at": string,"updated_by": string | null,"vendor": string | null,"version": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "amount_minor": number,"category": string,"created_at"?: string,"created_by"?: string | null,"currency"?: string,"deleted_at"?: string | null,"description": string,"expense_date"?: string,"expense_no": string,"hospital_id": string,"id"?: string,"notes"?: string | null,"paid_at"?: string | null,"payment_method"?: string,"status"?: string,"updated_at"?: string,"updated_by"?: string | null,"vendor"?: string | null,"version"?: number
+                  }
+                  Update: {
+                    "amount_minor"?: number,"category"?: string,"created_at"?: string,"created_by"?: string | null,"currency"?: string,"deleted_at"?: string | null,"description"?: string,"expense_date"?: string,"expense_no"?: string,"hospital_id"?: string,"id"?: string,"notes"?: string | null,"paid_at"?: string | null,"payment_method"?: string,"status"?: string,"updated_at"?: string,"updated_by"?: string | null,"vendor"?: string | null,"version"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "expenses_hospital_id_fkey"
+      columns: ["hospital_id"]
+isOneToOne: false
+      referencedRelation: "hospitals"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"goods_receipts": {
                   Row: {
                     "created_at": string,"created_by": string | null,"deleted_at": string | null,"hospital_id": string,"id": string,"location_id": string | null,"notes": string | null,"purchase_order_id": string,"receipt_no": string,"received_at": string,"received_by": string,"updated_at": string,"updated_by": string | null,"version": number
@@ -1776,6 +1796,9 @@ isOneToOne: false
         isOneToOne: true
         isSetofReturn: false
       } },
+"create_expense":
+{ Args: { "p_amount_minor": number,"p_category": string,"p_currency": string,"p_description": string,"p_expense_date": string,"p_notes": string,"p_payment_method": string,"p_vendor": string }; Returns: string
+                           },
 "create_hospital":
 { Args: { "p_input": Json,"p_user_id": string }; Returns: string
                            },
@@ -1940,6 +1963,9 @@ isOneToOne: false
                            },
 "merge_patients":
 { Args: { "p_reason": string,"p_source_id": string,"p_target_id": string }; Returns: string
+                           },
+"pay_expense":
+{ Args: { "p_expense_id": string }; Returns: undefined
                            },
 "preload_hospital":
 { Args: { "p_code": string }; Returns: Json
