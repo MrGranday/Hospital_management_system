@@ -1,6 +1,5 @@
 "use client";
 
-import { useEffect } from "react";
 import { Button } from "@/components/ui/button";
 
 export default function Error({
@@ -10,10 +9,6 @@ export default function Error({
   error: Error & { digest?: string };
   reset: () => void;
 }) {
-  useEffect(() => {
-    console.error("Unhandled application error", error.digest ?? "unknown");
-  }, [error.digest]);
-
   return (
     <div className="flex min-h-[60vh] flex-col items-center justify-center gap-4 px-6 text-center">
       <h1 className="text-xl font-semibold">Something went wrong</h1>
@@ -21,6 +16,11 @@ export default function Error({
         The page could not be loaded. Try again, and contact your administrator
         if the problem continues.
       </p>
+      {error.digest ? (
+        <p className="font-mono text-xs text-muted-foreground">
+          Reference: {error.digest}
+        </p>
+      ) : null}
       <Button onClick={reset}>Try again</Button>
     </div>
   );

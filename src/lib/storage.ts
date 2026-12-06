@@ -6,8 +6,10 @@
 // swallowed — callers handle null.
 // ============================================================================
 
+const ALLOWED_LS_KEYS = new Set(["medicore-theme"]);
+
 export function readLS<T>(key: string): T | null {
-  if (typeof window === "undefined") return null;
+  if (typeof window === "undefined" || !ALLOWED_LS_KEYS.has(key)) return null;
   try {
     const raw = localStorage.getItem(key);
     if (!raw) return null;
@@ -18,7 +20,7 @@ export function readLS<T>(key: string): T | null {
 }
 
 export function writeLS<T>(key: string, value: T): boolean {
-  if (typeof window === "undefined") return false;
+  if (typeof window === "undefined" || !ALLOWED_LS_KEYS.has(key)) return false;
   try {
     localStorage.setItem(key, JSON.stringify(value));
     return true;

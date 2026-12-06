@@ -1,40 +1,68 @@
 "use server";
 
+import { createClient } from "@supabase/supabase-js";
+import { unstable_cache } from "next/cache";
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 
+import { pagePath } from "@/lib/app-routes";
 import {
   hospitalCodeSchema,
   loginInputSchema,
   passwordChangeSchema,
   toLoginIdentifier,
 } from "@/lib/auth/identifier";
+import { isMfaSatisfied } from "@/lib/auth/mfa";
+import { getPublicEnv } from "@/lib/env";
+import { checkRateLimit, getClientIp } from "@/lib/security/rate-limit";
 import { getAuthContext } from "@/server/auth/session";
 import { requireAuthenticatedUser } from "@/server/auth/require-permission";
+import { logger } from "@/server/logger";
 import { createSupabaseAdminClient } from "@/server/supabase/admin";
 import { createSupabaseServerClient } from "@/server/supabase/server";
 
 export type AuthFormState = { error: string } | undefined;
 
 const GENERIC_LOGIN_ERROR = "Hospital code, username or password is incorrect.";
+const RATE_LIMIT_ERROR = "Too many login attempts. Wait a few minutes and try again.";
 
+// Pre-auth response intentionally exposes only display name + active flag.
+// Internal IDs, enabled modules, and user roles are never sent before authentication.
 const hospitalPreloadSchema = z.object({
-  id: z.string().uuid(),
-  code: z.string(),
   name: z.string(),
   status: z.string(),
-  timezone: z.string(),
-  currency: z.string(),
-  modules: z.array(z.string()),
 });
 
-export type PreloadedHospital = z.infer<typeof hospitalPreloadSchema>;
+export type PreloadedHospital = {
+  name: string;
+  active: boolean;
+};
 
 export type HospitalPreloadState =
   | { ok: true; hospital: PreloadedHospital }
   | { ok: false };
 
-const preloadCache = new Map<string, { hospital: PreloadedHospital; expiresAt: number }>();
+const getCachedHospitalPreload = unstable_cache(
+  async (code: string): Promise<PreloadedHospital | null> => {
+    const env = getPublicEnv();
+    const supabase = createClient(env.NEXT_PUBLIC_SUPABASE_URL, env.NEXT_PUBLIC_SUPABASE_ANON_KEY, {
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
+    const { data, error } = await supabase.rpc("preload_hospital", { p_code: code });
+    if (error || !data) return null;
+
+    const parsed = hospitalPreloadSchema.safeParse(data);
+    if (!parsed.success) return null;
+
+    return {
+      name: parsed.data.name,
+      active: parsed.data.status === "active",
+    };
+  },
+  ["hospital-preload"],
+  { revalidate: 60 },
+);
 
 export async function preloadHospitalAction(
   hospitalCode: string,
@@ -42,24 +70,15 @@ export async function preloadHospitalAction(
   const parsed = hospitalCodeSchema.safeParse(hospitalCode);
   if (!parsed.success) return { ok: false };
 
-  const cached = preloadCache.get(parsed.data);
-  if (cached && cached.expiresAt > Date.now()) {
-    return { ok: true, hospital: cached.hospital };
-  }
+  const reqHeaders = await headers();
+  const ip = getClientIp(reqHeaders);
+  const rate = checkRateLimit(`preload:${ip}`, { limit: 30, windowMs: 60_000 });
+  if (!rate.allowed) return { ok: false };
 
-  const supabase = await createSupabaseServerClient();
-  const { data, error } = await supabase.rpc("preload_hospital", { p_code: parsed.data });
-  if (error) return { ok: false };
+  const hospital = await getCachedHospitalPreload(parsed.data);
+  if (!hospital || !hospital.active) return { ok: false };
 
-  const hospital = hospitalPreloadSchema.safeParse(data);
-  if (!hospital.success) return { ok: false };
-
-  preloadCache.set(parsed.data, {
-    hospital: hospital.data,
-    expiresAt: Date.now() + 60_000,
-  });
-
-  return { ok: true, hospital: hospital.data };
+  return { ok: true, hospital };
 }
 
 export async function signInAction(
@@ -74,17 +93,45 @@ export async function signInAction(
 
   if (!parsed.success) return { error: GENERIC_LOGIN_ERROR };
 
+  const reqHeaders = await headers();
+  const ip = getClientIp(reqHeaders);
+  const rateKey = `login:${ip}:${parsed.data.hospitalCode}:${parsed.data.username}`;
+  const rate = checkRateLimit(rateKey, { limit: 10, windowMs: 15 * 60_000 });
+  if (!rate.allowed) {
+    logger.warn({
+      action: "auth.sign_in.rate_limited",
+      errorCode: "RATE_LIMITED",
+    });
+    return { error: RATE_LIMIT_ERROR };
+  }
+
   const supabase = await createSupabaseServerClient();
   const { error } = await supabase.auth.signInWithPassword({
     email: toLoginIdentifier(parsed.data.hospitalCode, parsed.data.username),
     password: parsed.data.password,
   });
 
-  if (error) return { error: GENERIC_LOGIN_ERROR };
+  if (error) {
+    logger.warn({
+      action: "auth.sign_in.failed",
+      errorCode: "INVALID_CREDENTIALS",
+    });
+    return { error: GENERIC_LOGIN_ERROR };
+  }
 
   const context = await getAuthContext();
-  if (context?.mustChangePassword) redirect("/change-password");
-  redirect("/");
+  if (!context) redirect("/");
+  if (context.mustChangePassword) redirect("/change-password");
+  if (!isMfaSatisfied(context.role, context.aal)) redirect("/mfa");
+  if (context.role === "super_admin") redirect("/platform");
+
+  logger.info({
+    hospitalId: context.hospitalId,
+    userId: context.userId,
+    action: "auth.sign_in.success",
+  });
+
+  redirect(pagePath("dashboard"));
 }
 
 export async function signOutAction(): Promise<void> {

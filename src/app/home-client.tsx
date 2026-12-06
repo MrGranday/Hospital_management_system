@@ -1,34 +1,80 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useEffect } from "react";
 
 import { AppShell } from "@/components/shared/AppShell";
-import Dashboard from "@/features/dashboard/components/Dashboard";
-import Patients from "@/features/patients/components/Patients";
-import OPD from "@/features/opd/components/OPD";
-import Billing from "@/features/billing/components/Billing";
-import Pharmacy from "@/features/pharmacy/components/Pharmacy";
-import Lab from "@/features/lab/components/Lab";
-import Inventory from "@/features/inventory/components/Inventory";
-import Appointments from "@/features/appointments/components/Appointments";
-import Emergency from "@/features/emergency/components/Emergency";
-import IPD from "@/features/ipd/components/IPD";
-import EMR from "@/features/emr/components/EMR";
-import Nursing from "@/features/nursing/components/Nursing";
-import Radiology from "@/features/radiology/components/Radiology";
-import Finance from "@/features/finance/components/Finance";
-import HR from "@/features/hr/components/HR";
-import Reports from "@/features/reports/components/Reports";
-import Settings from "@/features/settings/components/Settings";
-import BloodBank from "@/features/blood-bank/components/BloodBank";
-import ActivityLog from "@/features/audit-log/components/ActivityLog";
-import Roles from "@/features/users-roles/components/Roles";
-import StaffAccounts from "@/features/users-roles/components/StaffAccounts";
+import { ModuleSkeleton } from "@/components/shared/module-skeleton";
+import { moduleLoaders, prefetchPermittedTabsIdle } from "@/lib/prefetch/module-prefetch";
 import { toLoginUsername } from "@/lib/auth/identifier";
 import { useAppStore, type PageKey } from "@/store/app-store";
 import { useRealPatients } from "@/features/patients/use-real-patients";
 import type { DashboardOverview } from "@/server/dashboard/overview";
 import type { Role } from "@/_legacy/mock-data/data";
+
+const Dashboard = dynamic(moduleLoaders.dashboard, {
+  loading: () => <ModuleSkeleton kind="dashboard" />,
+});
+const Patients = dynamic(moduleLoaders.patients, {
+  loading: () => <ModuleSkeleton kind="patients" />,
+});
+const OPD = dynamic(moduleLoaders.opd, {
+  loading: () => <ModuleSkeleton kind="opd" />,
+});
+const Billing = dynamic(moduleLoaders.billing, {
+  loading: () => <ModuleSkeleton kind="billing" />,
+});
+const Pharmacy = dynamic(moduleLoaders.pharmacy, {
+  loading: () => <ModuleSkeleton kind="pharmacy" />,
+});
+const Lab = dynamic(moduleLoaders.lab, {
+  loading: () => <ModuleSkeleton kind="lab" />,
+});
+const Inventory = dynamic(moduleLoaders.inventory, {
+  loading: () => <ModuleSkeleton kind="inventory" />,
+});
+const Appointments = dynamic(moduleLoaders.appointments, {
+  loading: () => <ModuleSkeleton kind="appointments" />,
+});
+const Emergency = dynamic(moduleLoaders.emergency, {
+  loading: () => <ModuleSkeleton kind="emergency" />,
+});
+const IPD = dynamic(moduleLoaders.ipd, {
+  loading: () => <ModuleSkeleton kind="ipd" />,
+});
+const EMR = dynamic(moduleLoaders.emr, {
+  loading: () => <ModuleSkeleton kind="emr" />,
+});
+const Nursing = dynamic(moduleLoaders.nursing, {
+  loading: () => <ModuleSkeleton kind="nursing" />,
+});
+const Radiology = dynamic(moduleLoaders.radiology, {
+  loading: () => <ModuleSkeleton kind="radiology" />,
+});
+const Finance = dynamic(moduleLoaders.finance, {
+  loading: () => <ModuleSkeleton kind="finance" />,
+});
+const HR = dynamic(moduleLoaders.hr, {
+  loading: () => <ModuleSkeleton kind="hr" />,
+});
+const Reports = dynamic(moduleLoaders.reports, {
+  loading: () => <ModuleSkeleton kind="reports" />,
+});
+const Settings = dynamic(moduleLoaders.settings, {
+  loading: () => <ModuleSkeleton kind="settings" />,
+});
+const BloodBank = dynamic(moduleLoaders["blood-bank"], {
+  loading: () => <ModuleSkeleton kind="lab" />,
+});
+const ActivityLog = dynamic(moduleLoaders["activity-log"], {
+  loading: () => <ModuleSkeleton kind="activity-log" />,
+});
+const Roles = dynamic(moduleLoaders.roles, {
+  loading: () => <ModuleSkeleton kind="staff" />,
+});
+const StaffAccounts = dynamic(moduleLoaders.staff, {
+  loading: () => <ModuleSkeleton kind="staff" />,
+});
 
 const LEGACY_ROLE: Record<string, Role> = {
   super_admin: "super_admin",
@@ -106,6 +152,26 @@ export default function HomeClient({
       email: session.username ? toLoginUsername(session.username) : "",
     });
   }, [session, setSessionUser]);
+
+  useEffect(() => {
+    const candidates: Array<{ page: PageKey; perm?: string; mod?: string }> = [
+      { page: "patients", perm: "patients:read", mod: "reception" },
+      { page: "appointments", perm: "appointments:read", mod: "reception" },
+      { page: "opd", perm: "visits:read", mod: "opd" },
+      { page: "lab", perm: "lab:read", mod: "lab" },
+      { page: "pharmacy", perm: "pharmacy:read", mod: "pharmacy" },
+      { page: "finance", perm: "finance:read", mod: "finance" },
+      { page: "hr", perm: "hr:read", mod: "hr" },
+    ];
+    const permitted = candidates
+      .filter(
+        (c) =>
+          (!c.perm || session.permissions.includes(c.perm)) &&
+          (!c.mod || session.modules.includes(c.mod)),
+      )
+      .map((c) => c.page);
+    prefetchPermittedTabsIdle(permitted);
+  }, [session.modules, session.permissions]);
 
   const currentPage = pageInitialized ? storePage : initialPage;
 
