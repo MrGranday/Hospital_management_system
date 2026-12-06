@@ -8,6 +8,7 @@ import {
   BedDouble, UserCog, FileText, AlertTriangle, Stethoscope, Activity,
   Syringe, Microscope, Smile, Send, Printer, DollarSign,
 } from "lucide-react";
+import { EntityCombobox } from "@/components/shared/entity-combobox";
 import { useAppStore } from "@/store/app-store";
 import { createPatientForUi, listPatientsForUi } from "@/features/patients/ui-actions";
 import { createAppointmentForUi, listProvidersForUi } from "@/features/appointments/ui-actions";
@@ -1328,10 +1329,20 @@ function TransfusionModal({ onClose }: { onClose: () => void }) {
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
           <div className="col-span-2">
             <Label className="text-xs uppercase text-muted-foreground">Patient *</Label>
-            <select value={patientId} onChange={(e) => setPatientId(e.target.value)} className="w-full h-9 mt-1 px-3 rounded-lg border border-border bg-card text-sm">
-              <option value="">Select...</option>
-              {allPatients.filter((p) => p.bloodType).map((p) => <option key={p.id} value={p.id}>{p.name} ({p.mrn}) — Blood: {p.bloodType}</option>)}
-            </select>
+            <EntityCombobox
+              value={patientId}
+              onValueChange={(id) => setPatientId(id)}
+              localOptions={allPatients
+                .filter((p) => p.bloodType)
+                .map((p) => ({
+                  id: p.id,
+                  label: p.name,
+                  sublabel: p.mrn,
+                  badge: p.bloodType,
+                }))}
+              placeholder="Search patient by name or MRN..."
+              className="mt-1"
+            />
           </div>
           {patient && (
             <div className="col-span-2 rounded-lg bg-accent/30 p-3 text-xs">

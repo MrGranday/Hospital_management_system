@@ -54,6 +54,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import { useTheme } from "@/lib/theme";
+import { prefetchModuleChunk } from "@/lib/prefetch/module-prefetch";
 import { signOutAction } from "@/server/auth/actions";
 
 interface NavItem {
@@ -422,6 +423,8 @@ function NavButton({
   return (
     <button
       onClick={onClick}
+      onMouseEnter={() => prefetchModuleChunk(item.key)}
+      onFocus={() => prefetchModuleChunk(item.key)}
       title={collapsed ? item.label : undefined}
       className={cn(
         "w-full group relative flex items-center gap-3 rounded-lg text-sm transition-all duration-150",

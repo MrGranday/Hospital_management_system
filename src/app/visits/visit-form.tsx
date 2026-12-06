@@ -2,9 +2,11 @@
 
 import { useActionState } from "react";
 
+import { EntityCombobox } from "@/components/shared/entity-combobox";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { searchPatientsAction, searchProvidersAction } from "@/server/search/actions";
 import {
   Select,
   SelectContent,
@@ -75,23 +77,25 @@ export default function VisitForm({
       <div className="mt-4 grid gap-4 sm:grid-cols-2">
         <div className="space-y-2 sm:col-span-2">
           <Label htmlFor="patientId">Patient</Label>
-          <Input
+          <EntityCombobox
             id="patientId"
             name="patientId"
-            autoComplete="off"
             defaultValue={visit?.patientId}
-            placeholder="Select or search for a patient"
+            onSearch={searchPatientsAction}
+            cacheKey="patients-search"
+            placeholder="Search patient by name, MRN, or phone..."
             required
           />
         </div>
         <div className="space-y-2 sm:col-span-2">
           <Label htmlFor="providerId">Provider</Label>
-          <Input
+          <EntityCombobox
             id="providerId"
             name="providerId"
-            autoComplete="off"
             defaultValue={visit?.providerId}
-            placeholder="Select or search for a provider"
+            onSearch={searchProvidersAction}
+            cacheKey="providers-search"
+            placeholder="Search doctor/provider by name or username..."
             required
           />
         </div>

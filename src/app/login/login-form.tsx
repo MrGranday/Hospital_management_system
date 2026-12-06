@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useState, useTransition, type FocusEvent } from "react";
+import { useRouter } from "next/navigation";
 import { LockKeyhole, Stethoscope } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -13,6 +14,7 @@ import {
 } from "@/server/auth/actions";
 
 export default function LoginForm() {
+  const router = useRouter();
   const [state, formAction, pending] = useActionState(signInAction, undefined);
   const [hospital, setHospital] = useState<PreloadedHospital | null>(null);
   const [hospitalError, setHospitalError] = useState<string | null>(null);
@@ -26,15 +28,17 @@ export default function LoginForm() {
       return;
     }
 
+    router.prefetch("/app/dashboard");
+
     startPreload(async () => {
       const result = await preloadHospitalAction(code);
       if (!result.ok) {
         setHospital(null);
-        setHospitalError("Hospital code not found.");
+        setHospitalError("Hospital code could not be verified.");
         return;
       }
       setHospital(result.hospital);
-      setHospitalError(result.hospital.status === "active" ? null : "This hospital is not active.");
+      setHospitalError(null);
     });
   }
 
