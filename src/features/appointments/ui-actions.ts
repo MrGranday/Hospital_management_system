@@ -1,6 +1,6 @@
 "use server";
 
-import type { Appointment } from "@/_legacy/mock-data/data";
+import type { Appointment } from "@/types/domain";
 import { appointmentCreateSchema } from "@/lib/appointments/schema";
 import { requirePermission } from "@/server/auth/require-permission";
 import { createSupabaseServerClient } from "@/server/supabase/server";

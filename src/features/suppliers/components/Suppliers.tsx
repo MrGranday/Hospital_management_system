@@ -1,6 +1,12 @@
 "use client";
 
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, useMemo } from "react";
+import {
+  listSuppliersForUi,
+  createSupplierForUi,
+  updateSupplierForUi,
+} from "@/features/purchasing/ui-actions";
 import { motion } from "framer-motion";
 import {
   Package, Plus, Search, Eye, Edit, Phone, Mail, MapPin, Star,
@@ -26,7 +32,16 @@ import { can } from "@/lib/rbac";
 const money = (n: number) => `$${n.toFixed(2)}`;
 
 export default function Suppliers() {
-  const { suppliers, openModal, purchaseOrders, purchaseReturns, setPage } = useAppStore();
+  const { suppliers: storeSuppliers, openModal, purchaseOrders, purchaseReturns, setPage } = useAppStore();
+  const { data: realSuppliersRes } = useQuery({
+    queryKey: ["purchasing", "suppliers"],
+    queryFn: () => listSuppliersForUi(),
+    staleTime: 30_000,
+  });
+  const suppliers = useMemo(
+    () => (realSuppliersRes?.ok ? realSuppliersRes.suppliers : storeSuppliers),
+    [realSuppliersRes, storeSuppliers],
+  );
   const [search, setSearch] = useState("");
   const [selected, setSelected] = useState<Supplier | null>(null);
   const [editing, setEditing] = useState<Supplier | null>(null);
@@ -244,7 +259,8 @@ function SupplierDetail({ supplier, onClose, onEdit }: { supplier: Supplier; onC
 }
 
 function EditSupplierDialog({ supplier, onClose }: { supplier: Supplier; onClose: () => void }) {
-  const { updateSupplier } = useAppStore();
+  const queryClient = useQueryClient();
+  const { pushToast } = useAppStore();
   const [name, setName] = useState(supplier.name);
   const [contactPerson, setContactPerson] = useState(supplier.contactPerson);
   const [email, setEmail] = useState(supplier.email);
@@ -253,12 +269,26 @@ function EditSupplierDialog({ supplier, onClose }: { supplier: Supplier; onClose
   const [paymentTerms, setPaymentTerms] = useState(supplier.paymentTerms);
   const [status, setStatus] = useState(supplier.status);
   const [categories, setCategories] = useState(supplier.categories.join(", "));
+  const [saving, setSaving] = useState(false);
 
-  const save = () => {
-    updateSupplier(supplier.id, {
-      name, contactPerson, email, phone, address, paymentTerms, status,
-      categories: categories.split(",").map((c) => c.trim()).filter(Boolean),
+  const save = async () => {
+    setSaving(true);
+    const res = await updateSupplierForUi(supplier.id, {
+      name,
+      contactPerson,
+      email,
+      phone,
+      address,
+      paymentTerms,
+      status,
     });
+    setSaving(false);
+    if (!res.ok) {
+      pushToast({ title: "Update failed", description: res.error, variant: "danger" });
+      return;
+    }
+    pushToast({ title: "Supplier updated", variant: "success" });
+    await queryClient.invalidateQueries({ queryKey: ["purchasing", "suppliers"] });
     onClose();
   };
 
@@ -287,7 +317,7 @@ function EditSupplierDialog({ supplier, onClose }: { supplier: Supplier; onClose
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={onClose}>Cancel</Button>
-          <Button className="bg-brand-600 hover:bg-brand-700" onClick={save}>Save</Button>
+          <Button className="bg-brand-600 hover:bg-brand-700" onClick={() => void save()} disabled={saving || !name.trim()}>Save</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
@@ -295,7 +325,8 @@ function EditSupplierDialog({ supplier, onClose }: { supplier: Supplier; onClose
 }
 
 function AddSupplierDialog({ onClose }: { onClose: () => void }) {
-  const { addSupplier } = useAppStore();
+  const queryClient = useQueryClient();
+  const { pushToast } = useAppStore();
   const [name, setName] = useState("");
   const [contactPerson, setContactPerson] = useState("");
   const [email, setEmail] = useState("");
@@ -303,18 +334,26 @@ function AddSupplierDialog({ onClose }: { onClose: () => void }) {
   const [address, setAddress] = useState("");
   const [paymentTerms, setPaymentTerms] = useState("Net 30");
   const [categories, setCategories] = useState("");
+  const [saving, setSaving] = useState(false);
 
-  const save = () => {
+  const save = async () => {
     if (!name.trim()) return;
-    addSupplier({
+    setSaving(true);
+    const res = await createSupplierForUi({
       name: name.trim(),
       contactPerson: contactPerson.trim(),
       email: email.trim(),
       phone: phone.trim(),
       address: address.trim(),
       paymentTerms: paymentTerms.trim(),
-      categories: categories.split(",").map((c) => c.trim()).filter(Boolean),
     });
+    setSaving(false);
+    if (!res.ok) {
+      pushToast({ title: "Create failed", description: res.error, variant: "danger" });
+      return;
+    }
+    pushToast({ title: "Supplier added", variant: "success" });
+    await queryClient.invalidateQueries({ queryKey: ["purchasing", "suppliers"] });
     onClose();
   };
 
@@ -333,7 +372,7 @@ function AddSupplierDialog({ onClose }: { onClose: () => void }) {
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={onClose}>Cancel</Button>
-          <Button className="bg-brand-600 hover:bg-brand-700" onClick={save} disabled={!name.trim()}><Plus className="h-4 w-4 mr-1.5" /> Add</Button>
+          <Button className="bg-brand-600 hover:bg-brand-700" onClick={() => void save()} disabled={saving || !name.trim()}><Plus className="h-4 w-4 mr-1.5" /> Add</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

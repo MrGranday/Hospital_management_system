@@ -1,9 +1,20 @@
 "use server";
 
-import type { Patient } from "@/_legacy/mock-data/data";
+import { z } from "zod";
+
+import type { Patient } from "@/types/domain";
 import { patientCreateSchema } from "@/lib/patients/schema";
 import { requirePermission } from "@/server/auth/require-permission";
 import { createSupabaseServerClient } from "@/server/supabase/server";
+
+const keysetCursorSchema = z
+  .object({
+    createdAt: z.string().min(1),
+    id: z.string().uuid(),
+  })
+  .strict();
+
+export type PatientKeysetCursor = z.infer<typeof keysetCursorSchema>;
 
 const AVATAR_COLORS = [
   "#2563eb",
@@ -38,15 +49,24 @@ function avatarColor(seed: string): string {
   return color ?? AVATAR_COLORS[0] ?? "#2563eb";
 }
 
-export async function listPatientsForUi() {
+export async function listPatientsPageForUi(input?: {
+  cursor?: PatientKeysetCursor;
+  limit?: number;
+}) {
   try {
     const context = await requirePermission("patients:read");
     if (!context.hospitalId) {
       return { ok: false as const, error: "No hospital is associated with this account." };
     }
 
+    const pageSize = Math.min(Math.max(input?.limit ?? 50, 1), 100);
+    const parsedCursor = input?.cursor ? keysetCursorSchema.safeParse(input.cursor) : null;
+    if (parsedCursor && !parsedCursor.success) {
+      return { ok: false as const, error: "Invalid pagination cursor." };
+    }
+
     const supabase = await createSupabaseServerClient();
-    const { data, error } = await supabase
+    let query = supabase
       .from("patients")
       .select(
         "id, mrn, full_name, sex, date_of_birth, phone, email, address, blood_group, created_at",
@@ -55,13 +75,30 @@ export async function listPatientsForUi() {
       .is("deleted_at", null)
       .is("merged_into_id", null)
       .order("created_at", { ascending: false })
-      .limit(500);
+      .order("id", { ascending: false })
+      .limit(pageSize + 1);
+
+    if (parsedCursor?.success) {
+      const { createdAt, id } = parsedCursor.data;
+      query = query.or(
+        `created_at.lt.${createdAt},and(created_at.eq.${createdAt},id.lt.${id})`,
+      );
+    }
+
+    const { data, error } = await query;
 
     if (error) {
       return { ok: false as const, error: "Could not load patients. Try again." };
     }
 
-    const patients: Patient[] = (data ?? []).map((row) => ({
+    const rows = data ?? [];
+    const hasMore = rows.length > pageSize;
+    const pageRows = hasMore ? rows.slice(0, pageSize) : rows;
+    const lastRow = pageRows.at(-1);
+    const nextCursor: PatientKeysetCursor | null =
+      hasMore && lastRow ? { createdAt: lastRow.created_at, id: lastRow.id } : null;
+
+    const patients: Patient[] = pageRows.map((row) => ({
       id: row.id,
       mrn: row.mrn,
       name: row.full_name,
@@ -79,10 +116,16 @@ export async function listPatientsForUi() {
       avatarColor: avatarColor(row.id),
     }));
 
-    return { ok: true as const, patients };
+    return { ok: true as const, patients, nextCursor };
   } catch {
     return { ok: false as const, error: "You do not have permission to view patients." };
   }
+}
+
+export async function listPatientsForUi() {
+  const result = await listPatientsPageForUi({ limit: 50 });
+  if (!result.ok) return result;
+  return { ok: true as const, patients: result.patients, nextCursor: result.nextCursor };
 }
 
 export async function createPatientForUi(input: {

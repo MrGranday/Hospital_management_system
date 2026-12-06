@@ -6,7 +6,7 @@
 // it cannot drift between modules.
 // ============================================================================
 
-import type { Role } from "@/_legacy/mock-data/data";
+import type { Role } from "@/types/domain";
 
 // Extended healthcare roles
 export type ExtendedRole =

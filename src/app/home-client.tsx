@@ -10,7 +10,7 @@ import { toLoginUsername } from "@/lib/auth/identifier";
 import { useAppStore, type PageKey } from "@/store/app-store";
 import { useRealPatients } from "@/features/patients/use-real-patients";
 import type { DashboardOverview } from "@/server/dashboard/overview";
-import type { Role } from "@/_legacy/mock-data/data";
+import type { Role } from "@/types/domain";
 
 const Dashboard = dynamic(moduleLoaders.dashboard, {
   loading: () => <ModuleSkeleton kind="dashboard" />,

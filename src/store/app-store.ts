@@ -15,13 +15,14 @@
 // ============================================================================
 
 import { create } from "zustand";
-import type { User, Role, Patient, Appointment, Medicine } from "@/_legacy/mock-data/data";
+import type { User, Role, Patient, Appointment, Medicine } from "@/types/domain";
 import {
-  CURRENT_USER, PATIENTS, DOCTORS, MEDICINES, APPOINTMENTS,
-  SUPPLIERS, BLOOD_DONORS, BLOOD_BAGS_SEED, DEFAULT_HOSPITAL,
+  BLOOD_COMPONENTS as BLOOD_COMPONENTS_INFO,
+  BLOOD_COMPATIBILITY as BLOOD_COMPATIBILITY_MAP,
+  DEFAULT_HOSPITAL_PROFILE,
   type Supplier, type BloodBag, type BloodDonor, type BloodType, type BloodComponent,
   type HospitalProfile,
-} from "@/_legacy/mock-data/data";
+} from "@/types/domain";
 
 // Re-export types that consumers need
 export type { Supplier, BloodBag, BloodDonor, BloodType, BloodComponent, HospitalProfile };
@@ -556,91 +557,12 @@ const SEED_USERS: SystemUserRecord[] = [
   { id: "u12", name: "Carlos Reyes", email: "c.reyes@medicore.io", role: "storekeeper", status: "active", lastActive: "15 min ago", twoFactor: false, avatarColor: AVATAR_COLORS[2]!, department: "Warehouse" },
 ];
 
-// Seed medicine batches from MEDICINES (one batch each, with current stock)
 function seedMedicineBatches(): MedicineBatch[] {
-  return MEDICINES.map((m) => ({
-    id: `mb-${m.id}`,
-    medicineId: m.id,
-    batchNo: m.batch,
-    expiryDate: m.expiry,
-    receivedQty: m.stock,
-    currentQty: m.stock,
-    unitCost: Math.round(m.price * 0.6 * 100) / 100, // estimated cost = 60% of retail
-    receivedDate: "2026-06-15",
-  }));
+  return [];
 }
 
-// Seed one fully-received purchase order for context
 function seedPurchaseOrders(): PurchaseOrder[] {
-  const po1: PurchaseOrder = {
-    id: "po-seed-1",
-    number: "PO-2026-0042",
-    supplierId: "sup1",
-    supplierName: "PharmaCorp Inc.",
-    date: "2026-07-05",
-    expectedDate: "2026-07-12",
-    status: "fully_received",
-    items: [
-      { id: "pol-1", medicineId: "m1", name: "Amoxicillin 500mg", batchNo: "AMX-2401", expiryDate: "2027-03-15", orderedQty: 1000, freeQty: 100, receivedQty: 1100, returnedQty: 0, unitCost: 0.27, discountPct: 5, taxPct: 0, lineTotal: computeLineTotal(1000, 100, 0.27, 5, 0), notes: "Standard order" },
-    ],
-    subtotal: 297, discountTotal: 14.85, taxTotal: 0, total: 282.15,
-    notes: "Quarterly antibiotic restock",
-    createdBy: "David Kim",
-    approvedBy: "James Whitfield",
-    createdAt: "2026-07-05T09:00:00Z",
-    approvedAt: "2026-07-05T11:00:00Z",
-    receipts: [{
-      id: "gr-1", number: "GRN-2026-0001", poId: "po-seed-1", poNumber: "PO-2026-0042",
-      supplierId: "sup1", supplierName: "PharmaCorp Inc.",
-      receivedBy: "Linda Martinez", receivedAt: "2026-07-12T10:30:00Z",
-      items: [{ lineId: "pol-1", medicineId: "m1", name: "Amoxicillin 500mg", receivedQty: 1100, batchNo: "AMX-2401", expiryDate: "2027-03-15" }],
-      notes: "Full delivery received in good condition",
-    }],
-  };
-  const po2: PurchaseOrder = {
-    id: "po-seed-2",
-    number: "PO-2026-0043",
-    supplierId: "sup2",
-    supplierName: "GlobePharma Ltd.",
-    date: "2026-07-15",
-    expectedDate: "2026-07-22",
-    status: "partially_received",
-    items: [
-      { id: "pol-2", medicineId: "m5", name: "Paracetamol 500mg", batchNo: "PAR-2410", expiryDate: "2028-01-25", orderedQty: 2000, freeQty: 200, receivedQty: 1100, returnedQty: 0, unitCost: 0.03, discountPct: 0, taxPct: 0, lineTotal: computeLineTotal(2000, 200, 0.03, 0, 0) },
-      { id: "pol-3", medicineId: "m9", name: "Cetirizine 10mg", batchNo: "CET-2408", expiryDate: "2027-08-15", orderedQty: 500, freeQty: 50, receivedQty: 0, returnedQty: 0, unitCost: 0.05, discountPct: 0, taxPct: 0, lineTotal: computeLineTotal(500, 50, 0.05, 0, 0) },
-    ],
-    subtotal: 92.5, discountTotal: 0, taxTotal: 0, total: 92.5,
-    notes: "Partial delivery expected",
-    createdBy: "David Kim",
-    approvedBy: "James Whitfield",
-    createdAt: "2026-07-15T10:00:00Z",
-    approvedAt: "2026-07-15T14:00:00Z",
-    receipts: [{
-      id: "gr-2", number: "GRN-2026-0002", poId: "po-seed-2", poNumber: "PO-2026-0043",
-      supplierId: "sup2", supplierName: "GlobePharma Ltd.",
-      receivedBy: "Carlos Reyes", receivedAt: "2026-07-18T09:00:00Z",
-      items: [{ lineId: "pol-2", medicineId: "m5", name: "Paracetamol 500mg", receivedQty: 1100, batchNo: "PAR-2410", expiryDate: "2028-01-25" }],
-      notes: "Cetirizine back-ordered, expected next week",
-    }],
-  };
-  const po3: PurchaseOrder = {
-    id: "po-seed-3",
-    number: "PO-2026-0044",
-    supplierId: "sup5",
-    supplierName: "DiabeCare Products",
-    date: "2026-07-19",
-    expectedDate: "2026-07-26",
-    status: "pending",
-    items: [
-      { id: "pol-4", medicineId: "m8", name: "Insulin Glargine", batchNo: "INS-2404", expiryDate: "2026-10-30", orderedQty: 100, freeQty: 0, receivedQty: 0, returnedQty: 0, unitCost: 22.00, discountPct: 3, taxPct: 0, lineTotal: computeLineTotal(100, 0, 22.0, 3, 0) },
-    ],
-    subtotal: 2200, discountTotal: 66, taxTotal: 0, total: 2134,
-    notes: "Awaiting approval — insulin critical stock",
-    createdBy: "David Kim",
-    createdAt: "2026-07-19T08:00:00Z",
-    receipts: [],
-  };
-  return [po3, po2, po1];
+  return [];
 }
 
 function seedPurchaseReturns(): PurchaseReturn[] {
@@ -820,7 +742,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   },
 
   // ===== Settings =====
-  hospital: DEFAULT_HOSPITAL,
+  hospital: DEFAULT_HOSPITAL_PROFILE,
   setHospital: (partial) => {
     set((s) => ({ hospital: { ...s.hospital, ...partial } }));
     get().logActivity({ action: "Updated hospital profile", category: "settings", module: "settings", details: `Updated: ${Object.keys(partial).join(", ")}`, success: true });
@@ -911,7 +833,7 @@ export const useAppStore = create<AppState>((set, get) => ({
       ...s,
       id: uid("sale"),
       number: `POS-2026-${String(saleSeq).padStart(4, "0")}`,
-      cashier: get().user?.name ?? CURRENT_USER.name,
+      cashier: get().user?.name ?? "System",
       time: new Date().toLocaleString([], { month: "short", day: "2-digit", hour: "2-digit", minute: "2-digit" }),
     };
     set((st) => ({ sales: [r, ...st.sales] }));
@@ -1050,18 +972,18 @@ export const useAppStore = create<AppState>((set, get) => ({
   liveExpenses: [],
   addExpense: (e) => {
     expSeq++;
-    set((s) => ({ liveExpenses: [{ ...e, id: uid("exp"), number: `EXP-2026-${String(expSeq).padStart(4, "0")}`, date: new Date().toLocaleDateString(), recordedBy: get().user?.name ?? CURRENT_USER.name }, ...s.liveExpenses] }));
+    set((s) => ({ liveExpenses: [{ ...e, id: uid("exp"), number: `EXP-2026-${String(expSeq).padStart(4, "0")}`, date: new Date().toLocaleDateString(), recordedBy: get().user?.name ?? "System" }, ...s.liveExpenses] }));
     get().logActivity({ action: "Recorded expense", category: "finance", module: "finance", details: `${e.category} — $${e.amount.toFixed(2)}`, success: true });
   },
   liveNotes: [],
   addNote: (n) => {
     noteSeq++;
-    set((s) => ({ liveNotes: [{ ...n, id: uid("note"), date: new Date().toLocaleString([], { month: "short", day: "2-digit", hour: "2-digit", minute: "2-digit" }), author: get().user?.name ?? CURRENT_USER.name }, ...s.liveNotes] }));
+    set((s) => ({ liveNotes: [{ ...n, id: uid("note"), date: new Date().toLocaleString([], { month: "short", day: "2-digit", hour: "2-digit", minute: "2-digit" }), author: get().user?.name ?? "System" }, ...s.liveNotes] }));
     get().logActivity({ action: `Added ${n.type} note`, category: "emr", module: "emr", targetRecordId: n.patientId, targetRecordType: "Patient", details: `Note for ${n.patientName}`, success: true });
   },
   liveBeds: SEED_BEDS,
   admitPatient: (bedId, patientId, attending, condition) => set((s) => {
-    const p = [...PATIENTS, ...s.livePatients].find((x) => x.id === patientId);
+    const p = (get().realPatients ?? get().livePatients).find((x) => x.id === patientId);
     if (!p) return {};
     get().logActivity({ action: "Admitted patient", category: "ipd", module: "ipd", targetRecordId: bedId, targetRecordType: "Bed", details: `${p.name} → bed ${s.liveBeds.find((b) => b.id === bedId)?.bedNumber}`, success: true });
     return { liveBeds: s.liveBeds.map((b) => b.id === bedId ? { ...b, status: "occupied", patientId, patientName: p.name, admittedOn: new Date().toISOString().slice(0, 10), attending, condition } : b) };
@@ -1073,7 +995,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   }),
 
   // ===== Suppliers =====
-  suppliers: [...SUPPLIERS],
+  suppliers: [],
   addSupplier: (s) => {
     const newSup: Supplier = {
       ...s,
@@ -1139,7 +1061,7 @@ export const useAppStore = create<AppState>((set, get) => ({
       taxTotal: totals.taxTotal,
       total: totals.total,
       notes: input.notes,
-      createdBy: get().user?.name ?? CURRENT_USER.name,
+      createdBy: get().user?.name ?? "System",
       createdAt: new Date().toISOString(),
       receipts: [],
     };
@@ -1162,7 +1084,7 @@ export const useAppStore = create<AppState>((set, get) => ({
       purchaseOrders: s.purchaseOrders.map((p) => p.id === id ? {
         ...p,
         status: p.status === "pending" ? "approved" : p.status,
-        approvedBy: get().user?.name ?? CURRENT_USER.name,
+        approvedBy: get().user?.name ?? "System",
         approvedAt: new Date().toISOString(),
       } : p),
     }));
@@ -1210,7 +1132,7 @@ export const useAppStore = create<AppState>((set, get) => ({
       poNumber: po.number,
       supplierId: po.supplierId,
       supplierName: po.supplierName,
-      receivedBy: get().user?.name ?? CURRENT_USER.name,
+      receivedBy: get().user?.name ?? "System",
       receivedAt: new Date().toISOString(),
       items: input.items.map((i) => {
         const line = po.items.find((l) => l.id === i.lineId)!;
@@ -1332,7 +1254,7 @@ export const useAppStore = create<AppState>((set, get) => ({
       totalCredit: Math.round(totalCredit * 100) / 100,
       reason: items[0]?.reason,
       notes: input.notes,
-      createdBy: get().user?.name ?? CURRENT_USER.name,
+      createdBy: get().user?.name ?? "System",
       createdAt: new Date().toISOString(),
     };
     set((s) => ({ purchaseReturns: [ret, ...s.purchaseReturns] }));
@@ -1349,7 +1271,7 @@ export const useAppStore = create<AppState>((set, get) => ({
       purchaseReturns: s.purchaseReturns.map((r) => r.id === id && r.status === "pending_approval" ? {
         ...r,
         status: "approved",
-        approvedBy: get().user?.name ?? CURRENT_USER.name,
+        approvedBy: get().user?.name ?? "System",
         approvedAt: new Date().toISOString(),
       } : r),
     }));
@@ -1445,7 +1367,7 @@ export const useAppStore = create<AppState>((set, get) => ({
 
   // ===== Medicine batches + stock =====
   medicineBatches: seedMedicineBatches(),
-  medicineStock: Object.fromEntries(MEDICINES.map((m) => [m.id, m.stock])),
+  medicineStock: {},
   restockMedicine: (medicineId, qty, batchNo, expiryDate, unitCost, poNumber, supplierId) => {
     if (qty <= 0) return;
     // If a batch with same batchNo + medicineId exists, merge
@@ -1506,8 +1428,7 @@ export const useAppStore = create<AppState>((set, get) => ({
     } else {
       get().dispenseMedicine(medicineId, -diff);
     }
-    const med = MEDICINES.find((m) => m.id === medicineId);
-    get().logActivity({ action: "Adjusted inventory", category: "inventory", module: "inventory", targetRecordId: medicineId, targetRecordType: "Medicine", details: `${med?.name ?? medicineId}: ${cur} → ${newQty} (${reason})`, success: true });
+    get().logActivity({ action: "Adjusted inventory", category: "inventory", module: "inventory", targetRecordId: medicineId, targetRecordType: "Medicine", details: `${medicineId}: ${cur} → ${newQty} (${reason})`, success: true });
   },
   expireBatches: () => {
     const today = new Date().toISOString().slice(0, 10);
@@ -1515,17 +1436,16 @@ export const useAppStore = create<AppState>((set, get) => ({
       medicineBatches: s.medicineBatches.map((b) => b.expiryDate < today && b.currentQty > 0 ? { ...b, currentQty: 0 } : b),
       bloodBags: s.bloodBags.map((b) => b.expiryDate < today && b.status === "available" ? { ...b, status: "expired" } : b),
     }));
-    // Recompute medicine stock after batch expiry
-    const stock: Record<string, number> = { ...get().medicineStock };
-    for (const m of MEDICINES) {
-      stock[m.id] = get().medicineBatches.filter((b) => b.medicineId === m.id).reduce((s, b) => s + b.currentQty, 0);
+    const stock: Record<string, number> = {};
+    for (const b of get().medicineBatches) {
+      stock[b.medicineId] = (stock[b.medicineId] ?? 0) + b.currentQty;
     }
     set({ medicineStock: stock });
   },
 
   // ===== Blood Bank =====
-  bloodBags: [...BLOOD_BAGS_SEED],
-  bloodDonors: [...BLOOD_DONORS],
+  bloodBags: [],
+  bloodDonors: [],
   bloodTransfusions: [],
   addBloodDonor: (d) => {
     if (!get().can("blood_bank", "create")) {
@@ -1633,7 +1553,7 @@ export const useAppStore = create<AppState>((set, get) => ({
       return null;
     }
     txSeq++;
-    const patient = [...PATIENTS, ...get().livePatients].find((p) => p.id === input.patientId);
+    const patient = (get().realPatients ?? get().livePatients).find((p) => p.id === input.patientId);
     const tx: BloodTransfusion = {
       id: uid("tx"),
       number: `TX-2026-${String(1001 + txSeq).padStart(4, "0")}`,
@@ -1668,23 +1588,16 @@ export const useAppStore = create<AppState>((set, get) => ({
   },
 }));
 
-// ============================================================================
-// Re-export blood-bank constants from data.ts so consumers can import from store
-// ============================================================================
-import { BLOOD_COMPONENTS as BLOOD_COMPONENTS_INFO, BLOOD_COMPATIBILITY as BLOOD_COMPATIBILITY_MAP } from "@/_legacy/mock-data/data";
-
-// ============================================================================
-// Helper selectors
-// ============================================================================
 export function getAllPatients(): Patient[] {
-  const live = useAppStore.getState().livePatients;
-  return [...live, ...PATIENTS];
+  const { realPatients, livePatients } = useAppStore.getState();
+  return realPatients ?? livePatients;
 }
 export function getAllAppointments(): LiveAppointment[] {
-  const live = useAppStore.getState().liveAppointments;
-  return [...live, ...APPOINTMENTS];
+  return useAppStore.getState().liveAppointments;
 }
-export function getAllDoctors() { return DOCTORS; }
+export function getAllDoctors(): { id: string; name: string; specialty: string }[] {
+  return [];
+}
 export function getAllStaff(): LiveStaff[] {
   return useAppStore.getState().liveStaff;
 }

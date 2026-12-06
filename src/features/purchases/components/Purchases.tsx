@@ -1,6 +1,13 @@
 "use client";
 
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, useMemo } from "react";
+import {
+  listPurchaseOrdersForUi,
+  listSuppliersForUi,
+  approvePurchaseOrderForUi,
+  cancelPurchaseOrderForUi,
+} from "@/features/purchasing/ui-actions";
 import { motion } from "framer-motion";
 import {
   ShoppingCart, Plus, Search, Eye, CheckCircle2, XCircle, Truck, ArrowLeft,
@@ -25,7 +32,6 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { useAppStore, type PurchaseOrder, type PurchaseReturn, type PurchaseOrderStatus, type PurchaseReturnStatus, type ReturnReason } from "@/store/app-store";
-import { MEDICINES, SUPPLIERS } from "@/_legacy/mock-data/data";
 import { KpiCard, StatusPill, ColorAvatar } from "@/components/shared/ui-bits";
 import { exportToCsv } from "@/lib/print";
 import { can } from "@/lib/rbac";
@@ -127,7 +133,61 @@ function TabButton({ active, onClick, icon: Icon, label }: { active: boolean; on
 // PURCHASE ORDERS LIST
 // ============================================================================
 function PurchaseOrdersList() {
-  const { purchaseOrders, suppliers, setPage, openModal, approvePurchaseOrder, cancelPurchaseOrder } = useAppStore();
+  const queryClient = useQueryClient();
+  const { purchaseOrders: storeOrders, suppliers: storeSuppliers, setPage, openModal, pushToast } = useAppStore();
+  const handleApprovePo = async (id: string) => {
+    const res = await approvePurchaseOrderForUi(id);
+    if (!res.ok) {
+      pushToast({ title: "Approval failed", description: res.error, variant: "danger" });
+      return;
+    }
+    pushToast({ title: "Purchase order approved", variant: "success" });
+    await queryClient.invalidateQueries({ queryKey: ["purchasing", "orders"] });
+  };
+  const handleCancelPo = async (id: string) => {
+    const res = await cancelPurchaseOrderForUi(id);
+    if (!res.ok) {
+      pushToast({ title: "Cancel failed", description: res.error, variant: "danger" });
+      return;
+    }
+    pushToast({ title: "Purchase order cancelled", variant: "info" });
+    await queryClient.invalidateQueries({ queryKey: ["purchasing", "orders"] });
+  };
+  const { data: realOrdersRes } = useQuery({
+    queryKey: ["purchasing", "orders"],
+    queryFn: () => listPurchaseOrdersForUi(),
+    staleTime: 30_000,
+  });
+  const { data: realSuppliersRes } = useQuery({
+    queryKey: ["purchasing", "suppliers"],
+    queryFn: () => listSuppliersForUi(),
+    staleTime: 30_000,
+  });
+  const suppliers = useMemo(
+    () => (realSuppliersRes?.ok ? realSuppliersRes.suppliers : storeSuppliers),
+    [realSuppliersRes, storeSuppliers],
+  );
+  const purchaseOrders = useMemo(() => {
+    if (!realOrdersRes?.ok || realOrdersRes.orders.length === 0) return storeOrders;
+    return realOrdersRes.orders.map((o) => ({
+      id: o.id,
+      number: o.number,
+      supplierId: o.supplierId,
+      supplierName: o.supplierName,
+      date: o.date,
+      expectedDate: o.date,
+      status: o.status as PurchaseOrder["status"],
+      items: [],
+      subtotal: o.subtotal,
+      discountTotal: 0,
+      taxTotal: o.taxTotal,
+      total: o.total,
+      notes: o.notes,
+      createdBy: "System",
+      createdAt: o.date,
+      receipts: [],
+    }));
+  }, [realOrdersRes, storeOrders]);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [supplierFilter, setSupplierFilter] = useState<string>("all");
@@ -221,7 +281,7 @@ function PurchaseOrdersList() {
                     <div className="flex items-center justify-end gap-1">
                       <Button variant="ghost" size="sm" className="h-7 px-2" onClick={() => setSelectedPo(po)}><Eye className="h-3.5 w-3.5 mr-1" /> View</Button>
                       {canApprove && po.status === "pending" && (
-                        <Button variant="ghost" size="sm" className="h-7 px-2 text-emerald-600 hover:text-emerald-700" onClick={() => approvePurchaseOrder(po.id)}>
+                        <Button variant="ghost" size="sm" className="h-7 px-2 text-emerald-600 hover:text-emerald-700" onClick={() => void handleApprovePo(po.id)}>
                           <CheckCircle2 className="h-3.5 w-3.5 mr-1" /> Approve
                         </Button>
                       )}
@@ -231,7 +291,7 @@ function PurchaseOrdersList() {
                         </Button>
                       )}
                       {canCreate && ["pending", "approved", "ordered"].includes(po.status) && (
-                        <Button variant="ghost" size="sm" className="h-7 px-2 text-rose-600 hover:text-rose-700" onClick={() => cancelPurchaseOrder(po.id)}>
+                        <Button variant="ghost" size="sm" className="h-7 px-2 text-rose-600 hover:text-rose-700" onClick={() => void handleCancelPo(po.id)}>
                           <XCircle className="h-3.5 w-3.5" />
                         </Button>
                       )}

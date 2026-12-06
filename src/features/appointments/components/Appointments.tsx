@@ -19,7 +19,7 @@ import { Card } from "@/components/ui/card";
 import { ModuleSkeleton } from "@/components/shared/module-skeleton";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import type { Appointment } from "@/_legacy/mock-data/data";
+import type { Appointment } from "@/types/domain";
 import { ColorAvatar, StatusPill } from "@/components/shared/ui-bits";
 import { useAppStore } from "@/store/app-store";
 import { listAppointmentsForUi, listProvidersForUi } from "@/features/appointments/ui-actions";

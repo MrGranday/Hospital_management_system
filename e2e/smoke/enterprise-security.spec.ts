@@ -64,4 +64,19 @@ test.describe("Enterprise Security, Headers & Preload Smoke Tests", () => {
       await expect(page).toHaveURL(/\/login/);
     }
   });
+
+  test("login form is keyboard-accessible with labelled controls", async ({ page }) => {
+    await page.goto("/login");
+
+    const codeInput = page.getByLabel("Hospital code");
+    const usernameInput = page.getByLabel("Username");
+    const passwordInput = page.getByLabel("Password");
+
+    await codeInput.focus();
+    await expect(codeInput).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(usernameInput).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(passwordInput).toBeFocused();
+  });
 });

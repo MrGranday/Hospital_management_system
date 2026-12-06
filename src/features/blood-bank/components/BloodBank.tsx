@@ -22,7 +22,7 @@ import { useAppStore, type BloodTransfusion } from "@/store/app-store";
 import {
   BLOOD_TYPES, BLOOD_COMPONENTS, BLOOD_COMPATIBILITY,
   type BloodType, type BloodComponent, type BloodBag, type BloodDonor,
-} from "@/_legacy/mock-data/data";
+} from "@/types/domain";
 import { KpiCard, StatusPill, ColorAvatar } from "@/components/shared/ui-bits";
 import { exportToCsv } from "@/lib/print";
 import { TODAY_ISO, isoDaysFromNow } from "@/lib/dates";

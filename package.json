@@ -13,7 +13,9 @@
     "test:integration": "vitest run --dir src",
     "test:e2e": "playwright test",
     "test:smoke": "playwright test e2e/smoke",
-    "test:regression": "vitest run"
+    "test:regression": "vitest run",
+    "db:test": "supabase test db",
+    "db:generate": "supabase gen types typescript --local > src/types/database.ts"
   },
   "dependencies": {
     "@radix-ui/react-alert-dialog": "^1.1.14",

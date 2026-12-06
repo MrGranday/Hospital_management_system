@@ -22,7 +22,7 @@ import type { LabOrderUi } from "@/features/lab/lab-types";
 import { createInvoiceForUi, recordPaymentForUi } from "@/features/billing/ui-actions";
 import type { InvoiceUi } from "@/features/billing/billing-types";
 import { formatMoney } from "@/lib/money";
-import { MEDICINES, DOCTORS, DEPARTMENTS, type Patient } from "@/_legacy/mock-data/data";
+import { DEPARTMENTS, type Doctor, type Medicine, type Patient } from "@/types/domain";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -36,7 +36,9 @@ import { printReceipt, printPrescription, printLabReport } from "@/lib/print";
 
 const money = (n: number) => `$${n.toFixed(2)}`;
 
-const SUPPLIERS = ["PharmaCorp Inc.", "GlobePharma Ltd.", "MediLabs Supplies", "RespiraCare", "DiabeCare Products", "MedEquip Services"];
+const MEDICINES: Medicine[] = [];
+const DOCTORS: Doctor[] = [];
+const SUPPLIERS: string[] = [];
 
 // === ModalHost ===
 export function ModalHost() {

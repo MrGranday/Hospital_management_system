@@ -1,5 +1,6 @@
 "use client";
 
+import { useQuery } from "@tanstack/react-query";
 import { useEffect } from "react";
 
 import { listPatientsForUi } from "@/features/patients/ui-actions";
@@ -10,33 +11,33 @@ export function useRealPatients(enabled: boolean): void {
   const pushToast = useAppStore((state) => state.pushToast);
   const patientsVersion = useAppStore((state) => state.patientsVersion);
 
+  const { data, isError } = useQuery({
+    queryKey: ["patients", "initial-page", patientsVersion],
+    queryFn: () => listPatientsForUi(),
+    enabled,
+    staleTime: 30_000,
+    gcTime: 5 * 60_000,
+  });
+
   useEffect(() => {
-    if (!enabled) return;
-    let active = true;
-    listPatientsForUi()
-      .then((result) => {
-        if (!active) return;
-        if (result.ok) {
-          setRealPatients(result.patients);
-        } else {
-          pushToast({
-            title: "Could not load patients",
-            description: result.error,
-            variant: "danger",
-          });
-        }
-      })
-      .catch(() => {
-        if (active) {
-          pushToast({
-            title: "Could not load patients",
-            description: "Check your connection and try again.",
-            variant: "danger",
-          });
-        }
+    if (!data) return;
+    if (data.ok) {
+      setRealPatients(data.patients);
+    } else {
+      pushToast({
+        title: "Could not load patients",
+        description: data.error,
+        variant: "danger",
       });
-    return () => {
-      active = false;
-    };
-  }, [enabled, patientsVersion, setRealPatients, pushToast]);
+    }
+  }, [data, setRealPatients, pushToast]);
+
+  useEffect(() => {
+    if (!isError) return;
+    pushToast({
+      title: "Could not load patients",
+      description: "Check your connection and try again.",
+      variant: "danger",
+    });
+  }, [isError, pushToast]);
 }

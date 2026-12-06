@@ -91,9 +91,13 @@ export type DashboardOverview = z.infer<typeof dashboardOverviewSchema>;
 export async function getDashboardOverview(): Promise<DashboardOverview | null> {
   try {
     const supabase = await createSupabaseServerClient();
-    const [overviewResult, radiologyResult] = await Promise.all([
+    const [overviewResult, radiologyResult, summaryResult] = await Promise.all([
       supabase.rpc("hospital_dashboard_overview"),
       supabase.rpc("hospital_radiology_overview"),
+      supabase
+        .from("dashboard_summaries")
+        .select("module_key, metric_key, value")
+        .eq("period", "today"),
     ]);
 
     if (overviewResult.error) return null;
@@ -101,10 +105,29 @@ export async function getDashboardOverview(): Promise<DashboardOverview | null> 
     const base = overviewResult.data as Record<string, unknown> | null;
     if (!base) return null;
 
-    const merged =
+    const merged: Record<string, unknown> =
       radiologyResult.error || radiologyResult.data === null
-        ? base
+        ? { ...base }
         : { ...base, radiology: radiologyResult.data };
+
+    // Overlay pre-computed dashboard_summaries when available
+    if (!summaryResult.error && Array.isArray(summaryResult.data)) {
+      const receptionRow = summaryResult.data.find(
+        (r) => r.module_key === "reception" && r.metric_key === "overview",
+      );
+      if (
+        receptionRow &&
+        typeof receptionRow.value === "object" &&
+        receptionRow.value !== null &&
+        typeof merged.reception === "object" &&
+        merged.reception !== null
+      ) {
+        merged.reception = {
+          ...(merged.reception as Record<string, unknown>),
+          ...(receptionRow.value as Record<string, unknown>),
+        };
+      }
+    }
 
     const parsed = dashboardOverviewSchema.safeParse(merged);
     return parsed.success ? parsed.data : null;
