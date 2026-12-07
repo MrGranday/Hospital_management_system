@@ -2015,6 +2015,9 @@ isOneToOne: false
 "create_prescription_with_item":
 { Args: { "p_dosage"?: string,"p_duration"?: string,"p_frequency"?: string,"p_instructions"?: string,"p_medication_name"?: string,"p_notes"?: string,"p_patient_id": string,"p_provider_id": string,"p_quantity"?: number,"p_refills"?: number,"p_visit_id"?: string }; Returns: string
                            },
+"create_prescription_with_items":
+{ Args: { "p_allow_allergy_override"?: boolean,"p_items"?: Json,"p_notes"?: string,"p_patient_id": string,"p_provider_id": string,"p_visit_id"?: string }; Returns: string
+                           },
 "create_purchase_order":
 { Args: { "p_lines": Json,"p_notes"?: string,"p_supplier_id": string }; Returns: string
                            },

@@ -15,9 +15,12 @@ import { createAppointmentForUi, listProvidersForUi } from "@/features/appointme
 import {
   createEmrNoteAction,
   createPrescriptionForUi,
+  listPatientAllergiesForUi,
   listPrescriptionMedicationsForUi,
+  type PatientAllergyUi,
   type PrescriptionMedicationOption,
 } from "@/features/emr";
+import { findAllergyConflicts } from "@/features/emr/allergy-check";
 import {
   createLabOrderForUi,
   listLabProvidersForUi,
@@ -303,6 +306,18 @@ function ReturnModal({ onClose }: { onClose: () => void }) {
 }
 
 // === New Prescription Modal ===
+type PrescriptionDraftItem = {
+  id: string;
+  medicationName: string;
+  genericName?: string;
+  dosage: string;
+  frequency: string;
+  duration?: string;
+  quantity: number;
+  refills?: number;
+  instructions?: string;
+};
+
 function NewPrescriptionModal({ onClose }: { onClose: () => void }) {
   const { closeModal, pushToast, modalContext } = useAppStore();
   const allPatients = useAllPatients();
@@ -311,13 +326,25 @@ function NewPrescriptionModal({ onClose }: { onClose: () => void }) {
   const [providerId, setProviderId] = useState("");
   const [providers, setProviders] = useState<{ id: string; name: string; specialty: string }[]>([]);
   const [medications, setMedications] = useState<PrescriptionMedicationOption[]>([]);
+  const [allergyData, setAllergyData] = useState<{ patientId: string; allergies: PatientAllergyUi[] }>({
+    patientId: "",
+    allergies: [],
+  });
+  const [items, setItems] = useState<PrescriptionDraftItem[]>([]);
   const [medication, setMedication] = useState("");
   const [dosage, setDosage] = useState("");
   const [frequency, setFrequency] = useState("BID");
   const [duration, setDuration] = useState("7 days");
   const [quantity, setQuantity] = useState("30");
+  const [notes, setNotes] = useState("");
+  const [allergyOverride, setAllergyOverride] = useState(false);
   const [loading, setLoading] = useState(true);
   const [pending, setPending] = useState(false);
+  const allergies = useMemo(
+    () => (allergyData.patientId === patient ? allergyData.allergies : []),
+    [allergyData, patient],
+  );
+  const allergyLoading = Boolean(patient) && allergyData.patientId !== patient;
 
   useEffect(() => {
     let active = true;
@@ -349,61 +376,246 @@ function NewPrescriptionModal({ onClose }: { onClose: () => void }) {
     };
   }, [pushToast]);
 
+  useEffect(() => {
+    if (!patient) return;
+
+    let active = true;
+    listPatientAllergiesForUi({ patientId: patient })
+      .then((result) => {
+        if (!active) return;
+        if (result.ok) {
+          setAllergyData({ patientId: patient, allergies: result.allergies });
+        } else {
+          setAllergyData({ patientId: patient, allergies: [] });
+          pushToast({ title: "Could not load allergies", description: result.error, variant: "warning" });
+        }
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [patient, pushToast]);
+
+  const conflictAllergens = useMemo(
+    () => findAllergyConflicts(allergies, items),
+    [allergies, items],
+  );
+
+  const handleAddItem = () => {
+    const med = medications.find((m) => m.id === medication);
+    if (!med) {
+      pushToast({ title: "Select a medication", variant: "warning" });
+      return;
+    }
+    const qty = Number.parseInt(quantity, 10);
+    if (!Number.isInteger(qty) || qty <= 0) {
+      pushToast({ title: "Enter a valid quantity", variant: "warning" });
+      return;
+    }
+    const dose = dosage.trim() || [med.strength, med.genericName].filter(Boolean).join(" ") || med.name;
+
+    setItems((current) => [
+      ...current,
+      {
+        id: crypto.randomUUID(),
+        medicationName: med.name,
+        genericName: med.genericName || undefined,
+        dosage: dose,
+        frequency,
+        duration: duration.trim() || undefined,
+        quantity: qty,
+        refills: 0,
+      },
+    ]);
+    setMedication("");
+    setDosage("");
+    setQuantity("30");
+  };
+
   const handleSubmit = async () => {
     if (pending) return;
     const p = allPatients.find((x) => x.id === patient);
-    const med = medications.find((m) => m.id === medication);
     if (!p) { pushToast({ title: "Select a patient", variant: "warning" }); return; }
     if (!providerId) { pushToast({ title: "Select a provider", variant: "warning" }); return; }
-    if (!med) { pushToast({ title: "Select a medication", variant: "warning" }); return; }
-    const qty = parseInt(quantity);
-    if (!qty || qty <= 0) { pushToast({ title: "Enter a valid quantity", variant: "warning" }); return; }
+    if (items.length === 0) { pushToast({ title: "Add at least one medication", variant: "warning" }); return; }
+    if (conflictAllergens.length > 0 && !allergyOverride) {
+      pushToast({
+        title: "Allergy conflict",
+        description: `Confirm the override before prescribing ${conflictAllergens.map((allergy) => allergy.allergen).join(", ")}.`,
+        variant: "warning",
+      });
+      return;
+    }
 
     setPending(true);
     const result = await createPrescriptionForUi({
       patientId: p.id,
       providerId,
       visitId,
-      medicationName: med.name,
-      dosage: dosage.trim() || [med.strength, med.genericName].filter(Boolean).join(" ") || med.name,
-      frequency,
-      duration: duration.trim() || undefined,
-      quantity: qty,
-      notes: "",
+      notes: notes.trim() || undefined,
+      allowAllergyOverride: allergyOverride,
+      items: items.map((item) => ({
+        medicationName: item.medicationName,
+        genericName: item.genericName,
+        dosage: item.dosage,
+        frequency: item.frequency,
+        duration: item.duration,
+        quantity: item.quantity,
+        refills: item.refills ?? 0,
+        instructions: item.instructions,
+      })),
     });
     setPending(false);
 
     if (!result.ok) {
       pushToast({ title: "Could not create prescription", description: result.error, variant: "danger" });
+      if (result.allergyConflict) setAllergyOverride(false);
       return;
     }
 
     const rxNumber = `RX-${result.prescriptionId.slice(0, 8).toUpperCase()}`;
     const providerName = providers.find((provider) => provider.id === providerId)?.name ?? "Provider";
-    const dosageLabel = `${dosage.trim() || med.genericName || med.name} ${frequency} × ${duration}`;
-    pushToast({ title: "Prescription created", description: `${med.name} → ${p.name} — sent to Pharmacy`, variant: "success" });
+    pushToast({
+      title: "Prescription created",
+      description: `${items.length} medication${items.length === 1 ? "" : "s"} for ${p.name} sent to Pharmacy`,
+      variant: "success",
+    });
     printPrescription({
       number: rxNumber,
       patientName: p.name,
       mrn: p.mrn,
       date: new Date().toISOString(),
       doctorName: providerName,
-      items: [{ name: med.name, qty, dosage: dosageLabel }],
+      items: items.map((item) => ({
+        name: item.medicationName,
+        qty: item.quantity,
+        dosage: `${item.dosage} · ${item.frequency}${item.duration ? ` · ${item.duration}` : ""}`,
+      })),
     });
     closeModal();
   };
 
   return (
-    <ModalShell title="New Prescription" subtitle="Issue a medication order" icon={Pill} iconClass="bg-brand-50 text-brand-600" size="lg" onClose={onClose}
-      footer={<SubmitFooter onClose={closeModal} onSubmit={handleSubmit} label={pending ? "Creating..." : "Create Prescription"} icon={Pill} disabled={pending || loading || !providerId} />}>
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <div className="col-span-2 md:col-span-1"><Label className="text-xs uppercase text-muted-foreground">Patient</Label><select value={patient} onChange={(e) => setPatient(e.target.value)} className="w-full h-9 mt-1 px-3 rounded-lg border border-border bg-card text-sm"><option value="">Select...</option>{allPatients.map((p) => <option key={p.id} value={p.id}>{p.name} ({p.mrn})</option>)}</select></div>
-        <div className="col-span-2 md:col-span-1"><Label className="text-xs uppercase text-muted-foreground">Doctor</Label><select value={providerId} onChange={(e) => setProviderId(e.target.value)} disabled={loading} className="w-full h-9 mt-1 px-3 rounded-lg border border-border bg-card text-sm"><option value="">{loading ? "Loading providers..." : providers.length === 0 ? "No providers" : "Select..."}</option>{providers.map((d) => <option key={d.id} value={d.id}>{d.name}{d.specialty ? ` — ${d.specialty}` : ""}</option>)}</select></div>
-        <div><Label className="text-xs uppercase text-muted-foreground">Medication</Label><select value={medication} onChange={(e) => { setMedication(e.target.value); const med = medications.find((m) => m.id === e.target.value); if (med) setDosage([med.strength, med.genericName].filter(Boolean).join(" ")); }} disabled={loading} className="w-full h-9 mt-1 px-3 rounded-lg border border-border bg-card text-sm"><option value="">{loading ? "Loading medications..." : medications.length === 0 ? "No medications" : "Select..."}</option>{medications.map((m) => <option key={m.id} value={m.id}>{m.name}{m.genericName ? ` (${m.genericName})` : ""}{m.strength ? ` — ${m.strength}` : ""}{m.requiresPrescription ? "" : " · OTC"}</option>)}</select></div>
-        <div><Label className="text-xs uppercase text-muted-foreground">Dosage</Label><Input value={dosage} onChange={(e) => setDosage(e.target.value)} placeholder="e.g., 500mg" className="h-9 mt-1" /></div>
-        <div><Label className="text-xs uppercase text-muted-foreground">Frequency</Label><select value={frequency} onChange={(e) => setFrequency(e.target.value)} className="w-full h-9 mt-1 px-3 rounded-lg border border-border bg-card text-sm"><option>BID</option><option>TID</option><option>QID</option><option>OD</option><option>PRN</option></select></div>
-        <div><Label className="text-xs uppercase text-muted-foreground">Duration</Label><Input value={duration} onChange={(e) => setDuration(e.target.value)} className="h-9 mt-1" /></div>
-        <div className="col-span-2"><Label className="text-xs uppercase text-muted-foreground">Dispense Quantity</Label><Input type="number" value={quantity} onChange={(e) => setQuantity(e.target.value)} className="h-9 mt-1" /></div>
+    <ModalShell title="New Prescription" subtitle="Issue a multi-item medication order" icon={Pill} iconClass="bg-brand-50 text-brand-600" size="lg" onClose={onClose}
+      footer={<SubmitFooter onClose={closeModal} onSubmit={handleSubmit} label={pending ? "Creating..." : "Create Prescription"} icon={Pill} disabled={pending || loading || !providerId || items.length === 0} />}>
+      <div className="space-y-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div>
+            <Label className="text-xs uppercase text-muted-foreground">Patient</Label>
+            <select value={patient} onChange={(e) => setPatient(e.target.value)} className="w-full h-9 mt-1 px-3 rounded-lg border border-border bg-card text-sm">
+              <option value="">Select...</option>
+              {allPatients.map((p) => <option key={p.id} value={p.id}>{p.name} ({p.mrn})</option>)}
+            </select>
+          </div>
+          <div>
+            <Label className="text-xs uppercase text-muted-foreground">Doctor</Label>
+            <select value={providerId} onChange={(e) => setProviderId(e.target.value)} disabled={loading} className="w-full h-9 mt-1 px-3 rounded-lg border border-border bg-card text-sm">
+              <option value="">{loading ? "Loading providers..." : providers.length === 0 ? "No providers" : "Select..."}</option>
+              {providers.map((d) => <option key={d.id} value={d.id}>{d.name}{d.specialty ? ` · ${d.specialty}` : ""}</option>)}
+            </select>
+          </div>
+        </div>
+
+        <div className="rounded-lg border border-border/60 p-3">
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Allergies</p>
+            {allergyLoading ? <span className="text-[11px] text-muted-foreground">Checking...</span> : null}
+          </div>
+          <div className="mt-2 flex flex-wrap gap-1.5">
+            {allergies.length === 0 ? (
+              <span className="text-xs text-muted-foreground">No known active allergies.</span>
+            ) : (
+              allergies.map((allergy) => (
+                <Badge key={allergy.id} variant="outline" className="bg-amber-50 text-amber-700 border-amber-200">
+                  {allergy.allergen}{allergy.severity ? ` · ${allergy.severity}` : ""}
+                </Badge>
+              ))
+            )}
+          </div>
+        </div>
+
+        <div className="rounded-lg border border-border/60 p-3 space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Medications</p>
+            <Badge variant="outline">{items.length} added</Badge>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <div>
+              <Label className="text-xs uppercase text-muted-foreground">Medication</Label>
+              <select value={medication} onChange={(e) => { setMedication(e.target.value); const med = medications.find((m) => m.id === e.target.value); if (med) setDosage([med.strength, med.genericName].filter(Boolean).join(" ")); }} disabled={loading} className="w-full h-9 mt-1 px-3 rounded-lg border border-border bg-card text-sm">
+                <option value="">{loading ? "Loading medications..." : medications.length === 0 ? "No medications" : "Select..."}</option>
+                {medications.map((m) => <option key={m.id} value={m.id}>{m.name}{m.genericName ? ` (${m.genericName})` : ""}{m.strength ? ` · ${m.strength}` : ""}{m.requiresPrescription ? "" : " · OTC"}</option>)}
+              </select>
+            </div>
+            <div>
+              <Label className="text-xs uppercase text-muted-foreground">Dosage</Label>
+              <Input value={dosage} onChange={(e) => setDosage(e.target.value)} placeholder="e.g., 500mg" className="h-9 mt-1" />
+            </div>
+            <div>
+              <Label className="text-xs uppercase text-muted-foreground">Frequency</Label>
+              <select value={frequency} onChange={(e) => setFrequency(e.target.value)} className="w-full h-9 mt-1 px-3 rounded-lg border border-border bg-card text-sm">
+                <option>BID</option><option>TID</option><option>QID</option><option>OD</option><option>PRN</option>
+              </select>
+            </div>
+            <div>
+              <Label className="text-xs uppercase text-muted-foreground">Duration</Label>
+              <Input value={duration} onChange={(e) => setDuration(e.target.value)} className="h-9 mt-1" />
+            </div>
+            <div>
+              <Label className="text-xs uppercase text-muted-foreground">Dispense Quantity</Label>
+              <Input type="number" value={quantity} onChange={(e) => setQuantity(e.target.value)} className="h-9 mt-1" />
+            </div>
+            <div className="flex items-end">
+              <Button type="button" variant="outline" className="w-full h-9" onClick={handleAddItem} disabled={loading}>
+                <Plus className="h-4 w-4" />
+                Add medication
+              </Button>
+            </div>
+          </div>
+
+          {items.length > 0 ? (
+            <div className="space-y-2">
+              {items.map((item) => (
+                <div key={item.id} className="flex items-center justify-between gap-3 rounded-md bg-muted/40 px-3 py-2">
+                  <div className="min-w-0">
+                    <p className="text-sm font-medium text-foreground truncate">{item.medicationName}</p>
+                    <p className="text-[11px] text-muted-foreground">
+                      {item.dosage} · {item.frequency}{item.duration ? ` · ${item.duration}` : ""} · Qty {item.quantity}
+                    </p>
+                  </div>
+                  <Button type="button" variant="ghost" size="icon" className="h-7 w-7 shrink-0" onClick={() => setItems((current) => current.filter((entry) => entry.id !== item.id))} aria-label={`Remove ${item.medicationName}`}>
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </Button>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <p className="text-xs text-muted-foreground">Add one or more medications to this prescription.</p>
+          )}
+        </div>
+
+        <div>
+          <Label className="text-xs uppercase text-muted-foreground">Notes</Label>
+          <Textarea value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Optional instructions or clinical notes" className="mt-1 min-h-[64px]" />
+        </div>
+
+        {conflictAllergens.length > 0 ? (
+          <div className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-amber-900">
+            <div className="flex items-start gap-2">
+              <AlertTriangle className="h-4 w-4 mt-0.5 shrink-0" />
+              <div className="space-y-2">
+                <p className="text-sm font-medium">
+                  Allergy conflict: {conflictAllergens.map((allergy) => allergy.allergen).join(", ")}
+                </p>
+                <label className="flex items-center gap-2 text-xs font-medium">
+                  <input type="checkbox" checked={allergyOverride} onChange={(e) => setAllergyOverride(e.target.checked)} className="h-4 w-4 rounded border-amber-400" />
+                  I confirm this prescription despite the allergy warning.
+                </label>
+              </div>
+            </div>
+          </div>
+        ) : null}
       </div>
     </ModalShell>
   );
