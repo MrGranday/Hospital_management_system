@@ -180,3 +180,82 @@ export async function updateVisitStatusForUi(input: {
     return { ok: false as const, error: "You do not have permission to update visits." };
   }
 }
+
+const visitActionIdSchema = z.object({
+  visitId: z.string().uuid("Unknown visit."),
+  reason: z.string().trim().max(500, "Use 500 characters or fewer.").optional().default(""),
+});
+
+const finalizeVisitSchema = z.object({
+  visitId: z.string().uuid("Unknown visit."),
+  followUpStartsAt: z.string().trim().optional().default(""),
+  followUpProviderId: z.string().uuid().optional(),
+  followUpReason: z.string().trim().max(500, "Use 500 characters or fewer.").optional().default(""),
+});
+
+function visitRpcError(message: string): string {
+  if (message.includes("not_authorized")) return "You do not have permission to change visits.";
+  if (message.includes("invalid_visit")) return "Select a valid visit.";
+  if (message.includes("invalid_status")) return "This visit cannot be changed.";
+  if (message.includes("reason_required")) return "Enter a reason.";
+  if (message.includes("invalid_follow_up")) return "Select a valid follow-up date and provider.";
+  return "Could not update the visit. Try again.";
+}
+
+export async function cancelVisitForUi(input: { visitId: string; reason: string }) {
+  const parsed = visitActionIdSchema.safeParse(input);
+  if (!parsed.success) {
+    return { ok: false as const, error: parsed.error.issues[0]?.message ?? "Check the visit details." };
+  }
+  if (!parsed.data.reason) {
+    return { ok: false as const, error: "Enter a reason for cancelling the visit." };
+  }
+
+  try {
+    await requirePermission("visits:update");
+    const supabase = await createSupabaseServerClient();
+    const { data, error } = await supabase.rpc("cancel_visit", {
+      p_visit_id: parsed.data.visitId,
+      p_reason: parsed.data.reason,
+    });
+
+    if (error || !data) {
+      return { ok: false as const, error: error ? visitRpcError(error.message) : "Could not cancel the visit." };
+    }
+
+    return { ok: true as const };
+  } catch {
+    return { ok: false as const, error: "You do not have permission to cancel visits." };
+  }
+}
+
+export async function finalizeVisitForUi(input: {
+  visitId: string;
+  followUpStartsAt?: string;
+  followUpProviderId?: string;
+  followUpReason?: string;
+}) {
+  const parsed = finalizeVisitSchema.safeParse(input);
+  if (!parsed.success) {
+    return { ok: false as const, error: parsed.error.issues[0]?.message ?? "Check the visit details." };
+  }
+
+  try {
+    await requirePermission("visits:update");
+    const supabase = await createSupabaseServerClient();
+    const { data, error } = await supabase.rpc("finalize_visit", {
+      p_visit_id: parsed.data.visitId,
+      p_follow_up_starts_at: parsed.data.followUpStartsAt || undefined,
+      p_follow_up_provider_id: parsed.data.followUpProviderId,
+      p_follow_up_reason: parsed.data.followUpReason || undefined,
+    });
+
+    if (error) {
+      return { ok: false as const, error: visitRpcError(error.message) };
+    }
+
+    return { ok: true as const, followUpAppointmentId: data };
+  } catch {
+    return { ok: false as const, error: "You do not have permission to finalize visits." };
+  }
+}

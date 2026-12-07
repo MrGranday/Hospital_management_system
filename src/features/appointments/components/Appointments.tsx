@@ -18,11 +18,17 @@ import {
 import { Card } from "@/components/ui/card";
 import { ModuleSkeleton } from "@/components/shared/module-skeleton";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import type { Appointment } from "@/types/domain";
 import { ColorAvatar, StatusPill } from "@/components/shared/ui-bits";
 import { useAppStore } from "@/store/app-store";
-import { listAppointmentsForUi, listProvidersForUi } from "@/features/appointments/ui-actions";
+import {
+  checkInAppointmentForUi,
+  listAppointmentsForUi,
+  listProvidersForUi,
+  setAppointmentStatusForUi,
+} from "@/features/appointments/ui-actions";
 
 const STATUS_INFO: Record<Appointment["status"], { status: "success" | "warning" | "danger" | "info" | "neutral"; label: string }> = {
   scheduled: { status: "neutral", label: "Scheduled" },
@@ -44,12 +50,15 @@ const HOURS = ["08:00", "09:00", "10:00", "11:00", "12:00", "13:00", "14:00", "1
 type Provider = { id: string; name: string; specialty: string; avatarColor: string };
 
 export default function Appointments() {
-  const { openModal, pushToast, appointmentsVersion } = useAppStore();
+  const { openModal, pushToast, appointmentsVersion, bumpAppointmentsVersion } = useAppStore();
   const [selectedDate, setSelectedDate] = useState(new Date());
   const [view, setView] = useState<"day" | "week">("day");
   const [realAppointments, setRealAppointments] = useState<Appointment[] | null>(null);
   const [providers, setProviders] = useState<Provider[]>([]);
   const [selectedAppointment, setSelectedAppointment] = useState<Appointment | null>(null);
+  const [statusAction, setStatusAction] = useState<{ status: "cancelled" | "no-show"; reason: string } | null>(null);
+  const [actionPending, setActionPending] = useState(false);
+  const [actionError, setActionError] = useState("");
 
   useEffect(() => {
     let active = true;
@@ -96,6 +105,55 @@ export default function Appointments() {
     const d = new Date(selectedDate);
     d.setDate(d.getDate() + delta);
     setSelectedDate(d);
+  };
+
+  const openAppointment = (appointment: Appointment) => {
+    setStatusAction(null);
+    setActionError("");
+    setSelectedAppointment(appointment);
+  };
+
+  const checkIn = async () => {
+    if (!selectedAppointment) return;
+    setActionPending(true);
+    setActionError("");
+    const result = await checkInAppointmentForUi(selectedAppointment.id);
+    setActionPending(false);
+    if (!result.ok) {
+      setActionError(result.error);
+      return;
+    }
+    pushToast({ title: "Patient checked in", description: "Visit added to the OPD queue.", variant: "success" });
+    bumpAppointmentsVersion();
+    setSelectedAppointment(null);
+  };
+
+  const updateStatus = async () => {
+    if (!selectedAppointment || !statusAction) return;
+    if (!statusAction.reason.trim()) {
+      setActionError("Enter a reason for cancelling or marking no-show.");
+      return;
+    }
+    setActionPending(true);
+    setActionError("");
+    const result = await setAppointmentStatusForUi({
+      appointmentId: selectedAppointment.id,
+      status: statusAction.status,
+      reason: statusAction.reason,
+    });
+    setActionPending(false);
+    if (!result.ok) {
+      setActionError(result.error);
+      return;
+    }
+    pushToast({
+      title: statusAction.status === "cancelled" ? "Appointment cancelled" : "Marked no-show",
+      description: selectedAppointment.patientName,
+      variant: "success",
+    });
+    bumpAppointmentsVersion();
+    setStatusAction(null);
+    setSelectedAppointment(null);
   };
 
   useEffect(() => {
@@ -202,7 +260,7 @@ export default function Appointments() {
                             height: Math.max(60, height - 4),
                             borderLeftColor: typeInfo.color,
                           }}
-                          onClick={() => setSelectedAppointment(apt)}
+                          onClick={() => openAppointment(apt)}
                           aria-label={`Open appointment for ${apt.patientName} at ${apt.time}`}
                         >
                           <div className="p-2.5">
@@ -231,7 +289,7 @@ export default function Appointments() {
                             </p>
                             <p className="mt-1 flex items-center gap-1.5 text-muted-foreground">
                               <Clock className="h-3.5 w-3.5" />
-                              {apt.time} · {apt.duration} min · {TYPE_INFO[apt.type].label}
+                              {apt.time} Â· {apt.duration} min Â· {TYPE_INFO[apt.type].label}
                             </p>
                             <p className="mt-1.5 text-muted-foreground">
                               Next: {appointmentNextStep(apt)}
@@ -355,7 +413,7 @@ export default function Appointments() {
                   <DetailItem
                     icon={Clock}
                     label="Time"
-                    value={`${selectedAppointment.time} · ${selectedAppointment.duration} min`}
+                    value={`${selectedAppointment.time} Â· ${selectedAppointment.duration} min`}
                   />
                 </div>
 
@@ -375,20 +433,75 @@ export default function Appointments() {
                 </div>
               </div>
 
-              <div className="flex items-center justify-end gap-2 border-t border-border bg-accent/20 p-4">
-                <Button variant="outline" onClick={() => setSelectedAppointment(null)}>
-                  Close
-                </Button>
-                <Button
-                  className="bg-brand-600 hover:bg-brand-700"
-                  onClick={() => {
-                    setSelectedAppointment(null);
-                    openModal("newAppointment");
-                  }}
-                >
-                  <Plus className="h-4 w-4 mr-1.5" />
-                  New Appointment
-                </Button>
+              <div className="space-y-3 border-t border-border bg-accent/20 p-4">
+                {statusAction && (
+                  <div className="space-y-2">
+                    <Input
+                      value={statusAction.reason}
+                      onChange={(event) =>
+                        setStatusAction((current) =>
+                          current ? { ...current, reason: event.target.value } : current,
+                        )
+                      }
+                      placeholder={
+                        statusAction.status === "cancelled"
+                          ? "Reason for cancellation"
+                          : "Reason for no-show"
+                      }
+                      aria-label="Status change reason"
+                    />
+                    <div className="flex justify-end gap-2">
+                      <Button variant="outline" size="sm" onClick={() => setStatusAction(null)}>
+                        Back
+                      </Button>
+                      <Button size="sm" onClick={() => void updateStatus()} disabled={actionPending}>
+                        {actionPending ? "Saving..." : "Confirm"}
+                      </Button>
+                    </div>
+                  </div>
+                )}
+                {actionError && <p className="text-sm text-destructive">{actionError}</p>}
+                <div className="flex flex-wrap items-center justify-end gap-2">
+                  <Button variant="outline" onClick={() => setSelectedAppointment(null)}>
+                    Close
+                  </Button>
+                  {selectedAppointment.status === "scheduled" && (
+                    <Button onClick={() => void checkIn()} disabled={actionPending}>
+                      Check in
+                    </Button>
+                  )}
+                  {selectedAppointment.status !== "completed" &&
+                    selectedAppointment.status !== "cancelled" &&
+                    selectedAppointment.status !== "no-show" && (
+                      <>
+                        <Button
+                          variant="outline"
+                          onClick={() => setStatusAction({ status: "no-show", reason: "" })}
+                          disabled={actionPending}
+                        >
+                          No-show
+                        </Button>
+                        <Button
+                          variant="outline"
+                          className="text-destructive"
+                          onClick={() => setStatusAction({ status: "cancelled", reason: "" })}
+                          disabled={actionPending}
+                        >
+                          Cancel
+                        </Button>
+                      </>
+                    )}
+                  <Button
+                    className="bg-brand-600 hover:bg-brand-700"
+                    onClick={() => {
+                      setSelectedAppointment(null);
+                      openModal("newAppointment");
+                    }}
+                  >
+                    <Plus className="h-4 w-4 mr-1.5" />
+                    New Appointment
+                  </Button>
+                </div>
               </div>
             </motion.div>
           </motion.div>

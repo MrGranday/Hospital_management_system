@@ -32,7 +32,7 @@ import { readLS, writeLS } from "@/lib/storage";
 
 export type PageKey =
   | "dashboard" | "patients" | "appointments" | "opd" | "emergency" | "ipd" | "emr"
-  | "nursing" | "billing" | "pharmacy" | "lab" | "radiology" | "inventory"
+  | "nursing" | "billing" | "cashier" | "pharmacy" | "lab" | "radiology" | "inventory"
   | "blood-bank" | "insurance" | "finance" | "hr" | "reports"
   | "settings" | "activity-log" | "services"
   | "roles" | "staff" | "purchases" | "suppliers";
@@ -1425,7 +1425,11 @@ export const useAppStore = create<AppState>((set, get) => ({
     }
     bagSeq++;
     const today = new Date().toISOString().slice(0, 10);
-    const compInfo = (BLOOD_COMPONENTS_INFO as any)[input.component] as { shelfLife: number; label: string; unit: string };
+    const compInfo = BLOOD_COMPONENTS_INFO.find((c) => c.key === input.component) ?? {
+      shelfLife: 35,
+      label: input.component,
+      unit: "ml",
+    };
     const expiry = new Date();
     expiry.setDate(expiry.getDate() + compInfo.shelfLife);
     const bag: BloodBag = {
@@ -1468,7 +1472,7 @@ export const useAppStore = create<AppState>((set, get) => ({
       return null;
     }
     // Validate compatibility
-    const compatible = (BLOOD_COMPATIBILITY_MAP as any)[input.requiredBloodType] as BloodType[];
+    const compatible = BLOOD_COMPATIBILITY_MAP[input.requiredBloodType];
     if (!compatible?.includes(input.patientBloodType)) {
       get().pushToast({ title: "Incompatible transfusion", description: `Donor ${input.requiredBloodType} → recipient ${input.patientBloodType} not allowed`, variant: "danger" });
       get().logActivity({ action: "Transfusion blocked (incompatible)", category: "blood_bank", module: "blood_bank", details: `Attempted ${input.requiredBloodType} → ${input.patientBloodType}`, success: false });

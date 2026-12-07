@@ -1,7 +1,28 @@
 export {
-  listInvoicesForUi,
+  applyInvoiceDiscountForUi,
   createInvoiceForUi,
+  createChargeForUi,
+  createInvoiceFromChargesForUi,
+  createServiceForUi,
+  createWalkInCustomerForUi,
+  createWalkInInvoiceForUi,
+  getCashierInvoiceForUi,
+  listCashierInvoicesForUi,
+  listInvoicesForUi,
+  listPendingChargesForUi,
+  listServicesForUi,
   recordPaymentForUi,
+  recordSplitPaymentForUi,
+  searchWalkInCustomersForUi,
+  updateServiceForUi,
   voidInvoiceForUi,
 } from "./ui-actions";
-export type { InvoiceStatus, InvoiceUi } from "./billing-types";
+export type {
+  CashierInvoiceDetailUi,
+  CashierInvoiceUi,
+  ChargeUi,
+  InvoiceStatus,
+  InvoiceUi,
+  ServiceUi,
+  WalkInCustomerUi,
+} from "./billing-types";

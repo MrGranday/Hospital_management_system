@@ -42,6 +42,8 @@ import {
   Sun,
   Moon,
   Package,
+  Banknote,
+  Tags,
 } from "lucide-react";
 import { useAppStore, type PageKey } from "@/store/app-store";
 import { pageFromPath, pagePath } from "@/lib/app-routes";
@@ -132,6 +134,20 @@ const NAV_GROUPS: NavGroup[] = [
         requiredModule: "finance",
       },
       {
+        key: "cashier",
+        label: "Cashier",
+        icon: Banknote,
+        permission: "billing:collect",
+        requiredModule: "finance",
+      },
+      {
+        key: "services",
+        label: "Services & Pricing",
+        icon: Tags,
+        permission: "billing:read",
+        requiredModule: "finance",
+      },
+      {
         key: "pharmacy",
         label: "Pharmacy",
         icon: Pill,
@@ -158,13 +174,6 @@ const NAV_GROUPS: NavGroup[] = [
         icon: Boxes,
         permission: "inventory:read",
         requiredModule: "inventory",
-      },
-      {
-        key: "blood-bank",
-        label: "Blood Bank",
-        icon: Droplet,
-        permission: "inventory:read",
-        requiredModule: "blood_bank",
       },
       {
         key: "purchases",

@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-export const PAYMENT_METHOD_VALUES = ["cash", "card", "insurance", "other"] as const;
+export const PAYMENT_METHOD_VALUES = ["cash", "card", "other"] as const;
 
 function optionalText(max: number, message: string) {
   return z

@@ -2,8 +2,26 @@
 export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[]
 
 export type Database = {
-  
-  "public": {
+
+  "graphql_public": {
+          Tables: {
+            [_ in never]: never
+          }
+          Views: {
+            [_ in never]: never
+          }
+          Functions: {
+            "graphql":
+{ Args: { "extensions"?: Json,"operationName"?: string,"query"?: string,"variables"?: Json }; Returns: Json
+                           }
+          }
+          Enums: {
+            [_ in never]: never
+          }
+          CompositeTypes: {
+            [_ in never]: never
+          }
+        },"public": {
           Tables: {
             "admissions": {
                   Row: {
@@ -77,14 +95,14 @@ isOneToOne: false
                   ]
                 },"appointments": {
                   Row: {
-                    "created_at": string,"created_by": string | null,"deleted_at": string | null,"ends_at": string,"hospital_id": string,"id": string,"notes": string | null,"patient_id": string,"provider_id": string,"reason": string,"starts_at": string,"status": string,"type": string,"updated_at": string,"updated_by": string | null,"version": number
+                    "cancel_reason": string | null,"cancelled_at": string | null,"cancelled_by": string | null,"created_at": string,"created_by": string | null,"deleted_at": string | null,"ends_at": string,"hospital_id": string,"id": string,"no_show_at": string | null,"notes": string | null,"patient_id": string,"provider_id": string,"reason": string,"starts_at": string,"status": string,"type": string,"updated_at": string,"updated_by": string | null,"version": number
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"ends_at": string,"hospital_id": string,"id"?: string,"notes"?: string | null,"patient_id": string,"provider_id": string,"reason": string,"starts_at": string,"status": string,"type": string,"updated_at"?: string,"updated_by"?: string | null,"version"?: number
+                    "cancel_reason"?: string | null,"cancelled_at"?: string | null,"cancelled_by"?: string | null,"created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"ends_at": string,"hospital_id": string,"id"?: string,"no_show_at"?: string | null,"notes"?: string | null,"patient_id": string,"provider_id": string,"reason": string,"starts_at": string,"status": string,"type": string,"updated_at"?: string,"updated_by"?: string | null,"version"?: number
                   }
                   Update: {
-                    "created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"ends_at"?: string,"hospital_id"?: string,"id"?: string,"notes"?: string | null,"patient_id"?: string,"provider_id"?: string,"reason"?: string,"starts_at"?: string,"status"?: string,"type"?: string,"updated_at"?: string,"updated_by"?: string | null,"version"?: number
+                    "cancel_reason"?: string | null,"cancelled_at"?: string | null,"cancelled_by"?: string | null,"created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"ends_at"?: string,"hospital_id"?: string,"id"?: string,"no_show_at"?: string | null,"notes"?: string | null,"patient_id"?: string,"provider_id"?: string,"reason"?: string,"starts_at"?: string,"status"?: string,"type"?: string,"updated_at"?: string,"updated_by"?: string | null,"version"?: number
                   }
                   Relationships: [
                     {
@@ -167,14 +185,14 @@ isOneToOne: false
                   ]
                 },"charges": {
                   Row: {
-                    "created_at": string,"created_by": string | null,"currency": string,"deleted_at": string | null,"description": string,"hospital_id": string,"id": string,"invoice_line_id": string | null,"patient_id": string,"quantity": number,"service_id": string | null,"source_module": string,"source_ref": string,"status": string,"unit_price_minor": number,"updated_at": string,"updated_by": string | null,"version": number,"visit_id": string | null
+                    "created_at": string,"created_by": string | null,"currency": string,"deleted_at": string | null,"department": string | null,"description": string,"hospital_id": string,"id": string,"invoice_line_id": string | null,"patient_id": string | null,"quantity": number,"service_id": string | null,"source_module": string,"source_ref": string,"status": string,"unit_price_minor": number,"updated_at": string,"updated_by": string | null,"version": number,"visit_id": string | null,"walk_in_customer_id": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"created_by"?: string | null,"currency"?: string,"deleted_at"?: string | null,"description": string,"hospital_id": string,"id"?: string,"invoice_line_id"?: string | null,"patient_id": string,"quantity"?: number,"service_id"?: string | null,"source_module": string,"source_ref": string,"status"?: string,"unit_price_minor": number,"updated_at"?: string,"updated_by"?: string | null,"version"?: number,"visit_id"?: string | null
+                    "created_at"?: string,"created_by"?: string | null,"currency"?: string,"deleted_at"?: string | null,"department"?: string | null,"description": string,"hospital_id": string,"id"?: string,"invoice_line_id"?: string | null,"patient_id"?: string | null,"quantity"?: number,"service_id"?: string | null,"source_module": string,"source_ref": string,"status"?: string,"unit_price_minor": number,"updated_at"?: string,"updated_by"?: string | null,"version"?: number,"visit_id"?: string | null,"walk_in_customer_id"?: string | null
                   }
                   Update: {
-                    "created_at"?: string,"created_by"?: string | null,"currency"?: string,"deleted_at"?: string | null,"description"?: string,"hospital_id"?: string,"id"?: string,"invoice_line_id"?: string | null,"patient_id"?: string,"quantity"?: number,"service_id"?: string | null,"source_module"?: string,"source_ref"?: string,"status"?: string,"unit_price_minor"?: number,"updated_at"?: string,"updated_by"?: string | null,"version"?: number,"visit_id"?: string | null
+                    "created_at"?: string,"created_by"?: string | null,"currency"?: string,"deleted_at"?: string | null,"department"?: string | null,"description"?: string,"hospital_id"?: string,"id"?: string,"invoice_line_id"?: string | null,"patient_id"?: string | null,"quantity"?: number,"service_id"?: string | null,"source_module"?: string,"source_ref"?: string,"status"?: string,"unit_price_minor"?: number,"updated_at"?: string,"updated_by"?: string | null,"version"?: number,"visit_id"?: string | null,"walk_in_customer_id"?: string | null
                   }
                   Relationships: [
                     {
@@ -200,6 +218,12 @@ isOneToOne: false
       columns: ["visit_id"]
 isOneToOne: false
       referencedRelation: "visits"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "charges_walk_in_customer_id_fkey"
+      columns: ["walk_in_customer_id"]
+isOneToOne: false
+      referencedRelation: "walk_in_customers"
       referencedColumns: ["id"]
     }
                   ]
@@ -559,14 +583,14 @@ isOneToOne: false
                   ]
                 },"hospital_settings": {
                   Row: {
-                    "created_at": string,"created_by": string | null,"currency": string,"hospital_id": string,"logo_path": string | null,"notification_preferences": NonNullable<Json>,"number_formats": NonNullable<Json>,"tax_rate": number,"timezone": string,"updated_at": string
+                    "created_at": string,"created_by": string | null,"currency": string,"hospital_id": string,"logo_path": string | null,"max_cashier_discount_percent": number | null,"notification_preferences": NonNullable<Json>,"number_formats": NonNullable<Json>,"require_payment_before_release": boolean,"tax_rate": number,"timezone": string,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"created_by"?: string | null,"currency": string,"hospital_id": string,"logo_path"?: string | null,"notification_preferences"?: NonNullable<Json>,"number_formats"?: NonNullable<Json>,"tax_rate"?: number,"timezone": string,"updated_at"?: string
+                    "created_at"?: string,"created_by"?: string | null,"currency": string,"hospital_id": string,"logo_path"?: string | null,"max_cashier_discount_percent"?: number | null,"notification_preferences"?: NonNullable<Json>,"number_formats"?: NonNullable<Json>,"require_payment_before_release"?: boolean,"tax_rate"?: number,"timezone": string,"updated_at"?: string
                   }
                   Update: {
-                    "created_at"?: string,"created_by"?: string | null,"currency"?: string,"hospital_id"?: string,"logo_path"?: string | null,"notification_preferences"?: NonNullable<Json>,"number_formats"?: NonNullable<Json>,"tax_rate"?: number,"timezone"?: string,"updated_at"?: string
+                    "created_at"?: string,"created_by"?: string | null,"currency"?: string,"hospital_id"?: string,"logo_path"?: string | null,"max_cashier_discount_percent"?: number | null,"notification_preferences"?: NonNullable<Json>,"number_formats"?: NonNullable<Json>,"require_payment_before_release"?: boolean,"tax_rate"?: number,"timezone"?: string,"updated_at"?: string
                   }
                   Relationships: [
                     {
@@ -589,21 +613,27 @@ isOneToOne: true
                     "address"?: string | null,"auth_version"?: number,"code"?: string,"country"?: string,"created_at"?: string,"created_by"?: string | null,"currency"?: string,"id"?: string,"name"?: string,"phone"?: string | null,"status"?: string,"timezone"?: string,"updated_at"?: string,"updated_by"?: string | null
                   }
                   Relationships: [
-                    
+
                   ]
                 },"invoice_lines": {
                   Row: {
-                    "created_at": string,"created_by": string | null,"deleted_at": string | null,"description": string,"hospital_id": string,"id": string,"invoice_id": string,"line_total_minor": number,"quantity": number,"service_id": string | null,"unit_price_minor": number,"updated_at": string,"updated_by": string | null,"version": number
+                    "charge_id": string | null,"created_at": string,"created_by": string | null,"deleted_at": string | null,"department": string | null,"description": string,"hospital_id": string,"id": string,"invoice_id": string,"line_total_minor": number,"quantity": number,"service_id": string | null,"unit_price_minor": number,"updated_at": string,"updated_by": string | null,"version": number
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"description": string,"hospital_id": string,"id"?: string,"invoice_id": string,"line_total_minor": number,"quantity": number,"service_id"?: string | null,"unit_price_minor": number,"updated_at"?: string,"updated_by"?: string | null,"version"?: number
+                    "charge_id"?: string | null,"created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"department"?: string | null,"description": string,"hospital_id": string,"id"?: string,"invoice_id": string,"line_total_minor": number,"quantity": number,"service_id"?: string | null,"unit_price_minor": number,"updated_at"?: string,"updated_by"?: string | null,"version"?: number
                   }
                   Update: {
-                    "created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"description"?: string,"hospital_id"?: string,"id"?: string,"invoice_id"?: string,"line_total_minor"?: number,"quantity"?: number,"service_id"?: string | null,"unit_price_minor"?: number,"updated_at"?: string,"updated_by"?: string | null,"version"?: number
+                    "charge_id"?: string | null,"created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"department"?: string | null,"description"?: string,"hospital_id"?: string,"id"?: string,"invoice_id"?: string,"line_total_minor"?: number,"quantity"?: number,"service_id"?: string | null,"unit_price_minor"?: number,"updated_at"?: string,"updated_by"?: string | null,"version"?: number
                   }
                   Relationships: [
                     {
+      foreignKeyName: "invoice_lines_charge_id_fkey"
+      columns: ["charge_id"]
+isOneToOne: false
+      referencedRelation: "charges"
+      referencedColumns: ["id"]
+    },{
       foreignKeyName: "invoice_lines_hospital_id_fkey"
       columns: ["hospital_id"]
 isOneToOne: false
@@ -625,14 +655,14 @@ isOneToOne: false
                   ]
                 },"invoices": {
                   Row: {
-                    "created_at": string,"created_by": string | null,"currency": string,"deleted_at": string | null,"hospital_id": string,"id": string,"invoice_no": string,"issued_at": string | null,"patient_id": string,"status": string,"subtotal_minor": number,"tax_minor": number,"total_minor": number,"updated_at": string,"updated_by": string | null,"version": number,"void_reason": string | null,"voided_at": string | null,"voided_by": string | null
+                    "created_at": string,"created_by": string | null,"currency": string,"deleted_at": string | null,"discount_minor": number,"discount_reason": string | null,"hospital_id": string,"id": string,"invoice_no": string,"issued_at": string | null,"patient_id": string | null,"source": string,"status": string,"subtotal_minor": number,"tax_minor": number,"total_minor": number,"updated_at": string,"updated_by": string | null,"version": number,"visit_id": string | null,"void_reason": string | null,"voided_at": string | null,"voided_by": string | null,"walk_in_customer_id": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"created_by"?: string | null,"currency"?: string,"deleted_at"?: string | null,"hospital_id": string,"id"?: string,"invoice_no": string,"issued_at"?: string | null,"patient_id": string,"status": string,"subtotal_minor": number,"tax_minor": number,"total_minor": number,"updated_at"?: string,"updated_by"?: string | null,"version"?: number,"void_reason"?: string | null,"voided_at"?: string | null,"voided_by"?: string | null
+                    "created_at"?: string,"created_by"?: string | null,"currency"?: string,"deleted_at"?: string | null,"discount_minor"?: number,"discount_reason"?: string | null,"hospital_id": string,"id"?: string,"invoice_no": string,"issued_at"?: string | null,"patient_id"?: string | null,"source"?: string,"status": string,"subtotal_minor": number,"tax_minor": number,"total_minor": number,"updated_at"?: string,"updated_by"?: string | null,"version"?: number,"visit_id"?: string | null,"void_reason"?: string | null,"voided_at"?: string | null,"voided_by"?: string | null,"walk_in_customer_id"?: string | null
                   }
                   Update: {
-                    "created_at"?: string,"created_by"?: string | null,"currency"?: string,"deleted_at"?: string | null,"hospital_id"?: string,"id"?: string,"invoice_no"?: string,"issued_at"?: string | null,"patient_id"?: string,"status"?: string,"subtotal_minor"?: number,"tax_minor"?: number,"total_minor"?: number,"updated_at"?: string,"updated_by"?: string | null,"version"?: number,"void_reason"?: string | null,"voided_at"?: string | null,"voided_by"?: string | null
+                    "created_at"?: string,"created_by"?: string | null,"currency"?: string,"deleted_at"?: string | null,"discount_minor"?: number,"discount_reason"?: string | null,"hospital_id"?: string,"id"?: string,"invoice_no"?: string,"issued_at"?: string | null,"patient_id"?: string | null,"source"?: string,"status"?: string,"subtotal_minor"?: number,"tax_minor"?: number,"total_minor"?: number,"updated_at"?: string,"updated_by"?: string | null,"version"?: number,"visit_id"?: string | null,"void_reason"?: string | null,"voided_at"?: string | null,"voided_by"?: string | null,"walk_in_customer_id"?: string | null
                   }
                   Relationships: [
                     {
@@ -646,6 +676,18 @@ isOneToOne: false
       columns: ["patient_id"]
 isOneToOne: false
       referencedRelation: "patients"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "invoices_visit_id_fkey"
+      columns: ["visit_id"]
+isOneToOne: false
+      referencedRelation: "visits"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "invoices_walk_in_customer_id_fkey"
+      columns: ["walk_in_customer_id"]
+isOneToOne: false
+      referencedRelation: "walk_in_customers"
       referencedColumns: ["id"]
     }
                   ]
@@ -829,7 +871,7 @@ isOneToOne: false
                     "created_at"?: string,"created_by"?: string | null,"description"?: string | null,"id"?: string,"is_core"?: boolean,"is_deferred"?: boolean,"key"?: string,"name"?: string,"requires"?: (string)[],"soft_requires"?: (string)[],"sort"?: number,"updated_at"?: string,"updated_by"?: string | null,"version"?: number
                   }
                   Relationships: [
-                    
+
                   ]
                 },"nursing_tasks": {
                   Row: {
@@ -863,16 +905,42 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
-                },"orders": {
+                },"order_status_history": {
                   Row: {
-                    "body_part": string | null,"clinical_note": string | null,"created_at": string,"created_by": string | null,"deleted_at": string | null,"exam_name": string | null,"hospital_id": string,"id": string,"kind": string,"modality": string | null,"ordered_by": string,"paper_ref": string | null,"patient_id": string,"priority": string,"report": string | null,"reported_at": string | null,"reported_by": string | null,"source": string,"status": string,"updated_at": string,"updated_by": string | null,"version": number,"visit_id": string | null
+                    "changed_by": string | null,"created_at": string,"from_status": string | null,"hospital_id": string,"id": string,"order_id": string,"reason": string | null,"routing": string | null,"to_status": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "body_part"?: string | null,"clinical_note"?: string | null,"created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"exam_name"?: string | null,"hospital_id": string,"id"?: string,"kind": string,"modality"?: string | null,"ordered_by": string,"paper_ref"?: string | null,"patient_id": string,"priority"?: string,"report"?: string | null,"reported_at"?: string | null,"reported_by"?: string | null,"source": string,"status": string,"updated_at"?: string,"updated_by"?: string | null,"version"?: number,"visit_id"?: string | null
+                    "changed_by"?: string | null,"created_at"?: string,"from_status"?: string | null,"hospital_id": string,"id"?: string,"order_id": string,"reason"?: string | null,"routing"?: string | null,"to_status": string
                   }
                   Update: {
-                    "body_part"?: string | null,"clinical_note"?: string | null,"created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"exam_name"?: string | null,"hospital_id"?: string,"id"?: string,"kind"?: string,"modality"?: string | null,"ordered_by"?: string,"paper_ref"?: string | null,"patient_id"?: string,"priority"?: string,"report"?: string | null,"reported_at"?: string | null,"reported_by"?: string | null,"source"?: string,"status"?: string,"updated_at"?: string,"updated_by"?: string | null,"version"?: number,"visit_id"?: string | null
+                    "changed_by"?: string | null,"created_at"?: string,"from_status"?: string | null,"hospital_id"?: string,"id"?: string,"order_id"?: string,"reason"?: string | null,"routing"?: string | null,"to_status"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "order_status_history_hospital_id_fkey"
+      columns: ["hospital_id"]
+isOneToOne: false
+      referencedRelation: "hospitals"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "order_status_history_order_id_fkey"
+      columns: ["order_id"]
+isOneToOne: false
+      referencedRelation: "orders"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"orders": {
+                  Row: {
+                    "body_part": string | null,"cancel_reason": string | null,"clinical_note": string | null,"created_at": string,"created_by": string | null,"deleted_at": string | null,"destination_module": string | null,"exam_name": string | null,"external_ref": string | null,"hospital_id": string,"id": string,"kind": string,"modality": string | null,"ordered_by": string,"paper_ref": string | null,"patient_id": string,"priority": string,"report": string | null,"reported_at": string | null,"reported_by": string | null,"routing": string,"source": string,"status": string,"updated_at": string,"updated_by": string | null,"version": number,"visit_id": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "body_part"?: string | null,"cancel_reason"?: string | null,"clinical_note"?: string | null,"created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"destination_module"?: string | null,"exam_name"?: string | null,"external_ref"?: string | null,"hospital_id": string,"id"?: string,"kind": string,"modality"?: string | null,"ordered_by": string,"paper_ref"?: string | null,"patient_id": string,"priority"?: string,"report"?: string | null,"reported_at"?: string | null,"reported_by"?: string | null,"routing"?: string,"source": string,"status": string,"updated_at"?: string,"updated_by"?: string | null,"version"?: number,"visit_id"?: string | null
+                  }
+                  Update: {
+                    "body_part"?: string | null,"cancel_reason"?: string | null,"clinical_note"?: string | null,"created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"destination_module"?: string | null,"exam_name"?: string | null,"external_ref"?: string | null,"hospital_id"?: string,"id"?: string,"kind"?: string,"modality"?: string | null,"ordered_by"?: string,"paper_ref"?: string | null,"patient_id"?: string,"priority"?: string,"report"?: string | null,"reported_at"?: string | null,"reported_by"?: string | null,"routing"?: string,"source"?: string,"status"?: string,"updated_at"?: string,"updated_by"?: string | null,"version"?: number,"visit_id"?: string | null
                   }
                   Relationships: [
                     {
@@ -993,14 +1061,14 @@ isOneToOne: false
                   ]
                 },"payments": {
                   Row: {
-                    "amount_minor": number,"created_at": string,"created_by": string | null,"currency": string,"deleted_at": string | null,"hospital_id": string,"id": string,"invoice_id": string,"paid_at": string,"payment_method": string,"reference": string | null,"updated_at": string,"updated_by": string | null,"version": number
+                    "amount_minor": number,"change_minor": number | null,"created_at": string,"created_by": string | null,"currency": string,"deleted_at": string | null,"hospital_id": string,"id": string,"invoice_id": string,"paid_at": string,"payment_method": string,"received_minor": number | null,"reference": string | null,"updated_at": string,"updated_by": string | null,"version": number
                   }
                   ComputedFields: never
                   Insert: {
-                    "amount_minor": number,"created_at"?: string,"created_by"?: string | null,"currency"?: string,"deleted_at"?: string | null,"hospital_id": string,"id"?: string,"invoice_id": string,"paid_at"?: string,"payment_method": string,"reference"?: string | null,"updated_at"?: string,"updated_by"?: string | null,"version"?: number
+                    "amount_minor": number,"change_minor"?: number | null,"created_at"?: string,"created_by"?: string | null,"currency"?: string,"deleted_at"?: string | null,"hospital_id": string,"id"?: string,"invoice_id": string,"paid_at"?: string,"payment_method": string,"received_minor"?: number | null,"reference"?: string | null,"updated_at"?: string,"updated_by"?: string | null,"version"?: number
                   }
                   Update: {
-                    "amount_minor"?: number,"created_at"?: string,"created_by"?: string | null,"currency"?: string,"deleted_at"?: string | null,"hospital_id"?: string,"id"?: string,"invoice_id"?: string,"paid_at"?: string,"payment_method"?: string,"reference"?: string | null,"updated_at"?: string,"updated_by"?: string | null,"version"?: number
+                    "amount_minor"?: number,"change_minor"?: number | null,"created_at"?: string,"created_by"?: string | null,"currency"?: string,"deleted_at"?: string | null,"hospital_id"?: string,"id"?: string,"invoice_id"?: string,"paid_at"?: string,"payment_method"?: string,"received_minor"?: number | null,"reference"?: string | null,"updated_at"?: string,"updated_by"?: string | null,"version"?: number
                   }
                   Relationships: [
                     {
@@ -1029,7 +1097,7 @@ isOneToOne: false
                     "action"?: string,"clinical_authoring"?: boolean,"created_at"?: string,"description"?: string | null,"id"?: string,"key"?: string,"label"?: string,"module"?: string,"sod_group"?: string | null
                   }
                   Relationships: [
-                    
+
                   ]
                 },"pharmacy_sale_items": {
                   Row: {
@@ -1351,6 +1419,32 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"receipts": {
+                  Row: {
+                    "amount_minor": number,"cashier_id": string | null,"cashier_name": string | null,"created_at": string,"currency": string,"hospital_id": string,"id": string,"invoice_id": string,"is_copy": boolean,"issued_at": string,"receipt_no": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "amount_minor": number,"cashier_id"?: string | null,"cashier_name"?: string | null,"created_at"?: string,"currency": string,"hospital_id": string,"id"?: string,"invoice_id": string,"is_copy"?: boolean,"issued_at"?: string,"receipt_no": string
+                  }
+                  Update: {
+                    "amount_minor"?: number,"cashier_id"?: string | null,"cashier_name"?: string | null,"created_at"?: string,"currency"?: string,"hospital_id"?: string,"id"?: string,"invoice_id"?: string,"is_copy"?: boolean,"issued_at"?: string,"receipt_no"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "receipts_hospital_id_fkey"
+      columns: ["hospital_id"]
+isOneToOne: false
+      referencedRelation: "hospitals"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "receipts_invoice_id_fkey"
+      columns: ["invoice_id"]
+isOneToOne: false
+      referencedRelation: "invoices"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"role_permissions": {
                   Row: {
                     "hospital_id": string | null,"permission_id": string,"role_id": string
@@ -1403,16 +1497,42 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
-                },"services": {
+                },"service_price_history": {
                   Row: {
-                    "code": string,"created_at": string,"created_by": string | null,"currency": string,"deleted_at": string | null,"department": string | null,"description": string | null,"hospital_id": string,"id": string,"is_active": boolean,"name": string,"unit_price_minor": number,"updated_at": string,"updated_by": string | null,"version": number
+                    "changed_at": string,"changed_by": string | null,"currency": string,"hospital_id": string,"id": string,"new_price_minor": number,"old_price_minor": number,"reason": string | null,"service_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "code": string,"created_at"?: string,"created_by"?: string | null,"currency"?: string,"deleted_at"?: string | null,"department"?: string | null,"description"?: string | null,"hospital_id": string,"id"?: string,"is_active"?: boolean,"name": string,"unit_price_minor": number,"updated_at"?: string,"updated_by"?: string | null,"version"?: number
+                    "changed_at"?: string,"changed_by"?: string | null,"currency": string,"hospital_id": string,"id"?: string,"new_price_minor": number,"old_price_minor": number,"reason"?: string | null,"service_id": string
                   }
                   Update: {
-                    "code"?: string,"created_at"?: string,"created_by"?: string | null,"currency"?: string,"deleted_at"?: string | null,"department"?: string | null,"description"?: string | null,"hospital_id"?: string,"id"?: string,"is_active"?: boolean,"name"?: string,"unit_price_minor"?: number,"updated_at"?: string,"updated_by"?: string | null,"version"?: number
+                    "changed_at"?: string,"changed_by"?: string | null,"currency"?: string,"hospital_id"?: string,"id"?: string,"new_price_minor"?: number,"old_price_minor"?: number,"reason"?: string | null,"service_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "service_price_history_hospital_id_fkey"
+      columns: ["hospital_id"]
+isOneToOne: false
+      referencedRelation: "hospitals"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "service_price_history_service_id_fkey"
+      columns: ["service_id"]
+isOneToOne: false
+      referencedRelation: "services"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"services": {
+                  Row: {
+                    "category": string,"code": string,"created_at": string,"created_by": string | null,"currency": string,"deleted_at": string | null,"department": string | null,"description": string | null,"hospital_id": string,"id": string,"is_active": boolean,"is_taxable": boolean,"name": string,"unit_price_minor": number,"updated_at": string,"updated_by": string | null,"version": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "category"?: string,"code": string,"created_at"?: string,"created_by"?: string | null,"currency"?: string,"deleted_at"?: string | null,"department"?: string | null,"description"?: string | null,"hospital_id": string,"id"?: string,"is_active"?: boolean,"is_taxable"?: boolean,"name": string,"unit_price_minor": number,"updated_at"?: string,"updated_by"?: string | null,"version"?: number
+                  }
+                  Update: {
+                    "category"?: string,"code"?: string,"created_at"?: string,"created_by"?: string | null,"currency"?: string,"deleted_at"?: string | null,"department"?: string | null,"description"?: string | null,"hospital_id"?: string,"id"?: string,"is_active"?: boolean,"is_taxable"?: boolean,"name"?: string,"unit_price_minor"?: number,"updated_at"?: string,"updated_by"?: string | null,"version"?: number
                   }
                   Relationships: [
                     {
@@ -1659,14 +1779,14 @@ isOneToOne: false
                   ]
                 },"visits": {
                   Row: {
-                    "appointment_id": string | null,"chief_complaint": string | null,"completed_at": string | null,"created_at": string,"created_by": string | null,"deleted_at": string | null,"hospital_id": string,"id": string,"notes": string | null,"patient_id": string,"provider_id": string,"queue_position": number | null,"started_at": string | null,"status": string,"updated_at": string,"updated_by": string | null,"version": number
+                    "appointment_id": string | null,"cancel_reason": string | null,"cancelled_at": string | null,"cancelled_by": string | null,"chief_complaint": string | null,"completed_at": string | null,"created_at": string,"created_by": string | null,"deleted_at": string | null,"finalized_at": string | null,"hospital_id": string,"id": string,"notes": string | null,"patient_id": string,"provider_id": string,"queue_position": number | null,"started_at": string | null,"status": string,"updated_at": string,"updated_by": string | null,"version": number,"visit_no": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "appointment_id"?: string | null,"chief_complaint"?: string | null,"completed_at"?: string | null,"created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"hospital_id": string,"id"?: string,"notes"?: string | null,"patient_id": string,"provider_id": string,"queue_position"?: number | null,"started_at"?: string | null,"status": string,"updated_at"?: string,"updated_by"?: string | null,"version"?: number
+                    "appointment_id"?: string | null,"cancel_reason"?: string | null,"cancelled_at"?: string | null,"cancelled_by"?: string | null,"chief_complaint"?: string | null,"completed_at"?: string | null,"created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"finalized_at"?: string | null,"hospital_id": string,"id"?: string,"notes"?: string | null,"patient_id": string,"provider_id": string,"queue_position"?: number | null,"started_at"?: string | null,"status": string,"updated_at"?: string,"updated_by"?: string | null,"version"?: number,"visit_no"?: string | null
                   }
                   Update: {
-                    "appointment_id"?: string | null,"chief_complaint"?: string | null,"completed_at"?: string | null,"created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"hospital_id"?: string,"id"?: string,"notes"?: string | null,"patient_id"?: string,"provider_id"?: string,"queue_position"?: number | null,"started_at"?: string | null,"status"?: string,"updated_at"?: string,"updated_by"?: string | null,"version"?: number
+                    "appointment_id"?: string | null,"cancel_reason"?: string | null,"cancelled_at"?: string | null,"cancelled_by"?: string | null,"chief_complaint"?: string | null,"completed_at"?: string | null,"created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"finalized_at"?: string | null,"hospital_id"?: string,"id"?: string,"notes"?: string | null,"patient_id"?: string,"provider_id"?: string,"queue_position"?: number | null,"started_at"?: string | null,"status"?: string,"updated_at"?: string,"updated_by"?: string | null,"version"?: number,"visit_no"?: string | null
                   }
                   Relationships: [
                     {
@@ -1727,6 +1847,26 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"walk_in_customers": {
+                  Row: {
+                    "created_at": string,"created_by": string | null,"deleted_at": string | null,"full_name": string,"hospital_id": string,"id": string,"notes": string | null,"phone": string,"updated_at": string,"updated_by": string | null,"version": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"full_name": string,"hospital_id": string,"id"?: string,"notes"?: string | null,"phone": string,"updated_at"?: string,"updated_by"?: string | null,"version"?: number
+                  }
+                  Update: {
+                    "created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"full_name"?: string,"hospital_id"?: string,"id"?: string,"notes"?: string | null,"phone"?: string,"updated_at"?: string,"updated_by"?: string | null,"version"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "walk_in_customers_hospital_id_fkey"
+      columns: ["hospital_id"]
+isOneToOne: false
+      referencedRelation: "hospitals"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"wards": {
                   Row: {
                     "created_at": string,"created_by": string | null,"hospital_id": string,"id": string,"is_active": boolean,"name": string,"updated_at": string,"updated_by": string | null,"version": number,"ward_type": string
@@ -1756,11 +1896,19 @@ isOneToOne: false
             "admit_patient":
 { Args: { "p_bed_id": string,"p_condition": string,"p_diagnosis": string,"p_expected_stay_days"?: number,"p_notes"?: string,"p_patient_id": string }; Returns: string
                            },
+"apply_invoice_discount":
+{ Args: { "p_discount_minor": number,"p_invoice_id": string,"p_reason": string }; Returns: boolean
+                           },
 "approve_purchase_order":
 { Args: { "p_purchase_order_id": string }; Returns: undefined
                            },
 "approve_purchase_return":
 { Args: { "p_purchase_return_id": string }; Returns: undefined
+                           },
+"archive_partition_rows":
+{ Args: { "p_limit"?: number,"p_offset"?: number,"p_partition_name": string }; Returns: {
+              "record": Json
+            }[]
                            },
 "archive_patient":
 { Args: { "p_patient_id": string }; Returns: boolean
@@ -1768,17 +1916,55 @@ isOneToOne: false
 "cancel_purchase_order":
 { Args: { "p_purchase_order_id": string,"p_reason": string }; Returns: undefined
                            },
+"cancel_visit":
+{ Args: { "p_reason": string,"p_visit_id": string }; Returns: boolean
+                           },
+"check_in_appointment":
+{ Args: { "p_appointment_id": string }; Returns: {
+              "appointment_id": string | null,
+"cancel_reason": string | null,
+"cancelled_at": string | null,
+"cancelled_by": string | null,
+"chief_complaint": string | null,
+"completed_at": string | null,
+"created_at": string,
+"created_by": string | null,
+"deleted_at": string | null,
+"finalized_at": string | null,
+"hospital_id": string,
+"id": string,
+"notes": string | null,
+"patient_id": string,
+"provider_id": string,
+"queue_position": number | null,
+"started_at": string | null,
+"status": string,
+"updated_at": string,
+"updated_by": string | null,
+"version": number,
+"visit_no": string | null
+            }
+                          SetofOptions: {
+        from: "*"
+        to: "visits"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
 "complete_purchase_return":
 { Args: { "p_purchase_return_id": string }; Returns: undefined
                            },
 "create_appointment":
 { Args: { "p_ends_at": string,"p_notes"?: string,"p_patient_id": string,"p_provider_id": string,"p_reason": string,"p_starts_at": string,"p_type": string }; Returns: {
-              "created_at": string,
+              "cancel_reason": string | null,
+"cancelled_at": string | null,
+"cancelled_by": string | null,
+"created_at": string,
 "created_by": string | null,
 "deleted_at": string | null,
 "ends_at": string,
 "hospital_id": string,
 "id": string,
+"no_show_at": string | null,
 "notes": string | null,
 "patient_id": string,
 "provider_id": string,
@@ -1811,6 +1997,12 @@ isOneToOne: false
 "create_invoice":
 { Args: { "p_currency"?: string,"p_lines"?: Json,"p_patient_id": string,"p_status"?: string,"p_tax_minor"?: number }; Returns: string
                            },
+"create_invoice_from_charges":
+{ Args: { "p_charge_ids"?: (string)[],"p_discount_minor"?: number,"p_discount_reason"?: string,"p_patient_id": string,"p_status"?: string,"p_tax_minor"?: number,"p_visit_id"?: string }; Returns: string
+                           },
+"create_invoice_v2":
+{ Args: { "p_currency"?: string,"p_discount_minor"?: number,"p_discount_reason"?: string,"p_lines"?: Json,"p_patient_id": string,"p_status"?: string,"p_tax_minor"?: number,"p_visit_id"?: string }; Returns: string
+                           },
 "create_lab_order":
 { Args: { "p_notes"?: string,"p_patient_id": string,"p_priority": string,"p_provider_id": string,"p_tests"?: (string)[],"p_visit_id"?: string }; Returns: string
                            },
@@ -1821,7 +2013,7 @@ isOneToOne: false
 { Args: { "p_customer_name"?: string,"p_discount_minor"?: number,"p_items": Json,"p_notes"?: string,"p_patient_id"?: string,"p_payment_method"?: string }; Returns: string
                            },
 "create_prescription_with_item":
-{ Args: { "p_dosage": string,"p_duration": string | null,"p_frequency": string,"p_instructions": string | null,"p_medication_name": string,"p_notes": string | null,"p_patient_id": string,"p_provider_id": string,"p_quantity": number,"p_refills": number,"p_visit_id": string | null }; Returns: string
+{ Args: { "p_dosage"?: string,"p_duration"?: string,"p_frequency"?: string,"p_instructions"?: string,"p_medication_name"?: string,"p_notes"?: string,"p_patient_id": string,"p_provider_id": string,"p_quantity"?: number,"p_refills"?: number,"p_visit_id"?: string }; Returns: string
                            },
 "create_purchase_order":
 { Args: { "p_lines": Json,"p_notes"?: string,"p_supplier_id": string }; Returns: string
@@ -1832,11 +2024,15 @@ isOneToOne: false
 "create_visit":
 { Args: { "p_appointment_id"?: string,"p_chief_complaint"?: string,"p_patient_id": string,"p_provider_id": string }; Returns: {
               "appointment_id": string | null,
+"cancel_reason": string | null,
+"cancelled_at": string | null,
+"cancelled_by": string | null,
 "chief_complaint": string | null,
 "completed_at": string | null,
 "created_at": string,
 "created_by": string | null,
 "deleted_at": string | null,
+"finalized_at": string | null,
 "hospital_id": string,
 "id": string,
 "notes": string | null,
@@ -1847,7 +2043,8 @@ isOneToOne: false
 "status": string,
 "updated_at": string,
 "updated_by": string | null,
-"version": number
+"version": number,
+"visit_no": string | null
             }
                           SetofOptions: {
         from: "*"
@@ -1855,6 +2052,12 @@ isOneToOne: false
         isOneToOne: true
         isSetofReturn: false
       } },
+"create_walk_in_customer":
+{ Args: { "p_full_name": string,"p_notes"?: string,"p_phone": string }; Returns: string
+                           },
+"create_walk_in_invoice":
+{ Args: { "p_currency"?: string,"p_customer_id": string,"p_discount_minor"?: number,"p_discount_reason"?: string,"p_lines"?: Json,"p_status"?: string,"p_tax_minor"?: number }; Returns: string
+                           },
 "current_user_access":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
@@ -1870,6 +2073,15 @@ isOneToOne: false
 "dispense_prescription_item":
 { Args: { "p_prescription_item_id": string,"p_quantity"?: number }; Returns: undefined
                            },
+"finalize_archive_partition":
+{ Args: { "p_partition_name": string,"p_row_count": number,"p_sha256_checksum": string,"p_storage_path": string }; Returns: undefined
+                           },
+"finalize_visit":
+{ Args: { "p_follow_up_provider_id"?: string,"p_follow_up_reason"?: string,"p_follow_up_starts_at"?: string,"p_visit_id": string }; Returns: string
+                           },
+"get_cashier_invoice":
+{ Args: { "p_invoice_id": string }; Returns: Json
+                           },
 "hospital_dashboard_overview":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
@@ -1879,6 +2091,16 @@ isOneToOne: false
 "list_appointments":
 { Args: { "p_limit"?: number,"p_offset"?: number,"p_provider_id"?: string,"p_query"?: string,"p_status"?: string }; Returns: {
               "created_at": string,"ends_at": string,"id": string,"patient_id": string,"patient_mrn": string,"patient_name": string,"provider_id": string,"provider_name": string,"reason": string,"starts_at": string,"status": string,"total_count": number,"type": string
+            }[]
+                           },
+"list_archivable_partitions":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "cold_bucket": string,"cutoff_date": string,"partition_name": string,"table_name": string,"table_schema": string
+            }[]
+                           },
+"list_cashier_invoices":
+{ Args: { "p_limit"?: number,"p_query"?: string }; Returns: {
+              "balance_minor": number,"created_at": string,"credit_minor": number,"currency": string,"id": string,"invoice_no": string,"issued_at": string,"owner_mrn": string,"owner_name": string,"owner_phone": string,"paid_minor": number,"status": string,"total_minor": number,"visit_id": string
             }[]
                            },
 "list_hospital_audit_events":
@@ -1914,6 +2136,11 @@ isOneToOne: false
 "list_patients":
 { Args: { "p_limit"?: number,"p_offset"?: number,"p_query"?: string }; Returns: {
               "created_at": string,"date_of_birth": string,"full_name": string,"id": string,"mrn": string,"phone": string,"sex": string,"total_count": number
+            }[]
+                           },
+"list_pending_charges_for_visit":
+{ Args: { "p_patient_id": string,"p_visit_id"?: string }; Returns: {
+              "created_at": string,"currency": string,"description": string,"id": string,"quantity": number,"service_id": string,"status": string,"unit_price_minor": number,"visit_id": string
             }[]
                            },
 "list_pharmacy_inventory":
@@ -1961,6 +2188,11 @@ isOneToOne: false
               "body_part": string,"clinical_note": string,"created_at": string,"exam_name": string,"id": string,"modality": string,"ordered_by": string,"patient_id": string,"patient_mrn": string,"patient_name": string,"priority": string,"provider_name": string,"report": string,"status": string,"updated_at": string,"version": number
             }[]
                            },
+"list_services":
+{ Args: { "p_include_inactive"?: boolean,"p_query"?: string }; Returns: {
+              "category": string,"code": string,"currency": string,"department": string,"description": string,"id": string,"is_active": boolean,"is_taxable": boolean,"name": string,"unit_price_minor": number,"updated_at": string,"version": number
+            }[]
+                           },
 "list_visits":
 { Args: { "p_limit"?: number,"p_offset"?: number,"p_query"?: string,"p_status"?: string }; Returns: {
               "appointment_id": string,"chief_complaint": string,"completed_at": string,"created_at": string,"id": string,"patient_id": string,"patient_mrn": string,"patient_name": string,"provider_id": string,"provider_name": string,"queue_position": number,"started_at": string,"status": string,"total_count": number
@@ -1996,6 +2228,9 @@ isOneToOne: false
 "record_platform_audit_event":
 { Args: { "p_action": string,"p_details"?: Json,"p_hospital_id": string,"p_reason"?: string,"p_target_id": string,"p_target_table": string }; Returns: undefined
                            },
+"record_split_payment":
+{ Args: { "p_create_receipt"?: boolean,"p_invoice_id": string,"p_payments": Json }; Returns: Json
+                           },
 "record_vitals":
 { Args: { "p_blood_pressure_diastolic"?: number,"p_blood_pressure_systolic"?: number,"p_heart_rate"?: number,"p_height_cm"?: number,"p_notes"?: string,"p_oxygen_saturation"?: number,"p_respiratory_rate"?: number,"p_temperature_c"?: number,"p_visit_id": string,"p_weight_kg"?: number }; Returns: {
               "blood_pressure_diastolic": number | null,
@@ -2024,6 +2259,12 @@ isOneToOne: false
         isOneToOne: true
         isSetofReturn: false
       } },
+"refresh_all_dashboard_summaries":
+{ Args: Record<PropertyKey, never>; Returns: number
+                           },
+"refresh_hospital_dashboard_summary":
+{ Args: { "p_hospital_id": string }; Returns: undefined
+                           },
 "register_patient":
 { Args: { "p_address"?: string,"p_blood_group"?: string,"p_date_of_birth"?: string,"p_email"?: string,"p_full_name": string,"p_notes"?: string,"p_phone"?: string,"p_sex"?: string }; Returns: {
               "address": string | null,
@@ -2051,6 +2292,14 @@ isOneToOne: false
         isOneToOne: true
         isSetofReturn: false
       } },
+"search_walk_in_customers":
+{ Args: { "p_query"?: string }; Returns: {
+              "created_at": string,"full_name": string,"id": string,"phone": string
+            }[]
+                           },
+"set_appointment_status":
+{ Args: { "p_appointment_id": string,"p_reason"?: string,"p_status": string }; Returns: boolean
+                           },
 "set_hospital_modules":
 { Args: { "p_hospital_id": string,"p_modules": (string)[],"p_reason": string }; Returns: undefined
                            },
@@ -2185,9 +2434,13 @@ export type CompositeTypes<
   : never
 
 export const Constants = {
-  "public": {
+  "graphql_public": {
           Enums: {
-            
+
+          }
+        },"public": {
+          Enums: {
+
           }
         }
 } as const

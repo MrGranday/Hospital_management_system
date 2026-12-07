@@ -291,7 +291,7 @@ export default function HR() {
         <KpiCard label="Total Staff" value={stats.totalStaff} icon={Users} accent="brand" delay={0} sub={`${stats.activeStaff} active`} />
         <KpiCard label="Present Today" value={stats.presentToday} icon={TrendingUp} accent="emerald" sub={`${attendanceRate}% of active staff`} delay={0.05} />
         <KpiCard label="On Leave Today" value={stats.onLeaveToday} icon={Calendar} accent="amber" sub={`${stats.pendingLeave} pending requests`} delay={0.1} />
-        <KpiCard label="Monthly Payroll" value={stats.monthlyPayrollMinor} format={(value) => money(Math.round(value))} icon={Wallet} accent="violet" sub="annual salary / 12" delay={0.15} />
+        <KpiCard label="Scheduled Shifts" value={stats.scheduledShifts} icon={Building2} accent="violet" sub="upcoming shifts" delay={0.15} />
       </div>
 
       <Card className="border-border/60 shadow-soft rounded-xl overflow-hidden">
@@ -630,7 +630,7 @@ export default function HR() {
             <div className="space-y-5">
               <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                 <MetricCard label="Attendance rate today" value={`${attendanceRate}%`} hint={`${stats.presentToday} of ${stats.activeStaff} active staff`} tone="emerald" />
-                <MetricCard label="Monthly payroll" value={money(stats.monthlyPayrollMinor)} hint={`${stats.totalStaff} staff on payroll`} tone="violet" />
+                <MetricCard label="Scheduled shifts" value={String(stats.scheduledShifts)} hint={`${stats.totalStaff} active roster`} tone="violet" />
                 <MetricCard label="Pending leave" value={String(stats.pendingLeave)} hint={`${stats.scheduledShifts} upcoming shifts`} tone="amber" />
               </div>
 

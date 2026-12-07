@@ -37,28 +37,34 @@ describe("Module Registry", () => {
     }
   });
 
-  it("validates dependency rules (e.g. inpatient requires opd)", () => {
+  it("allows every module to be enabled standalone without hard module-to-module dependencies", () => {
     const inpatient = getModule("inpatient");
-    expect(inpatient?.requires).toContain("opd");
+    expect(inpatient?.requires).toEqual([]);
+    expect(inpatient?.softRequires).toContain("opd");
 
-    // Invalid combination: inpatient enabled without opd
-    const invalidCheck = validateDependencies(["inpatient", "pharmacy"]);
-    expect(invalidCheck.valid).toBe(false);
-    expect(invalidCheck.errors.length).toBeGreaterThan(0);
+    for (const mod of getModules()) {
+      const check = validateDependencies([mod.key]);
+      expect(check.valid).toBe(true);
+    }
 
-    // Valid combination: inpatient enabled with opd
-    const validCheck = validateDependencies(["reception", "opd", "inpatient"]);
-    expect(validCheck.valid).toBe(true);
+    const pharmacyOnly = validateModuleSelection(["pharmacy"]);
+    expect(pharmacyOnly.valid).toBe(true);
+    expect(resolveModuleSelection(["pharmacy"])).toContain("pharmacy");
+
+    const clinicCombo = validateModuleSelection(["reception", "pharmacy", "finance"]);
+    expect(clinicCombo.valid).toBe(true);
+    expect(resolveModuleSelection(["reception", "pharmacy", "finance"])).toEqual(
+      expect.arrayContaining(["reception", "pharmacy", "finance"]),
+    );
   });
 
   it("marks reception as the only core module", () => {
     expect(getCoreModuleKeys()).toEqual(["reception"]);
   });
 
-  it("resolves hard dependencies and always includes core modules", () => {
+  it("always includes core modules in resolved selections", () => {
     const resolved = resolveModuleSelection(["inpatient"]);
     expect(resolved).toContain("reception");
-    expect(resolved).toContain("opd");
     expect(resolved).toContain("inpatient");
   });
 

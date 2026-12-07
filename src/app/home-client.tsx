@@ -24,6 +24,12 @@ const OPD = dynamic(moduleLoaders.opd, {
 const Billing = dynamic(moduleLoaders.billing, {
   loading: () => <ModuleSkeleton kind="billing" />,
 });
+const Cashier = dynamic(moduleLoaders.cashier, {
+  loading: () => <ModuleSkeleton kind="billing" />,
+});
+const Services = dynamic(moduleLoaders.services, {
+  loading: () => <ModuleSkeleton kind="billing" />,
+});
 const Pharmacy = dynamic(moduleLoaders.pharmacy, {
   loading: () => <ModuleSkeleton kind="pharmacy" />,
 });
@@ -159,6 +165,9 @@ export default function HomeClient({
       { page: "appointments", perm: "appointments:read", mod: "reception" },
       { page: "opd", perm: "visits:read", mod: "opd" },
       { page: "lab", perm: "lab:read", mod: "lab" },
+      { page: "billing", perm: "billing:read", mod: "finance" },
+      { page: "cashier", perm: "billing:collect", mod: "finance" },
+      { page: "services", perm: "billing:read", mod: "finance" },
       { page: "pharmacy", perm: "pharmacy:read", mod: "pharmacy" },
       { page: "finance", perm: "finance:read", mod: "finance" },
       { page: "hr", perm: "hr:read", mod: "hr" },
@@ -215,6 +224,10 @@ function PageRouter({
       return <Appointments />;
     case "billing":
       return <Billing />;
+    case "cashier":
+      return <Cashier />;
+    case "services":
+      return <Services />;
     case "pharmacy":
       return <Pharmacy />;
     case "lab":
@@ -258,7 +271,6 @@ function PageRouter({
     case "settings":
       return <Settings />;
     case "insurance":
-    case "services":
       return (
         <div className="space-y-6">
           <div>

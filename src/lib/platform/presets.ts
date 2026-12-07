@@ -7,28 +7,41 @@ export type PlatformPreset = {
 
 export const PLATFORM_PRESETS: PlatformPreset[] = [
   {
-    key: "small_clinic",
-    name: "Small clinic",
-    description: "Reception, outpatient visits and a dispensing pharmacy.",
-    modules: ["opd", "pharmacy"],
+    key: "pharmacy_only",
+    name: "Pharmacy only",
+    description: "Standalone dispensing counter, walk-in sales, stock and batches.",
+    modules: ["pharmacy"],
   },
   {
-    key: "clinic",
-    name: "Clinic with diagnostics",
-    description: "Outpatient care, pharmacy and laboratory diagnostics.",
-    modules: ["opd", "pharmacy", "lab"],
+    key: "diagnostic_center",
+    name: "Diagnostic center",
+    description: "Reception, laboratory, radiology and finance.",
+    modules: ["reception", "lab", "radiology", "finance"],
+  },
+  {
+    key: "small_clinic",
+    name: "Small clinic",
+    description: "Reception, outpatient visits, pharmacy and finance.",
+    modules: ["reception", "opd", "pharmacy", "finance"],
+  },
+  {
+    key: "doctor_clinic",
+    name: "Doctor clinic",
+    description: "Reception, outpatient consultation and finance.",
+    modules: ["reception", "opd", "finance"],
   },
   {
     key: "hospital",
     name: "General hospital",
-    description: "Outpatient, inpatient, diagnostics, pharmacy, stock and finance.",
-    modules: ["opd", "inpatient", "lab", "radiology", "pharmacy", "inventory", "finance"],
+    description: "Outpatient, inpatient, diagnostics, pharmacy, stock, finance and reception.",
+    modules: ["reception", "opd", "inpatient", "lab", "radiology", "pharmacy", "inventory", "finance"],
   },
   {
     key: "full",
     name: "Full suite",
     description: "Every available module, including HR.",
     modules: [
+      "reception",
       "opd",
       "inpatient",
       "lab",

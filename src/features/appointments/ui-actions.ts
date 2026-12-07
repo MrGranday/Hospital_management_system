@@ -1,5 +1,7 @@
 "use server";
 
+import { z } from "zod";
+
 import type { Appointment } from "@/types/domain";
 import { appointmentCreateSchema } from "@/lib/appointments/schema";
 import { requirePermission } from "@/server/auth/require-permission";
@@ -165,5 +167,78 @@ export async function createAppointmentForUi(input: {
     return { ok: true as const, appointmentId: data.id };
   } catch {
     return { ok: false as const, error: "You do not have permission to create appointments." };
+  }
+}
+
+const appointmentIdSchema = z.string().uuid("Unknown appointment.");
+
+const appointmentStatusSchema = z.object({
+  appointmentId: z.string().uuid("Unknown appointment."),
+  status: z.enum(["scheduled", "checked-in", "in-progress", "completed", "cancelled", "no-show"]),
+  reason: z.string().trim().max(500, "Use 500 characters or fewer.").optional().default(""),
+});
+
+function appointmentRpcError(message: string): string {
+  if (message.includes("not_authorized")) return "You do not have permission to change appointments.";
+  if (message.includes("invalid_appointment")) return "Select a valid appointment.";
+  if (message.includes("invalid_status")) return "Select a valid appointment status.";
+  if (message.includes("reason_required")) return "Enter a reason for cancelling or marking no-show.";
+  if (message.includes("appointment_closed")) return "This appointment is already closed.";
+  if (message.includes("appointment_patient_mismatch")) return "The appointment belongs to another patient.";
+  return "Could not update the appointment. Try again.";
+}
+
+export async function checkInAppointmentForUi(appointmentId: string) {
+  const parsed = appointmentIdSchema.safeParse(appointmentId);
+  if (!parsed.success) {
+    return { ok: false as const, error: parsed.error.issues[0]?.message ?? "Unknown appointment." };
+  }
+
+  try {
+    await requirePermission("visits:create");
+    const supabase = await createSupabaseServerClient();
+    const { data, error } = await supabase.rpc("check_in_appointment", {
+      p_appointment_id: parsed.data,
+    });
+
+    if (error || !data) {
+      return { ok: false as const, error: error ? appointmentRpcError(error.message) : "Could not check in the appointment." };
+    }
+
+    return { ok: true as const, visitId: data.id };
+  } catch {
+    return { ok: false as const, error: "You do not have permission to check in appointments." };
+  }
+}
+
+export async function setAppointmentStatusForUi(input: {
+  appointmentId: string;
+  status: "scheduled" | "checked-in" | "in-progress" | "completed" | "cancelled" | "no-show";
+  reason?: string;
+}) {
+  const parsed = appointmentStatusSchema.safeParse(input);
+  if (!parsed.success) {
+    return { ok: false as const, error: parsed.error.issues[0]?.message ?? "Check the appointment details." };
+  }
+  if ((parsed.data.status === "cancelled" || parsed.data.status === "no-show") && !parsed.data.reason) {
+    return { ok: false as const, error: "Enter a reason for cancelling or marking no-show." };
+  }
+
+  try {
+    await requirePermission("appointments:update");
+    const supabase = await createSupabaseServerClient();
+    const { data, error } = await supabase.rpc("set_appointment_status", {
+      p_appointment_id: parsed.data.appointmentId,
+      p_status: parsed.data.status,
+      p_reason: parsed.data.reason || undefined,
+    });
+
+    if (error || !data) {
+      return { ok: false as const, error: error ? appointmentRpcError(error.message) : "Could not update the appointment." };
+    }
+
+    return { ok: true as const };
+  } catch {
+    return { ok: false as const, error: "You do not have permission to update appointments." };
   }
 }

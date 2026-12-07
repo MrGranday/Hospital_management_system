@@ -4,8 +4,8 @@ export default defineModule({
   key: "inpatient",
   name: "Inpatient, Nursing and Emergency",
   description: "Bed board, admissions, transfers, discharge, nursing tasks, vitals charting, medication administration, emergency triage board",
-  requires: ["opd"],
-  softRequires: ["pharmacy", "lab", "finance"],
+  requires: [],
+  softRequires: ["opd", "pharmacy", "lab", "finance"],
   sort: 8,
   isDeferred: false,
   nav: [

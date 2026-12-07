@@ -77,15 +77,15 @@ export async function createPrescriptionForUi(input: CreatePrescriptionUiInput) 
     const { data, error } = await supabase.rpc("create_prescription_with_item", {
       p_patient_id: parsed.data.patientId,
       p_provider_id: parsed.data.providerId,
-      p_visit_id: parsed.data.visitId ?? null,
+      p_visit_id: parsed.data.visitId ?? undefined,
       p_medication_name: parsed.data.medicationName,
       p_dosage: parsed.data.dosage,
       p_frequency: parsed.data.frequency,
-      p_duration: parsed.data.duration || null,
+      p_duration: parsed.data.duration || undefined,
       p_quantity: parsed.data.quantity,
       p_refills: parsed.data.refills ?? 0,
-      p_instructions: parsed.data.instructions || null,
-      p_notes: parsed.data.notes || null,
+      p_instructions: parsed.data.instructions || undefined,
+      p_notes: parsed.data.notes || undefined,
     });
 
     if (error) {
