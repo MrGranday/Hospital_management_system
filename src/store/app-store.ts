@@ -425,7 +425,15 @@ interface AppState {
   patientsVersion: number;
   bumpPatientsVersion: () => void;
   realPatients: Patient[] | null;
-  setRealPatients: (patients: Patient[]) => void;
+  realPatientsNextCursor: { createdAt: string; id: string } | null;
+  setRealPatients: (
+    patients: Patient[],
+    nextCursor: { createdAt: string; id: string } | null,
+  ) => void;
+  appendRealPatients: (
+    patients: Patient[],
+    nextCursor: { createdAt: string; id: string } | null,
+  ) => void;
   appointmentsVersion: number;
   bumpAppointmentsVersion: () => void;
   opdVersion: number;
@@ -518,93 +526,14 @@ interface AppState {
 }
 
 // ============================================================================
-// Seed data
+// Shared display constants
 // ============================================================================
-const SEED_BEDS: LiveBed[] = [
-  { id: "b1", bedNumber: "ICU-01", ward: "ICU", type: "ICU", status: "occupied", patientId: "p1", patientName: "Michael Foster", admittedOn: "2026-07-18", attending: "Dr. Sarah Chen", condition: "stable" },
-  { id: "b2", bedNumber: "ICU-02", ward: "ICU", type: "ICU", status: "available" },
-  { id: "b3", bedNumber: "ICU-03", ward: "ICU", type: "ICU", status: "occupied", patientId: "p4", patientName: "Isabella Romano", admittedOn: "2026-07-19", attending: "Dr. Sarah Chen", condition: "critical" },
-  { id: "b4", bedNumber: "ICU-04", ward: "ICU", type: "ICU", status: "cleaning" },
-  { id: "b5", bedNumber: "WD-A-01", ward: "General Ward A", type: "General", status: "occupied", patientId: "p7", patientName: "Liam Patel", admittedOn: "2026-07-17", attending: "Dr. Marcus Reed", condition: "stable" },
-  { id: "b6", bedNumber: "WD-A-02", ward: "General Ward A", type: "General", status: "available" },
-  { id: "b7", bedNumber: "WD-A-03", ward: "General Ward A", type: "General", status: "available" },
-  { id: "b8", bedNumber: "WD-A-04", ward: "General Ward A", type: "General", status: "maintenance" },
-  { id: "b9", bedNumber: "WD-B-01", ward: "General Ward B", type: "General", status: "available" },
-  { id: "b10", bedNumber: "WD-B-02", ward: "General Ward B", type: "General", status: "available" },
-  { id: "b11", bedNumber: "PED-01", ward: "Pediatric", type: "General", status: "available" },
-  { id: "b12", bedNumber: "MAT-01", ward: "Maternity", type: "Private", status: "available" },
-];
-
 const AVATAR_COLORS = [
   "oklch(0.62 0.14 200)", "oklch(0.62 0.14 155)", "oklch(0.65 0.16 280)",
   "oklch(0.72 0.17 75)", "oklch(0.62 0.20 15)", "oklch(0.58 0.15 230)",
   "oklch(0.65 0.14 100)", "oklch(0.62 0.18 320)",
 ];
 
-// Seed users (extended)
-const SEED_USERS: SystemUserRecord[] = [
-  { id: "u1", name: "James Whitfield", email: "j.whitfield@medicore.io", role: "admin", status: "active", lastActive: "5 min ago", twoFactor: true, avatarColor: AVATAR_COLORS[0]!, department: "Administration" },
-  { id: "u2", name: "Dr. Sarah Chen", email: "s.chen@medicore.io", role: "doctor", status: "active", lastActive: "2 min ago", twoFactor: true, avatarColor: AVATAR_COLORS[1]!, department: "Cardiology" },
-  { id: "u3", name: "Olivia Brown", email: "o.brown@medicore.io", role: "nurse", status: "active", lastActive: "12 min ago", twoFactor: false, avatarColor: AVATAR_COLORS[2]!, department: "ICU" },
-  { id: "u4", name: "Emma Wilson", email: "e.wilson@medicore.io", role: "receptionist", status: "active", lastActive: "Just now", twoFactor: false, avatarColor: AVATAR_COLORS[3]!, department: "Front Desk" },
-  { id: "u5", name: "David Kim", email: "d.kim@medicore.io", role: "pharmacy_manager", status: "active", lastActive: "8 min ago", twoFactor: true, avatarColor: AVATAR_COLORS[4]!, department: "Pharmacy" },
-  { id: "u6", name: "Marcus Lee", email: "m.lee@medicore.io", role: "lab_staff", status: "active", lastActive: "20 min ago", twoFactor: false, avatarColor: AVATAR_COLORS[5]!, department: "Laboratory" },
-  { id: "u7", name: "Dr. Aisha Patel", email: "a.patel@medicore.io", role: "radiologist", status: "active", lastActive: "1 hr ago", twoFactor: true, avatarColor: AVATAR_COLORS[6]!, department: "Radiology" },
-  { id: "u8", name: "Robert Garcia", email: "r.garcia@medicore.io", role: "accountant", status: "active", lastActive: "3 hr ago", twoFactor: true, avatarColor: AVATAR_COLORS[7]!, department: "Finance" },
-  { id: "u9", name: "Linda Martinez", email: "l.martinez@medicore.io", role: "inventory_staff", status: "active", lastActive: "1 hr ago", twoFactor: false, avatarColor: AVATAR_COLORS[0]!, department: "Inventory" },
-  { id: "u10", name: "Dr. Hassan Ali", email: "h.ali@medicore.io", role: "dentist", status: "active", lastActive: "Just now", twoFactor: true, avatarColor: AVATAR_COLORS[4]!, department: "Dental" },
-  { id: "u11", name: "Nadia Petrova", email: "n.petrova@medicore.io", role: "pharmacist", status: "active", lastActive: "30 min ago", twoFactor: false, avatarColor: AVATAR_COLORS[5]!, department: "Pharmacy" },
-  { id: "u12", name: "Carlos Reyes", email: "c.reyes@medicore.io", role: "storekeeper", status: "active", lastActive: "15 min ago", twoFactor: false, avatarColor: AVATAR_COLORS[2]!, department: "Warehouse" },
-];
-
-function seedMedicineBatches(): MedicineBatch[] {
-  return [];
-}
-
-function seedPurchaseOrders(): PurchaseOrder[] {
-  return [];
-}
-
-function seedPurchaseReturns(): PurchaseReturn[] {
-  return [{
-    id: "pr-seed-1",
-    number: "PR-2026-0007",
-    poId: "po-seed-1",
-    poNumber: "PO-2026-0042",
-    supplierId: "sup1",
-    supplierName: "PharmaCorp Inc.",
-    date: "2026-07-15",
-    status: "completed",
-    items: [{
-      id: "prl-1", poLineId: "pol-1", medicineId: "m1", name: "Amoxicillin 500mg",
-      batchNo: "AMX-2401", expiryDate: "2027-03-15",
-      receivedQty: 1100, returnedBefore: 0, returnQty: 50,
-      unitCost: 0.27, lineTotal: 13.5,
-      reason: "damaged", notes: "50 capsules with crushed packaging",
-    }],
-    totalCredit: 13.5,
-    reason: "damaged",
-    notes: "Damaged in transit — credit memo requested",
-    createdBy: "Linda Martinez",
-    approvedBy: "James Whitfield",
-    createdAt: "2026-07-14T10:00:00Z",
-    approvedAt: "2026-07-15T09:00:00Z",
-    completedAt: "2026-07-16T11:00:00Z",
-  }];
-}
-
-// Initial activity log seed
-function seedActivityLog(): ActivityEntry[] {
-  const now = new Date("2026-07-20T08:00:00Z");
-  return [
-    { id: uid("act"), timestamp: new Date(now.getTime() - 1000 * 60 * 30).toISOString(), user: "James Whitfield", role: "admin", action: "Approved purchase order", category: "purchase", module: "purchases", targetRecordId: "po-seed-3", targetRecordType: "PurchaseOrder", details: "Approved PO-2026-0044 (DiabeCare Products, $2,134.00)", success: true },
-    { id: uid("act"), timestamp: new Date(now.getTime() - 1000 * 60 * 90).toISOString(), user: "Linda Martinez", role: "inventory_staff", action: "Received goods", category: "purchase", module: "purchases", targetRecordId: "gr-2", targetRecordType: "GoodsReceipt", details: "Received GRN-2026-0002 (1100/2200 units)", success: true },
-    { id: uid("act"), timestamp: new Date(now.getTime() - 1000 * 60 * 60 * 4).toISOString(), user: "Linda Martinez", role: "inventory_staff", action: "Created purchase return", category: "purchase_return", module: "purchase_returns", targetRecordId: "pr-seed-1", targetRecordType: "PurchaseReturn", details: "Returned 50 units of Amoxicillin (damaged)", success: true },
-    { id: uid("act"), timestamp: new Date(now.getTime() - 1000 * 60 * 60 * 8).toISOString(), user: "David Kim", role: "pharmacy_manager", action: "Created purchase order", category: "purchase", module: "purchases", targetRecordId: "po-seed-3", targetRecordType: "PurchaseOrder", details: "Created PO-2026-0044 (DiabeCare Products, $2,134.00)", success: true },
-    { id: uid("act"), timestamp: new Date(now.getTime() - 1000 * 60 * 60 * 24).toISOString(), user: "System", role: "system", action: "Automatic task completed", category: "system", module: "settings", details: "Scheduled system task completed", success: true },
-    { id: uid("act"), timestamp: new Date(now.getTime() - 1000 * 60 * 60 * 48).toISOString(), user: "Marcus Lee", role: "lab_staff", action: "Verified lab result", category: "lab", module: "lab", targetRecordId: "l5", targetRecordType: "LabOrder", details: "Verified Chest X-Ray for Liam Patel", success: true },
-  ];
-}
 
 // ============================================================================
 // STORE
@@ -702,7 +631,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   },
 
   // ===== Activity log =====
-  activityLog: seedActivityLog(),
+  activityLog: [],
   logActivity: (a) => {
     activitySeq++;
     const u = get().user;
@@ -773,7 +702,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   },
 
   // ===== Users =====
-  users: SEED_USERS,
+  users: [],
   addUser: (u) => {
     if (!get().can("users", "create")) {
       get().pushToast({ title: "Access denied", description: "You cannot create users.", variant: "danger" });
@@ -936,7 +865,14 @@ export const useAppStore = create<AppState>((set, get) => ({
   patientsVersion: 0,
   bumpPatientsVersion: () => set((s) => ({ patientsVersion: s.patientsVersion + 1 })),
   realPatients: null,
-  setRealPatients: (patients) => set({ realPatients: patients }),
+  realPatientsNextCursor: null,
+  setRealPatients: (patients, nextCursor) =>
+    set({ realPatients: patients, realPatientsNextCursor: nextCursor }),
+  appendRealPatients: (patients, nextCursor) =>
+    set((state) => ({
+      realPatients: [...(state.realPatients ?? []), ...patients],
+      realPatientsNextCursor: nextCursor,
+    })),
   appointmentsVersion: 0,
   bumpAppointmentsVersion: () => set((s) => ({ appointmentsVersion: s.appointmentsVersion + 1 })),
   opdVersion: 0,
@@ -981,7 +917,7 @@ export const useAppStore = create<AppState>((set, get) => ({
     set((s) => ({ liveNotes: [{ ...n, id: uid("note"), date: new Date().toLocaleString([], { month: "short", day: "2-digit", hour: "2-digit", minute: "2-digit" }), author: get().user?.name ?? "System" }, ...s.liveNotes] }));
     get().logActivity({ action: `Added ${n.type} note`, category: "emr", module: "emr", targetRecordId: n.patientId, targetRecordType: "Patient", details: `Note for ${n.patientName}`, success: true });
   },
-  liveBeds: SEED_BEDS,
+  liveBeds: [],
   admitPatient: (bedId, patientId, attending, condition) => set((s) => {
     const p = (get().realPatients ?? get().livePatients).find((x) => x.id === patientId);
     if (!p) return {};
@@ -1020,7 +956,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   },
 
   // ===== Purchase Orders =====
-  purchaseOrders: seedPurchaseOrders(),
+  purchaseOrders: [],
   createPurchaseOrder: (input) => {
     if (!get().can("purchases", "create")) {
       get().pushToast({ title: "Access denied", description: "You cannot create purchase orders.", variant: "danger" });
@@ -1203,7 +1139,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   },
 
   // ===== Purchase Returns =====
-  purchaseReturns: seedPurchaseReturns(),
+  purchaseReturns: [],
   createPurchaseReturn: (input) => {
     if (!get().can("purchase_returns", "create")) {
       get().pushToast({ title: "Access denied", description: "You cannot create purchase returns.", variant: "danger" });
@@ -1366,7 +1302,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   },
 
   // ===== Medicine batches + stock =====
-  medicineBatches: seedMedicineBatches(),
+  medicineBatches: [],
   medicineStock: {},
   restockMedicine: (medicineId, qty, batchNo, expiryDate, unitCost, poNumber, supplierId) => {
     if (qty <= 0) return;

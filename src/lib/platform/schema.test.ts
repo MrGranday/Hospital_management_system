@@ -4,6 +4,7 @@ import {
   hospitalAdminCreateSchema,
   hospitalCreateSchema,
   hospitalStatusChangeSchema,
+  hospitalUpdateSchema,
 } from "@/lib/platform/schema";
 
 const validInput = {
@@ -71,6 +72,50 @@ describe("hospitalCreateSchema", () => {
 
   it("rejects an invalid phone number", () => {
     expect(hospitalCreateSchema.safeParse({ ...validInput, phone: "abc" }).success).toBe(false);
+  });
+});
+
+describe("hospitalUpdateSchema", () => {
+  const hospitalId = "00000000-0000-4000-8000-000000000001";
+  const updateInput = {
+    hospitalId,
+    name: "Al Noor Hospital",
+    country: "eg",
+    timezone: "Africa/Cairo",
+    currency: "egp",
+    taxRate: "14",
+    address: "12 Nile Street, Cairo",
+    phone: "+20 2 1234 5678",
+  };
+
+  it("normalizes the editable hospital fields", () => {
+    const parsed = hospitalUpdateSchema.parse(updateInput);
+    expect(parsed.country).toBe("EG");
+    expect(parsed.currency).toBe("EGP");
+    expect(parsed.taxRate).toBe(14);
+  });
+
+  it("allows optional address and phone to be cleared", () => {
+    const parsed = hospitalUpdateSchema.parse({
+      ...updateInput,
+      address: "",
+      phone: "",
+    });
+    expect(parsed.address).toBe("");
+    expect(parsed.phone).toBe("");
+  });
+
+  it("rejects an invalid hospital id", () => {
+    expect(hospitalUpdateSchema.safeParse({ ...updateInput, hospitalId: "not-a-uuid" }).success).toBe(
+      false,
+    );
+  });
+
+  it("rejects an unknown timezone or invalid tax rate", () => {
+    expect(
+      hospitalUpdateSchema.safeParse({ ...updateInput, timezone: "Mars/Olympus" }).success,
+    ).toBe(false);
+    expect(hospitalUpdateSchema.safeParse({ ...updateInput, taxRate: "101" }).success).toBe(false);
   });
 });
 

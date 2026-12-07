@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 
@@ -12,6 +13,7 @@ import {
   listHospitalUsers,
   listPlatformAuditEvents,
   listSupportSessions,
+  type HospitalDetails,
   type HospitalStatus,
   type HospitalSummary,
   type HospitalUsage,
@@ -20,7 +22,7 @@ import {
   type SupportSession,
 } from "@/server/platform/hospitals";
 import { getHospitalModules } from "@/server/platform/modules";
-import { setHospitalStatusAction } from "../actions";
+import { setHospitalStatusAction, updateHospitalAction } from "../actions";
 import CreateAdminForm from "./create-admin-form";
 import ResetAdminPasswordForm from "./reset-admin-password-form";
 import HospitalModulesTab from "./modules-tab";
@@ -148,7 +150,7 @@ function OverviewTab({
   userCount,
   events,
 }: {
-  hospital: HospitalSummary;
+  hospital: HospitalDetails;
   usage: HospitalUsage;
   createdAt: string;
   moduleCount: number;
@@ -164,33 +166,120 @@ function OverviewTab({
         <UsageCard label="Lab orders" value={usage.lab_orders} />
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-3">
-        <div className="rounded-lg border border-border bg-card p-4">
-          <h2 className="text-sm font-semibold">Details</h2>
-          <dl className="mt-4 grid gap-3 text-sm">
+      <section className="rounded-lg border border-border bg-card p-4">
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+          <div>
+            <h2 className="text-sm font-semibold">Hospital profile</h2>
+            <p className="mt-1 text-xs text-muted-foreground">
+              Basic information used across the hospital workspace. The code cannot be changed.
+            </p>
+          </div>
+          <dl className="flex flex-wrap gap-4 text-xs">
             <div>
-              <dt className="text-xs text-muted-foreground">Status</dt>
-              <dd className="capitalize">{hospital.status}</dd>
+              <dt className="text-muted-foreground">Status</dt>
+              <dd className="font-medium capitalize">{hospital.status}</dd>
             </div>
             <div>
-              <dt className="text-xs text-muted-foreground">Locale</dt>
-              <dd>{`${hospital.country} · ${hospital.timezone} · ${hospital.currency}`}</dd>
+              <dt className="text-muted-foreground">Code</dt>
+              <dd className="font-mono font-medium">{hospital.code}</dd>
             </div>
             <div>
-              <dt className="text-xs text-muted-foreground">Address</dt>
-              <dd>{hospital.address ?? "Not set"}</dd>
-            </div>
-            <div>
-              <dt className="text-xs text-muted-foreground">Phone</dt>
-              <dd>{hospital.phone ?? "Not set"}</dd>
-            </div>
-            <div>
-              <dt className="text-xs text-muted-foreground">Created</dt>
+              <dt className="text-muted-foreground">Created</dt>
               <dd>{createdAt}</dd>
             </div>
           </dl>
         </div>
 
+        <form action={updateHospitalAction} className="mt-5 grid gap-4 sm:grid-cols-2">
+          <input type="hidden" name="hospitalId" value={hospital.id} />
+
+          <div className="space-y-2 sm:col-span-2">
+            <Label htmlFor="hospital-name">Hospital name</Label>
+            <Input
+              id="hospital-name"
+              name="name"
+              defaultValue={hospital.name}
+              required
+              minLength={2}
+              maxLength={120}
+            />
+          </div>
+
+          <div className="space-y-2">
+            <Label htmlFor="hospital-country">Country code</Label>
+            <Input
+              id="hospital-country"
+              name="country"
+              defaultValue={hospital.country}
+              required
+              minLength={2}
+              maxLength={2}
+            />
+          </div>
+
+          <div className="space-y-2">
+            <Label htmlFor="hospital-timezone">Timezone</Label>
+            <Input
+              id="hospital-timezone"
+              name="timezone"
+              defaultValue={hospital.timezone}
+              required
+            />
+          </div>
+
+          <div className="space-y-2">
+            <Label htmlFor="hospital-currency">Currency code</Label>
+            <Input
+              id="hospital-currency"
+              name="currency"
+              defaultValue={hospital.currency}
+              required
+              minLength={3}
+              maxLength={3}
+            />
+          </div>
+
+          <div className="space-y-2">
+            <Label htmlFor="hospital-tax-rate">Tax rate (%)</Label>
+            <Input
+              id="hospital-tax-rate"
+              name="taxRate"
+              type="number"
+              min="0"
+              max="100"
+              step="0.01"
+              defaultValue={hospital.taxRate}
+              required
+            />
+          </div>
+
+          <div className="space-y-2">
+            <Label htmlFor="hospital-phone">Hospital phone</Label>
+            <Input
+              id="hospital-phone"
+              name="phone"
+              defaultValue={hospital.phone ?? ""}
+              maxLength={30}
+            />
+          </div>
+
+          <div className="space-y-2 sm:col-span-2">
+            <Label htmlFor="hospital-address">Address</Label>
+            <Input
+              id="hospital-address"
+              name="address"
+              defaultValue={hospital.address ?? ""}
+              maxLength={200}
+            />
+          </div>
+
+          <div className="sm:col-span-2">
+            <Button type="submit">Save hospital profile</Button>
+          </div>
+        </form>
+      </section>
+
+      <div className="grid gap-6 md:grid-cols-2">
         <div className="rounded-lg border border-border bg-card p-4">
           <h2 className="text-sm font-semibold">Footprint</h2>
           <dl className="mt-4 grid gap-3 text-sm">

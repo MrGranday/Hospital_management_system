@@ -8,6 +8,7 @@ import {
   hospitalAdminCreateSchema,
   hospitalCreateSchema,
   hospitalStatusChangeSchema,
+  hospitalUpdateSchema,
 } from "@/lib/platform/schema";
 import { getSuperAdminContext } from "@/server/platform/guard";
 import {
@@ -15,6 +16,7 @@ import {
   provisionHospital,
   resetHospitalAdminPassword,
   setHospitalStatus,
+  updateHospital,
 } from "@/server/platform/hospitals";
 
 const NOT_AUTHORIZED = "You do not have permission to manage hospitals.";
@@ -85,6 +87,47 @@ export async function createHospitalAction(
       tempPassword: result.tempPassword,
     },
   };
+}
+
+export async function updateHospitalAction(formData: FormData): Promise<void> {
+  const context = await getSuperAdminContext();
+  if (!context) redirect("/login");
+
+  const parsed = hospitalUpdateSchema.safeParse({
+    hospitalId: formData.get("hospitalId"),
+    name: formData.get("name"),
+    country: formData.get("country"),
+    timezone: formData.get("timezone"),
+    currency: formData.get("currency"),
+    taxRate: formData.get("taxRate"),
+    address: formData.get("address") ?? "",
+    phone: formData.get("phone") ?? "",
+  });
+
+  if (!parsed.success) {
+    const hospitalId = z.string().uuid().safeParse(formData.get("hospitalId"));
+    if (hospitalId.success) {
+      redirect(
+        `/platform/hospitals/${hospitalId.data}?error=${encodeURIComponent(
+          parsed.error.issues[0]?.message ?? "Check the hospital details.",
+        )}`,
+      );
+    }
+    redirect("/platform/hospitals");
+  }
+
+  const result = await updateHospital(parsed.data);
+  if (!result.ok) {
+    redirect(
+      `/platform/hospitals/${parsed.data.hospitalId}?error=${encodeURIComponent(result.error)}`,
+    );
+  }
+
+  revalidatePath("/platform");
+  revalidatePath("/platform/hospitals");
+  revalidatePath(`/platform/hospitals/${parsed.data.hospitalId}`);
+  revalidatePath("/platform/audit");
+  redirect(`/platform/hospitals/${parsed.data.hospitalId}`);
 }
 
 export async function setHospitalStatusAction(formData: FormData): Promise<void> {

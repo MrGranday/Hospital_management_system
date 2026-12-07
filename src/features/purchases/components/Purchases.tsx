@@ -48,6 +48,17 @@ const PO_STATUS_META: Record<PurchaseOrderStatus, { label: string; pill: "succes
   cancelled: { label: "Cancelled", pill: "danger" },
 };
 
+const DB_PO_STATUS_MAP: Record<string, PurchaseOrderStatus> = {
+  draft: "draft",
+  pending_approval: "pending",
+  sent: "ordered",
+  approved: "approved",
+  partially_received: "partially_received",
+  received: "fully_received",
+  closed: "fully_received",
+  cancelled: "cancelled",
+};
+
 const PR_STATUS_META: Record<PurchaseReturnStatus, { label: string; pill: "success" | "warning" | "danger" | "info" | "neutral" }> = {
   draft: { label: "Draft", pill: "neutral" },
   pending_approval: { label: "Pending Approval", pill: "warning" },
@@ -176,8 +187,20 @@ function PurchaseOrdersList() {
       supplierName: o.supplierName,
       date: o.date,
       expectedDate: o.date,
-      status: o.status as PurchaseOrder["status"],
-      items: [],
+      status: DB_PO_STATUS_MAP[o.status] ?? "draft",
+      items: o.lines.map((line) => ({
+        id: line.id,
+        medicineId: line.itemId ?? "",
+        name: line.description,
+        orderedQty: line.quantity,
+        freeQty: 0,
+        receivedQty: line.receivedQuantity,
+        returnedQty: 0,
+        unitCost: line.unitPriceMinor / 100,
+        discountPct: 0,
+        taxPct: 0,
+        lineTotal: (line.quantity * line.unitPriceMinor) / 100,
+      })),
       subtotal: o.subtotal,
       discountTotal: 0,
       taxTotal: o.taxTotal,
@@ -280,7 +303,7 @@ function PurchaseOrdersList() {
                   <Td className="text-right pr-4">
                     <div className="flex items-center justify-end gap-1">
                       <Button variant="ghost" size="sm" className="h-7 px-2" onClick={() => setSelectedPo(po)}><Eye className="h-3.5 w-3.5 mr-1" /> View</Button>
-                      {canApprove && po.status === "pending" && (
+                      {canApprove && ["draft", "pending"].includes(po.status) && (
                         <Button variant="ghost" size="sm" className="h-7 px-2 text-emerald-600 hover:text-emerald-700" onClick={() => void handleApprovePo(po.id)}>
                           <CheckCircle2 className="h-3.5 w-3.5 mr-1" /> Approve
                         </Button>
@@ -290,7 +313,7 @@ function PurchaseOrdersList() {
                           <Truck className="h-3.5 w-3.5 mr-1" /> Receive
                         </Button>
                       )}
-                      {canCreate && ["pending", "approved", "ordered"].includes(po.status) && (
+                      {canCreate && ["draft", "pending", "approved", "ordered"].includes(po.status) && (
                         <Button variant="ghost" size="sm" className="h-7 px-2 text-rose-600 hover:text-rose-700" onClick={() => void handleCancelPo(po.id)}>
                           <XCircle className="h-3.5 w-3.5" />
                         </Button>
@@ -316,11 +339,34 @@ function PurchaseOrdersList() {
 // PURCHASE ORDER DETAIL
 // ============================================================================
 function PurchaseOrderDetail({ po, onClose }: { po: PurchaseOrder; onClose: () => void }) {
-  const { openModal, approvePurchaseOrder, cancelPurchaseOrder } = useAppStore();
+  const { openModal, pushToast } = useAppStore();
+  const queryClient = useQueryClient();
   const role = useAppStore((s) => s.user?.role);
   const canApprove = can(role, "purchases", "approve");
   const canReceive = can(role, "purchases", "receive");
   const canCancel = can(role, "purchases", "create");
+
+  const handleApprove = async () => {
+    const result = await approvePurchaseOrderForUi(po.id);
+    if (!result.ok) {
+      pushToast({ title: "Approval failed", description: result.error, variant: "danger" });
+      return;
+    }
+    pushToast({ title: "Purchase order approved", variant: "success" });
+    await queryClient.invalidateQueries({ queryKey: ["purchasing", "orders"] });
+    onClose();
+  };
+
+  const handleCancel = async () => {
+    const result = await cancelPurchaseOrderForUi(po.id);
+    if (!result.ok) {
+      pushToast({ title: "Cancel failed", description: result.error, variant: "danger" });
+      return;
+    }
+    pushToast({ title: "Purchase order cancelled", variant: "info" });
+    await queryClient.invalidateQueries({ queryKey: ["purchasing", "orders"] });
+    onClose();
+  };
 
   return (
     <Dialog open onOpenChange={(v) => !v && onClose()}>
@@ -419,8 +465,8 @@ function PurchaseOrderDetail({ po, onClose }: { po: PurchaseOrder; onClose: () =
 
         <DialogFooter className="gap-2">
           <Button variant="outline" onClick={onClose}>Close</Button>
-          {canApprove && po.status === "pending" && (
-            <Button className="bg-emerald-600 hover:bg-emerald-700" onClick={() => { approvePurchaseOrder(po.id); onClose(); }}>
+          {canApprove && ["draft", "pending"].includes(po.status) && (
+            <Button className="bg-emerald-600 hover:bg-emerald-700" onClick={() => void handleApprove()}>
               <CheckCircle2 className="h-4 w-4 mr-1.5" /> Approve Order
             </Button>
           )}
@@ -429,8 +475,8 @@ function PurchaseOrderDetail({ po, onClose }: { po: PurchaseOrder; onClose: () =
               <Truck className="h-4 w-4 mr-1.5" /> Receive Goods
             </Button>
           )}
-          {canCancel && ["pending", "approved", "ordered"].includes(po.status) && (
-            <Button variant="outline" className="text-rose-600 hover:text-rose-700 hover:bg-rose-50" onClick={() => { cancelPurchaseOrder(po.id); onClose(); }}>
+          {canCancel && ["draft", "pending", "approved", "ordered"].includes(po.status) && (
+            <Button variant="outline" className="text-rose-600 hover:text-rose-700 hover:bg-rose-50" onClick={() => void handleCancel()}>
               <XCircle className="h-4 w-4 mr-1.5" /> Cancel PO
             </Button>
           )}

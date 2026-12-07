@@ -3,7 +3,7 @@ import "server-only";
 import { randomBytes } from "node:crypto";
 
 import { toLoginIdentifier } from "@/lib/auth/identifier";
-import type { HospitalCreateInput } from "@/lib/platform/schema";
+import type { HospitalCreateInput, HospitalUpdateInput } from "@/lib/platform/schema";
 import { getModules, resolveModuleSelection, validateModuleSelection } from "@/modules/registry";
 import { getSuperAdminContext } from "@/server/platform/guard";
 import { createSupabaseAdminClient } from "@/server/supabase/admin";
@@ -25,6 +25,11 @@ export type HospitalSummary = {
   modules: string[];
   users_count: number;
   last_activity_at: string | null;
+};
+
+export type HospitalDetails = HospitalSummary & {
+  taxRate: number;
+  logoPath: string | null;
 };
 
 export type HospitalListFilters = {
@@ -136,7 +141,22 @@ function mapProvisionError(message: string, fallback = "Could not create hospita
     return "Enter a hospital name between 2 and 120 characters.";
   }
   if (message.includes("hospital_archived")) {
-    return "Archived hospitals cannot receive new administrators.";
+    return "Archived hospitals cannot be changed. Reactivate the hospital first.";
+  }
+  if (message.includes("country_invalid")) {
+    return "Use a valid two-letter country code.";
+  }
+  if (message.includes("currency_invalid")) {
+    return "Use a valid three-letter currency code.";
+  }
+  if (message.includes("timezone_invalid")) {
+    return "Enter a valid IANA timezone, for example Africa/Cairo.";
+  }
+  if (message.includes("address_invalid")) {
+    return "Enter an address of 200 characters or fewer.";
+  }
+  if (message.includes("phone_invalid")) {
+    return "Enter a phone number of 30 characters or fewer.";
   }
   if (message.includes("hospital_admin_role_missing")) {
     return "This hospital does not have an administrator role.";
@@ -269,7 +289,7 @@ export async function listHospitals(
     }));
 }
 
-export async function getHospital(id: string): Promise<HospitalSummary | null> {
+export async function getHospital(id: string): Promise<HospitalDetails | null> {
   const admin = createSupabaseAdminClient();
   const { data, error } = await admin
     .from("hospitals")
@@ -280,11 +300,18 @@ export async function getHospital(id: string): Promise<HospitalSummary | null> {
   if (error) throw new Error(error.message);
   if (!data) return null;
 
-  const [modulesByHospital, userCounts, lastActivity] = await Promise.all([
+  const [modulesByHospital, userCounts, lastActivity, settings] = await Promise.all([
     loadHospitalModules(admin, [id]),
     loadHospitalUserCounts(admin, [id]),
     loadLastActivity([id]),
+    admin
+      .from("hospital_settings")
+      .select("tax_rate, logo_path")
+      .eq("hospital_id", id)
+      .maybeSingle(),
   ]);
+
+  if (settings.error) throw new Error(settings.error.message);
 
   return {
     id: data.id,
@@ -300,7 +327,15 @@ export async function getHospital(id: string): Promise<HospitalSummary | null> {
     modules: modulesByHospital.get(id) ?? [],
     users_count: userCounts.get(id) ?? 0,
     last_activity_at: lastActivity.get(id) ?? null,
+    taxRate: numericToNumber(settings.data?.tax_rate),
+    logoPath: settings.data?.logo_path ?? null,
   };
+}
+
+function numericToNumber(value: number | string | null | undefined): number {
+  if (typeof value === "number") return value;
+  if (typeof value === "string" && value.trim() !== "") return Number(value);
+  return 0;
 }
 
 export async function listSupportSessions(hospitalId: string): Promise<SupportSession[]> {
@@ -600,6 +635,33 @@ export async function setHospitalStatus(
       return { ok: false, error: "Invalid hospital status." };
     }
     return { ok: false, error: "Could not update the hospital status." };
+  }
+
+  return { ok: true };
+}
+
+export async function updateHospital(
+  input: HospitalUpdateInput,
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  const context = await getSuperAdminContext();
+  if (!context) {
+    return { ok: false, error: "Super admin authentication required." };
+  }
+
+  const supabase = await createSupabaseServerClient();
+  const { error } = await supabase.rpc("update_hospital", {
+    p_hospital_id: input.hospitalId,
+    p_name: input.name,
+    p_country: input.country,
+    p_timezone: input.timezone,
+    p_currency: input.currency,
+    p_tax_rate: input.taxRate,
+    p_address: input.address,
+    p_phone: input.phone,
+  });
+
+  if (error) {
+    return { ok: false, error: mapProvisionError(error.message, "Could not update the hospital") };
   }
 
   return { ok: true };

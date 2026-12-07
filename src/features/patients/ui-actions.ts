@@ -9,7 +9,12 @@ import { createSupabaseServerClient } from "@/server/supabase/server";
 
 const keysetCursorSchema = z
   .object({
-    createdAt: z.string().min(1),
+    createdAt: z
+      .string()
+      .regex(
+        /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2}:\d{2})$/,
+        "Invalid cursor timestamp",
+      ),
     id: z.string().uuid(),
   })
   .strict();

@@ -1820,6 +1820,9 @@ isOneToOne: false
 "create_pharmacy_sale":
 { Args: { "p_customer_name"?: string,"p_discount_minor"?: number,"p_items": Json,"p_notes"?: string,"p_patient_id"?: string,"p_payment_method"?: string }; Returns: string
                            },
+"create_prescription_with_item":
+{ Args: { "p_dosage": string,"p_duration": string | null,"p_frequency": string,"p_instructions": string | null,"p_medication_name": string,"p_notes": string | null,"p_patient_id": string,"p_provider_id": string,"p_quantity": number,"p_refills": number,"p_visit_id": string | null }; Returns: string
+                           },
 "create_purchase_order":
 { Args: { "p_lines": Json,"p_notes"?: string,"p_supplier_id": string }; Returns: string
                            },
@@ -1943,6 +1946,11 @@ isOneToOne: false
               "action": string,"actor_role": string,"hospital_id": string,"id": number,"occurred_at": string,"record_id": string,"table_name": string
             }[]
                            },
+"list_prescription_medications":
+{ Args: { "p_limit"?: number }; Returns: {
+              "dosage_form": string,"generic_name": string,"id": string,"is_controlled": boolean,"name": string,"requires_prescription": boolean,"strength": string,"unit": string
+            }[]
+                           },
 "list_providers":
 { Args: Record<PropertyKey, never>; Returns: {
               "full_name": string,"user_id": string
@@ -2051,6 +2059,9 @@ isOneToOne: false
                            },
 "transfer_inventory_stock":
 { Args: { "p_batch_id": string,"p_from_location_id": string,"p_item_id": string,"p_notes"?: string,"p_quantity": number,"p_to_location_id": string }; Returns: undefined
+                           },
+"update_hospital":
+{ Args: { "p_address": string,"p_country": string,"p_currency": string,"p_hospital_id": string,"p_name": string,"p_phone": string,"p_tax_rate": number,"p_timezone": string }; Returns: undefined
                            },
 "verify_lab_result":
 { Args: { "p_result_id": string,"p_verified"?: boolean }; Returns: boolean

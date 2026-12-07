@@ -1,18 +1,29 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
+import {
+  Building2,
+  ChevronsLeft,
+  Hospital,
+  LayoutDashboard,
+  LogOut,
+  Menu,
+  PlusCircle,
+  ScrollText,
+  X,
+} from "lucide-react";
 
-import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { LogOut } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { signOutAction } from "@/server/auth/actions";
+
+type PlatformUser = { name?: string; username?: string } | null;
 
 interface NavItem {
   href: string;
   label: string;
   icon: React.ElementType;
-  activeExact?: boolean;
-  iconName?: string;
+  exact?: boolean;
 }
 
 interface NavGroup {
@@ -24,330 +35,249 @@ const NAV_GROUPS: NavGroup[] = [
   {
     label: "Platform",
     items: [
-      { href: "/platform", label: "Dashboard", icon: BuildingIcon, activeExact: true, iconName: "Building" },
-      { href: "/platform/hospitals", label: "Hospitals", icon: HospitalIcon, iconName: "Hospital" },
-      { href: "/platform/audit", label: "Audit Log", icon: FileTextIcon, iconName: "FileText" },
+      { href: "/platform", label: "Dashboard", icon: LayoutDashboard, exact: true },
+      { href: "/platform/hospitals", label: "Hospitals", icon: Hospital },
+      { href: "/platform/hospitals/new", label: "Create hospital", icon: PlusCircle, exact: true },
     ],
   },
   {
-    label: "Account",
-    items: [
-      { href: "/login", label: "Sign out", icon: LogOut, iconName: "LogOut" },
-    ],
+    label: "Governance",
+    items: [{ href: "/platform/audit", label: "Platform audit", icon: ScrollText }],
   },
 ];
 
-function BuildingIcon({ className }: { className?: string }) {
-  return (
-    <svg
-      xmlns="http://www.w3.org/2000/svg"
-      width="18"
-      height="18"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className={className}
-    >
-      <path d="M23 19v-4a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v4z" />
-      <path d="M21 15v-2a2 2 0 0 0-2-2H9a2 2 0 0 0-2 2v2z" />
-      <path d="M3 3h18v16H3z" />
-      <path d="M13 3h8v16h-8z" />
-      <path d="M7 3h8v16H7z" />
-    </svg>
-  );
-}
-
-function HospitalIcon({ className }: { className?: string }) {
-  return (
-    <svg
-      xmlns="http://www.w3.org/2000/svg"
-      width="18"
-      height="18"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className={className}
-    >
-      <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" />
-      <circle cx="12" cy="7" r="4" />
-    </svg>
-  );
-}
-
-function FileTextIcon({ className }: { className?: string }) {
-  return (
-    <svg
-      xmlns="http://www.w3.org/2000/svg"
-      width="18"
-      height="18"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className={className}
-    >
-      <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
-      <polyline points="14 2 14 8 20 8" />
-      <line x1="16" y1="13" x2="8" y2="13" />
-      <line x1="16" y1="17" x2="8" y2="17" />
-      <line x1="10" y1="9" x2="8" y2="9" />
-    </svg>
-  );
-}
-
-function renderIcon(iconName: string, active: boolean, className?: string) {
-  const color = active ? "currentColor" : "currentColor";
-  switch (iconName) {
-    case "Building":
-      return (
-        <svg
-          xmlns="http://www.w3.org/2000/svg"
-          width="18"
-          height="18"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke={active ? "currentColor" : "currentColor"}
-          strokeWidth={active ? 0 : 2}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          className={className}
-        >
-          {active ? (
-            <>
-              <path d="M23 19v-4a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v4z" />
-              <path d="M21 15v-2a2 2 0 0 0-2-2H9a2 2 0 0 0-2 2v2z" />
-              <path d="M3 3h18v16H3z" />
-              <path d="M13 3h8v16h-8z" />
-              <path d="M7 3h8v16H7z" />
-            </>
-          ) : (
-            <>
-              <path d="M23 19v-4a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v4z" />
-              <path d="M21 15v-2a2 2 0 0 0-2-2H9a2 2 0 0 0-2 2v2z" />
-              <path d="M3 3h18v16H3z" />
-              <path d="M13 3h8v16h-8z" />
-              <path d="M7 3h8v16H7z" />
-            </>
-          )}
-        </svg>
-      );
-    case "Hospital":
-      return (
-        <svg
-          xmlns="http://www.w3.org/2000/svg"
-          width="18"
-          height="18"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke={active ? "currentColor" : "currentColor"}
-          strokeWidth={active ? 0 : 2}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          className={className}
-        >
-          {active ? (
-            <>
-              <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" />
-              <circle cx="12" cy="7" r="4" fill="currentColor" />
-            </>
-          ) : (
-            <>
-              <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" />
-              <circle cx="12" cy="7" r="4" />
-            </>
-          )}
-        </svg>
-      );
-    case "FileText":
-      return (
-        <svg
-          xmlns="http://www.w3.org/2000/svg"
-          width="18"
-          height="18"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke={active ? "currentColor" : "currentColor"}
-          strokeWidth={active ? 0 : 2}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          className={className}
-        >
-          {active ? (
-            <>
-              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" fill="currentColor" />
-              <polyline points="14 2 14 8 20 8" />
-              <line x1="16" y1="13" x2="8" y2="13" />
-              <line x1="16" y1="17" x2="8" y2="17" />
-              <line x1="10" y1="9" x2="8" y2="9" />
-            </>
-          ) : (
-            <>
-              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
-              <polyline points="14 2 14 8 20 8" />
-              <line x1="16" y1="13" x2="8" y2="13" />
-              <line x1="16" y1="17" x2="8" y2="17" />
-              <line x1="10" y1="9" x2="8" y2="9" />
-            </>
-          )}
-        </svg>
-      );
-    case "LogOut":
-      return <LogOut className={className} />;
-    default:
-      return <LogOut className={className} />;
+function isActive(pathname: string, item: NavItem): boolean {
+  if (item.href === "/platform/hospitals") {
+    return pathname.startsWith("/platform/hospitals") && pathname !== "/platform/hospitals/new";
   }
+  if (item.exact) return pathname === item.href;
+  return pathname.startsWith(item.href);
+}
+
+function initials(name: string | undefined): string {
+  if (!name) return "SA";
+  return name
+    .split(" ")
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase() ?? "")
+    .join("") || "SA";
+}
+
+function Brand({ collapsed }: { collapsed: boolean }) {
+  return (
+    <div
+      className={cn(
+        "flex h-16 shrink-0 items-center border-b border-sidebar-border",
+        collapsed ? "justify-center px-2" : "gap-2.5 px-5",
+      )}
+    >
+      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-brand-500 to-brand-700 shadow-blue-glow">
+        <Building2 className="h-5 w-5 text-white" />
+      </div>
+      {!collapsed ? (
+        <div>
+          <p className="font-bold leading-none tracking-tight text-foreground">MediCore</p>
+          <p className="mt-0.5 text-[10px] uppercase tracking-wider text-muted-foreground">
+            Platform
+          </p>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function Navigation({
+  collapsed,
+  onNavigate,
+}: {
+  collapsed: boolean;
+  onNavigate?: () => void;
+}) {
+  const pathname = usePathname();
+
+  return (
+    <nav className="sidebar-scroll min-h-0 flex-1 space-y-6 overflow-y-auto px-3 py-4">
+      {NAV_GROUPS.map((group) => (
+        <div key={group.label}>
+          {!collapsed ? (
+            <p className="mb-2 px-3 text-[10px] font-semibold uppercase tracking-[0.12em] text-sidebar-foreground/40">
+              {group.label}
+            </p>
+          ) : null}
+          <div className="space-y-0.5">
+            {group.items.map((item) => {
+              const active = isActive(pathname, item);
+              const Icon = item.icon;
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  onClick={onNavigate}
+                  title={collapsed ? item.label : undefined}
+                  className={cn(
+                    "group relative flex items-center gap-3 rounded-lg text-sm transition-all duration-150",
+                    collapsed ? "justify-center px-0 py-2.5" : "px-3 py-2",
+                    active
+                      ? "bg-brand-600 text-white shadow-blue-glow"
+                      : "text-sidebar-foreground hover:bg-brand-50 hover:text-brand-700",
+                  )}
+                >
+                  {active && !collapsed ? (
+                    <span className="absolute left-0 top-1/2 h-5 w-1 -translate-y-1/2 rounded-r-full bg-brand-600" />
+                  ) : null}
+                  <Icon
+                    className={cn(
+                      "h-[18px] w-[18px] shrink-0",
+                      active ? "text-white" : "text-muted-foreground group-hover:text-brand-600",
+                    )}
+                  />
+                  {!collapsed ? (
+                    <span
+                      className={cn(
+                        "flex-1 truncate text-left font-medium",
+                        !active && "text-foreground/80",
+                      )}
+                    >
+                      {item.label}
+                    </span>
+                  ) : null}
+                </Link>
+              );
+            })}
+          </div>
+        </div>
+      ))}
+    </nav>
+  );
+}
+
+function AccountPanel({ user, collapsed }: { user: PlatformUser; collapsed: boolean }) {
+  return (
+    <div className="shrink-0 border-t border-sidebar-border p-3">
+      <div
+        className={cn(
+          "flex items-center gap-2.5 rounded-lg px-2 py-2",
+          collapsed && "justify-center px-0",
+        )}
+      >
+        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-brand-500 to-brand-700 text-[11px] font-semibold text-white">
+          {initials(user?.name)}
+        </div>
+        {!collapsed ? (
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-xs font-semibold leading-tight">
+              {user?.name ?? user?.username ?? "Super Admin"}
+            </p>
+            <p className="truncate text-[10px] leading-tight text-muted-foreground">
+              {user?.username ?? "Platform owner"}
+            </p>
+          </div>
+        ) : null}
+      </div>
+      <form action={signOutAction}>
+        <button
+          type="submit"
+          title={collapsed ? "Sign out" : undefined}
+          className={cn(
+            "flex w-full items-center gap-3 rounded-lg text-sm text-sidebar-foreground transition-colors hover:bg-rose-50 hover:text-rose-700",
+            collapsed ? "justify-center px-0 py-2.5" : "px-3 py-2",
+          )}
+        >
+          <LogOut className="h-[18px] w-[18px] shrink-0" />
+          {!collapsed ? <span className="font-medium">Sign out</span> : null}
+        </button>
+      </form>
+    </div>
+  );
 }
 
 export default function PlatformSidebar({
   collapsed,
   toggleCollapse,
+  user,
 }: {
   collapsed: boolean;
   toggleCollapse: () => void;
+  user: PlatformUser;
 }) {
-  const pathname = usePathname();
-  const router = useRouter();
-
-  const isActive = (item: NavItem) => {
-    if (item.activeExact) return pathname === item.href;
-    return pathname.startsWith(item.href) && item.href !== "/login";
-  };
-
   return (
     <aside
-      className={
-        "hidden md:flex h-screen flex-col bg-sidebar text-sidebar-foreground shrink-0 border-r border-border transition-all duration-300"
-      }
-      style={{ width: collapsed ? 72 : 260 }}
+      className={cn(
+        "hidden h-screen shrink-0 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground transition-all duration-300 ease-out md:flex",
+        collapsed ? "w-[76px]" : "w-[260px]",
+      )}
     >
-      {/* Brand */}
-      <div className="h-16 flex items-center border-b border-border shrink-0 px-4">
-        <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-500 to-indigo-700 flex items-center justify-center shrink-0">
-          <BuildingIcon className="h-5 w-5 text-white" />
-        </div>
-        {!collapsed && (
-          <div className="ml-3 animate-fade-in">
-            <p className="font-bold text-foreground tracking-tight leading-none">MediCore</p>
-            <p className="text-[10px] text-muted-foreground mt-0.5 uppercase tracking-wider">
-              Platform
-            </p>
-          </div>
-        )}
-      </div>
-
-      {/* Navigation */}
-      <nav className="flex-1 min-h-0 overflow-y-auto py-4 px-3 space-y-4">
-        {NAV_GROUPS.map((group) => (
-          <div key={group.label}>
-            {!collapsed && (
-              <p className="px-4 text-[10px] uppercase tracking-wider text-muted-foreground font-semibold mb-2">
-                {group.label}
-              </p>
-            )}
-            <div className="space-y-1">
-              {group.items.map((item) => {
-                const active = isActive(item);
-                return (
-                  <Link
-                    key={item.href}
-                    href={item.href}
-                    onClick={(e) => {
-                      if (item.href === "/login") {
-                        e.preventDefault();
-                        router.push(item.href);
-                      }
-                    }}
-                    className={
-                      "flex items-center gap-3 rounded-lg text-sm transition-colors block" +
-                      (active
-                        ? " bg-indigo-600 text-white shadow-indigo-glow"
-                        : collapsed
-                          ? "text-sidebar-foreground/60 hover:text-indigo-600 hover:bg-indigo-50"
-                          : "text-sidebar-foreground hover:text-indigo-600 hover:bg-indigo-50")
-                    }
-                  >
-                    <div className="flex items-center justify-center w-8 shrink-0">
-                      {renderIcon(item.iconName ?? "LogOut", active, "h-4 w-4")}
-                    </div>
-                    {!collapsed && (
-                      <span className="flex-1 text-left truncate font-medium">
-                        {item.label}
-                      </span>
-                    )}
-                  </Link>
-                );
-              })}
-            </div>
-          </div>
-        ))}
-      </nav>
-
-      {/* Collapse toggle */}
-      <div className="h-12 border-t border-border flex items-center justify-center px-4">
-        <button
-          onClick={toggleCollapse}
-          className="w-full h-10 flex items-center justify-center rounded-md text-sidebar-foreground/60 hover:text-indigo-600 hover:bg-indigo-50 transition-colors"
-          aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-        >
-          <svg
-            xmlns="http://www.w3.org/2000/svg"
-            width="16"
-            height="16"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            className={`h-4 w-4 transform transition-transform ${
-              collapsed ? "rotate-180" : ""
-            }`}
-          >
-            <polyline points="9 17 15 21 21 15" />
-            <polyline points="9 7 15 3 21 9" />
-          </svg>
-        </button>
-      </div>
+      <Brand collapsed={collapsed} />
+      <Navigation collapsed={collapsed} />
+      <AccountPanel user={user} collapsed={collapsed} />
+      <button
+        type="button"
+        onClick={toggleCollapse}
+        aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+        className="flex h-10 shrink-0 items-center justify-center border-t border-sidebar-border text-sidebar-foreground/60 transition-colors hover:bg-sidebar-accent hover:text-white"
+      >
+        <ChevronsLeft className={cn("h-4 w-4 transition-transform", collapsed && "rotate-180")} />
+      </button>
     </aside>
   );
 }
 
-export function PlatformTopBar({
+export function PlatformMobileNav({
+  open,
+  onOpenChange,
   user,
-  onSignOut,
 }: {
-  user: { name?: string; username?: string } | null;
-  onSignOut: () => void;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  user: PlatformUser;
 }) {
   return (
-    <header className="border-b border-border bg-card">
-      <div className="mx-auto max-w-6xl flex items-center justify-between gap-4 px-4 py-3">
-        <div className="flex items-center gap-2">
-          <BuildingIcon className="h-4 w-4 text-muted-foreground" />
-          <span className="text-sm font-semibold text-foreground">MediCore Platform</span>
-        </div>
-        <div className="flex items-center gap-3">
-          {user && (
-            <div className="flex items-center gap-2 text-xs text-muted-foreground">
-              <span>{user.name ?? user.username ?? "Super Admin"}</span>
-            </div>
-          )}
+    <>
+      <button
+        type="button"
+        onClick={() => onOpenChange(true)}
+        aria-label="Open platform navigation"
+        className="fixed left-4 top-4 z-40 flex h-10 w-10 items-center justify-center rounded-lg border border-border bg-card text-muted-foreground shadow-sm md:hidden"
+      >
+        <Menu className="h-5 w-5" />
+      </button>
+
+      {open ? (
+        <>
           <button
-            onClick={onSignOut}
-            className="inline-flex h-8 items-center justify-center rounded-md border border-input bg-background px-3 text-sm font-medium hover:bg-accent hover:text-accent-foreground"
-          >
-            Sign out
-          </button>
-        </div>
-      </div>
-    </header>
+            type="button"
+            aria-label="Close platform navigation"
+            onClick={() => onOpenChange(false)}
+            className="fixed inset-0 z-40 bg-black/50 backdrop-blur-sm md:hidden"
+          />
+          <aside className="fixed inset-y-0 left-0 z-50 flex w-[280px] flex-col bg-sidebar text-sidebar-foreground md:hidden">
+            <div className="flex h-16 shrink-0 items-center justify-between border-b border-sidebar-border px-4">
+              <div className="flex items-center gap-2.5">
+                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-brand-500 to-brand-700 shadow-blue-glow">
+                  <Building2 className="h-5 w-5 text-white" />
+                </div>
+                <div>
+                  <p className="font-bold leading-none text-foreground">MediCore</p>
+                  <p className="mt-0.5 text-[10px] uppercase tracking-wider text-muted-foreground">
+                    Platform
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => onOpenChange(false)}
+                className="rounded-lg p-2 text-muted-foreground hover:bg-accent"
+                aria-label="Close platform navigation"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+            <Navigation collapsed={false} onNavigate={() => onOpenChange(false)} />
+            <AccountPanel user={user} collapsed={false} />
+          </aside>
+        </>
+      ) : null}
+    </>
   );
 }

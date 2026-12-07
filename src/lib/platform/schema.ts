@@ -57,6 +57,35 @@ export const hospitalCreateSchema = z
 
 export type HospitalCreateInput = z.infer<typeof hospitalCreateSchema>;
 
+export const hospitalUpdateSchema = z.object({
+  hospitalId: z.string().uuid(),
+  name: z.string().trim().min(2, "Enter the hospital name.").max(120),
+  country: z
+    .string()
+    .trim()
+    .toUpperCase()
+    .regex(/^[A-Z]{2}$/, "Use a two-letter country code, for example EG."),
+  timezone: timezoneSchema,
+  currency: z
+    .string()
+    .trim()
+    .toUpperCase()
+    .regex(/^[A-Z]{3}$/, "Use a three-letter currency code, for example EGP."),
+  taxRate: z.coerce.number().min(0, "Tax rate cannot be negative.").max(100),
+  address: z.string().trim().max(200).optional().default(""),
+  phone: z
+    .string()
+    .trim()
+    .max(30)
+    .refine((value) => value === "" || /^[+0-9()\-\s]{6,30}$/.test(value), {
+      message: "Enter a valid phone number.",
+    })
+    .optional()
+    .default(""),
+});
+
+export type HospitalUpdateInput = z.infer<typeof hospitalUpdateSchema>;
+
 export const hospitalAdminCreateSchema = z.object({
   username: usernameSchema,
   fullName: z.string().trim().min(2, "Enter the administrator's name.").max(120),

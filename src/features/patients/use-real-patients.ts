@@ -22,7 +22,7 @@ export function useRealPatients(enabled: boolean): void {
   useEffect(() => {
     if (!data) return;
     if (data.ok) {
-      setRealPatients(data.patients);
+      setRealPatients(data.patients, data.nextCursor);
     } else {
       pushToast({
         title: "Could not load patients",

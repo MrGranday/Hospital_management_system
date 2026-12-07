@@ -233,9 +233,9 @@ export default function OPD() {
               pending={pendingId === visit.id}
               onAdvance={(next) => handleAdvance(visit, next)}
               onRecord={() => setVitalsVisit(visit)}
-              onRx={() => openModal("newPrescription", { patientId: visit.patientId })}
+              onRx={() => openModal("newPrescription", { patientId: visit.patientId, visitId: visit.id })}
               onLabs={() => openModal("newLabOrder", { patientId: visit.patientId })}
-              onNotes={() => openModal("newNote", { patientId: visit.patientId })}
+              onNotes={() => openModal("newNote", { patientId: visit.patientId, visitId: visit.id })}
             />
           ) : (
             <Card className="border-border/60 shadow-soft rounded-xl p-8 text-center">

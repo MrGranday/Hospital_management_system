@@ -13,6 +13,12 @@ import { useAppStore } from "@/store/app-store";
 import { createPatientForUi, listPatientsForUi } from "@/features/patients/ui-actions";
 import { createAppointmentForUi, listProvidersForUi } from "@/features/appointments/ui-actions";
 import {
+  createEmrNoteAction,
+  createPrescriptionForUi,
+  listPrescriptionMedicationsForUi,
+  type PrescriptionMedicationOption,
+} from "@/features/emr";
+import {
   createLabOrderForUi,
   listLabProvidersForUi,
   saveLabResultsForUi,
@@ -21,8 +27,15 @@ import {
 import type { LabOrderUi } from "@/features/lab/lab-types";
 import { createInvoiceForUi, recordPaymentForUi } from "@/features/billing/ui-actions";
 import type { InvoiceUi } from "@/features/billing/billing-types";
+import {
+  createPurchaseOrderForUi,
+  createSupplierForUi,
+  listPurchaseOrderItemsForUi,
+  listSuppliersForUi,
+  type PurchaseOrderItemOption,
+} from "@/features/purchasing";
 import { formatMoney } from "@/lib/money";
-import { DEPARTMENTS, type Doctor, type Medicine, type Patient } from "@/types/domain";
+import { DEPARTMENTS, type Doctor, type Medicine, type Patient, type Supplier } from "@/types/domain";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -291,40 +304,102 @@ function ReturnModal({ onClose }: { onClose: () => void }) {
 
 // === New Prescription Modal ===
 function NewPrescriptionModal({ onClose }: { onClose: () => void }) {
-  const { closeModal, pushToast, logActivity, addPrescription, modalContext } = useAppStore();
-  const get = useAppStore.getState;
+  const { closeModal, pushToast, modalContext } = useAppStore();
   const allPatients = useAllPatients();
   const [patient, setPatient] = useState<string>(modalContext?.patientId ?? "");
-  const [doctor, setDoctor] = useState("");
+  const [visitId] = useState<string | undefined>(modalContext?.visitId);
+  const [providerId, setProviderId] = useState("");
+  const [providers, setProviders] = useState<{ id: string; name: string; specialty: string }[]>([]);
+  const [medications, setMedications] = useState<PrescriptionMedicationOption[]>([]);
   const [medication, setMedication] = useState("");
   const [dosage, setDosage] = useState("");
   const [frequency, setFrequency] = useState("BID");
   const [duration, setDuration] = useState("7 days");
   const [quantity, setQuantity] = useState("30");
+  const [loading, setLoading] = useState(true);
+  const [pending, setPending] = useState(false);
 
-  const handleSubmit = () => {
+  useEffect(() => {
+    let active = true;
+
+    Promise.all([listProvidersForUi(), listPrescriptionMedicationsForUi()])
+      .then(([providerResult, medicationResult]) => {
+        if (!active) return;
+        if (providerResult.ok) {
+          setProviders(providerResult.providers);
+          setProviderId((current) => current || providerResult.providers[0]?.id || "");
+        } else {
+          pushToast({ title: "Could not load providers", description: providerResult.error, variant: "danger" });
+        }
+        if (medicationResult.ok) {
+          setMedications(medicationResult.medications);
+        } else {
+          pushToast({ title: "Could not load medications", description: medicationResult.error, variant: "danger" });
+        }
+      })
+      .catch(() => {
+        if (active) pushToast({ title: "Could not load prescription data", description: "Check your connection and try again.", variant: "danger" });
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [pushToast]);
+
+  const handleSubmit = async () => {
+    if (pending) return;
     const p = allPatients.find((x) => x.id === patient);
-    if (!p || !medication) { pushToast({ title: "Missing details", description: "Patient and medication are required", variant: "warning" }); return; }
-    const med = MEDICINES.find((m) => m.id === medication);
-    if (!med) { pushToast({ title: "Select medication", variant: "warning" }); return; }
-    const qty = parseInt(quantity) || 30;
-    const rxTotal = med.price * qty;
-    const rxNumber = `RX-${Date.now()}`;
-    const items = [{ name: med.name, qty, dosage: `${dosage || med.generic} ${frequency} × ${duration}` }];
-    addPrescription({ patientName: p.name, mrn: p.mrn, prescribedBy: doctor || get().user?.name || "Doctor", items, total: rxTotal, source: "EMR" });
-    logActivity({ action: "Created prescription", category: "clinical", details: `${med.name} ${dosage} — ${p.name} → sent to Pharmacy` });
-    pushToast({ title: "Prescription Created ✓", description: `${med.name} → ${p.name} — sent to Pharmacy`, variant: "success" });
-    printPrescription({ number: rxNumber, patientName: p.name, mrn: p.mrn, date: new Date().toISOString(), doctorName: doctor || get().user?.name || "Doctor", items });
+    const med = medications.find((m) => m.id === medication);
+    if (!p) { pushToast({ title: "Select a patient", variant: "warning" }); return; }
+    if (!providerId) { pushToast({ title: "Select a provider", variant: "warning" }); return; }
+    if (!med) { pushToast({ title: "Select a medication", variant: "warning" }); return; }
+    const qty = parseInt(quantity);
+    if (!qty || qty <= 0) { pushToast({ title: "Enter a valid quantity", variant: "warning" }); return; }
+
+    setPending(true);
+    const result = await createPrescriptionForUi({
+      patientId: p.id,
+      providerId,
+      visitId,
+      medicationName: med.name,
+      dosage: dosage.trim() || [med.strength, med.genericName].filter(Boolean).join(" ") || med.name,
+      frequency,
+      duration: duration.trim() || undefined,
+      quantity: qty,
+      notes: "",
+    });
+    setPending(false);
+
+    if (!result.ok) {
+      pushToast({ title: "Could not create prescription", description: result.error, variant: "danger" });
+      return;
+    }
+
+    const rxNumber = `RX-${result.prescriptionId.slice(0, 8).toUpperCase()}`;
+    const providerName = providers.find((provider) => provider.id === providerId)?.name ?? "Provider";
+    const dosageLabel = `${dosage.trim() || med.genericName || med.name} ${frequency} × ${duration}`;
+    pushToast({ title: "Prescription created", description: `${med.name} → ${p.name} — sent to Pharmacy`, variant: "success" });
+    printPrescription({
+      number: rxNumber,
+      patientName: p.name,
+      mrn: p.mrn,
+      date: new Date().toISOString(),
+      doctorName: providerName,
+      items: [{ name: med.name, qty, dosage: dosageLabel }],
+    });
     closeModal();
   };
 
   return (
     <ModalShell title="New Prescription" subtitle="Issue a medication order" icon={Pill} iconClass="bg-brand-50 text-brand-600" size="lg" onClose={onClose}
-      footer={<SubmitFooter onClose={closeModal} onSubmit={handleSubmit} label="Create Prescription" icon={Pill} />}>
+      footer={<SubmitFooter onClose={closeModal} onSubmit={handleSubmit} label={pending ? "Creating..." : "Create Prescription"} icon={Pill} disabled={pending || loading || !providerId} />}>
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <div className="col-span-2 md:col-span-1"><Label className="text-xs uppercase text-muted-foreground">Patient</Label><select value={patient} onChange={(e) => setPatient(e.target.value)} className="w-full h-9 mt-1 px-3 rounded-lg border border-border bg-card text-sm"><option value="">Select...</option>{allPatients.map((p) => <option key={p.id} value={p.id}>{p.name} ({p.mrn})</option>)}</select></div>
-        <div className="col-span-2 md:col-span-1"><Label className="text-xs uppercase text-muted-foreground">Doctor</Label><select value={doctor} onChange={(e) => setDoctor(e.target.value)} className="w-full h-9 mt-1 px-3 rounded-lg border border-border bg-card text-sm"><option value="">Select...</option>{DOCTORS.map((d) => <option key={d.id} value={d.name}>{d.name}</option>)}</select></div>
-        <div><Label className="text-xs uppercase text-muted-foreground">Medication</Label><select value={medication} onChange={(e) => { setMedication(e.target.value); const med = MEDICINES.find((m) => m.id === e.target.value); if (med) setDosage(med.generic); }} className="w-full h-9 mt-1 px-3 rounded-lg border border-border bg-card text-sm"><option value="">Select...</option>{MEDICINES.map((m) => <option key={m.id} value={m.id}>{m.name} ({m.generic}) — ${m.price.toFixed(2)}</option>)}</select></div>
+        <div className="col-span-2 md:col-span-1"><Label className="text-xs uppercase text-muted-foreground">Doctor</Label><select value={providerId} onChange={(e) => setProviderId(e.target.value)} disabled={loading} className="w-full h-9 mt-1 px-3 rounded-lg border border-border bg-card text-sm"><option value="">{loading ? "Loading providers..." : providers.length === 0 ? "No providers" : "Select..."}</option>{providers.map((d) => <option key={d.id} value={d.id}>{d.name}{d.specialty ? ` — ${d.specialty}` : ""}</option>)}</select></div>
+        <div><Label className="text-xs uppercase text-muted-foreground">Medication</Label><select value={medication} onChange={(e) => { setMedication(e.target.value); const med = medications.find((m) => m.id === e.target.value); if (med) setDosage([med.strength, med.genericName].filter(Boolean).join(" ")); }} disabled={loading} className="w-full h-9 mt-1 px-3 rounded-lg border border-border bg-card text-sm"><option value="">{loading ? "Loading medications..." : medications.length === 0 ? "No medications" : "Select..."}</option>{medications.map((m) => <option key={m.id} value={m.id}>{m.name}{m.genericName ? ` (${m.genericName})` : ""}{m.strength ? ` — ${m.strength}` : ""}{m.requiresPrescription ? "" : " · OTC"}</option>)}</select></div>
         <div><Label className="text-xs uppercase text-muted-foreground">Dosage</Label><Input value={dosage} onChange={(e) => setDosage(e.target.value)} placeholder="e.g., 500mg" className="h-9 mt-1" /></div>
         <div><Label className="text-xs uppercase text-muted-foreground">Frequency</Label><select value={frequency} onChange={(e) => setFrequency(e.target.value)} className="w-full h-9 mt-1 px-3 rounded-lg border border-border bg-card text-sm"><option>BID</option><option>TID</option><option>QID</option><option>OD</option><option>PRN</option></select></div>
         <div><Label className="text-xs uppercase text-muted-foreground">Duration</Label><Input value={duration} onChange={(e) => setDuration(e.target.value)} className="h-9 mt-1" /></div>
@@ -358,7 +433,7 @@ function NewInvoiceModal({ onClose }: { onClose: () => void }) {
   useEffect(() => {
     if (!realPatients) {
       void listPatientsForUi().then((result) => {
-        if (result.ok) setRealPatients(result.patients);
+        if (result.ok) setRealPatients(result.patients, result.nextCursor);
       });
     }
   }, [realPatients, setRealPatients]);
@@ -503,7 +578,7 @@ function NewLabOrderModal({ onClose }: { onClose: () => void }) {
 
     if (!realPatients) {
       void listPatientsForUi().then((result) => {
-        if (active && result.ok) setRealPatients(result.patients);
+        if (active && result.ok) setRealPatients(result.patients, result.nextCursor);
       });
     }
 
@@ -753,47 +828,84 @@ function LabResultModal({ onClose }: { onClose: () => void }) {
 
 // === Purchase Order Modal ===
 function PurchaseOrderModal({ onClose }: { onClose: () => void }) {
-  const { closeModal, pushToast, createPurchaseOrder, suppliers, modalContext } = useAppStore();
-  const [supplierId, setSupplierId] = useState<string>(modalContext?.supplierId ?? suppliers[0]?.id ?? "");
-  const [expectedDate, setExpectedDate] = useState("");
+  const { closeModal, pushToast, modalContext } = useAppStore();
+  const [suppliers, setSuppliers] = useState<Supplier[]>([]);
+  const [itemsCatalog, setItemsCatalog] = useState<PurchaseOrderItemOption[]>([]);
+  const [supplierId, setSupplierId] = useState<string>(modalContext?.supplierId ?? "");
   const [notes, setNotes] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [pending, setPending] = useState(false);
   const [items, setItems] = useState<Array<{
-    medicineId: string; name: string; batchNo: string; expiryDate: string;
-    orderedQty: number; freeQty: number; unitCost: number; discountPct: number; taxPct: number;
+    itemId: string; name: string; quantity: number; unitPriceMinor: number;
   }>>([
-    { medicineId: "", name: "", batchNo: "", expiryDate: "", orderedQty: 0, freeQty: 0, unitCost: 0, discountPct: 0, taxPct: 0 },
+    { itemId: "", name: "", quantity: 0, unitPriceMinor: 0 },
   ]);
+
+  useEffect(() => {
+    let active = true;
+
+    Promise.all([listSuppliersForUi(), listPurchaseOrderItemsForUi()])
+      .then(([supplierResult, itemResult]) => {
+        if (!active) return;
+        if (supplierResult.ok) {
+          setSuppliers(supplierResult.suppliers);
+          setSupplierId((current) => current || supplierResult.suppliers.find((s) => s.status === "active")?.id || "");
+        } else {
+          pushToast({ title: "Could not load suppliers", description: supplierResult.error, variant: "danger" });
+        }
+        if (itemResult.ok) {
+          setItemsCatalog(itemResult.items);
+        } else {
+          pushToast({ title: "Could not load items", description: itemResult.error, variant: "danger" });
+        }
+      })
+      .catch(() => {
+        if (active) pushToast({ title: "Could not load purchase order data", description: "Check your connection and try again.", variant: "danger" });
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [pushToast]);
 
   const updateItem = (idx: number, patch: Partial<typeof items[0]>) => {
     setItems((arr) => arr.map((it, i) => i === idx ? { ...it, ...patch } : it));
   };
-  const addItem = () => setItems((arr) => [...arr, { medicineId: "", name: "", batchNo: "", expiryDate: "", orderedQty: 0, freeQty: 0, unitCost: 0, discountPct: 0, taxPct: 0 }]);
+  const addItem = () => setItems((arr) => [...arr, { itemId: "", name: "", quantity: 0, unitPriceMinor: 0 }]);
   const removeItem = (idx: number) => setItems((arr) => arr.filter((_, i) => i !== idx));
 
-  const lineTotals = items.map((it) => {
-    const gross = (it.orderedQty + it.freeQty) * it.unitCost;
-    const afterDisc = gross * (1 - it.discountPct / 100);
-    return Math.round(afterDisc * (1 + it.taxPct / 100) * 100) / 100;
-  });
+  const lineTotals = items.map((it) => (it.quantity * it.unitPriceMinor) / 100);
   const grandTotal = lineTotals.reduce((s, n) => s + n, 0);
-  const subtotal = items.reduce((s, it) => s + (it.orderedQty + it.freeQty) * it.unitCost, 0);
-  const discountTotal = items.reduce((s, it) => s + (it.orderedQty + it.freeQty) * it.unitCost * (it.discountPct / 100), 0);
-  const taxTotal = items.reduce((s, it) => s + (it.orderedQty + it.freeQty) * it.unitCost * (1 - it.discountPct / 100) * (it.taxPct / 100), 0);
 
-  const handleSubmit = () => {
+  const handleSubmit = async () => {
+    if (pending) return;
     if (!supplierId) { pushToast({ title: "Select a supplier", variant: "warning" }); return; }
-    const validItems = items.filter((it) => it.medicineId && it.orderedQty > 0);
+    const validItems = items.filter((it) => it.itemId && it.quantity > 0);
     if (validItems.length === 0) { pushToast({ title: "Add at least one item", description: "Each item needs a medicine and ordered quantity > 0", variant: "warning" }); return; }
-    const po = createPurchaseOrder({
+
+    setPending(true);
+    const result = await createPurchaseOrderForUi({
       supplierId,
-      expectedDate: expectedDate || undefined,
       notes: notes.trim() || undefined,
-      items: validItems.map((it) => ({
-        medicineId: it.medicineId, name: it.name, batchNo: it.batchNo || undefined, expiryDate: it.expiryDate || undefined,
-        orderedQty: it.orderedQty, freeQty: it.freeQty, unitCost: it.unitCost, discountPct: it.discountPct, taxPct: it.taxPct,
+      lines: validItems.map((it) => ({
+        itemId: it.itemId,
+        description: it.name,
+        quantity: it.quantity,
+        unitPriceMinor: it.unitPriceMinor,
       })),
     });
-    if (po) closeModal();
+    setPending(false);
+
+    if (!result.ok) {
+      pushToast({ title: "Could not create purchase order", description: result.error, variant: "danger" });
+      return;
+    }
+
+    pushToast({ title: "Purchase order created", description: `${validItems.length} line item(s) saved as draft`, variant: "success" });
+    closeModal();
   };
 
   return (
@@ -801,28 +913,22 @@ function PurchaseOrderModal({ onClose }: { onClose: () => void }) {
       footer={
         <div className="flex items-center justify-between gap-3">
           <div className="text-xs text-muted-foreground">
-            Subtotal: <span className="font-semibold text-foreground">{money(subtotal)}</span> ·
-            Disc: <span className="font-semibold text-rose-600">-{money(discountTotal)}</span> ·
-            Tax: <span className="font-semibold text-emerald-600">+{money(taxTotal)}</span> ·
-            <span className="ml-2 text-brand-700 font-bold">Total: {money(grandTotal)}</span>
+            <span className="text-brand-700 font-bold">Total: {money(grandTotal)}</span>
           </div>
           <div className="flex gap-2">
             <Button variant="outline" onClick={closeModal}>Cancel</Button>
-            <Button className="bg-brand-600 hover:bg-brand-700" onClick={handleSubmit}><Package className="h-4 w-4 mr-1.5" /> Create PO</Button>
+            <Button className="bg-brand-600 hover:bg-brand-700" onClick={() => void handleSubmit()} disabled={pending || loading || !supplierId}><Package className="h-4 w-4 mr-1.5" /> {pending ? "Creating..." : "Create PO"}</Button>
           </div>
         </div>
       }>
       <div className="space-y-4">
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
           <div>
             <Label className="text-xs uppercase text-muted-foreground">Supplier *</Label>
-            <select value={supplierId} onChange={(e) => setSupplierId(e.target.value)} className="w-full h-9 mt-1 px-3 rounded-lg border border-border bg-card text-sm">
+            <select value={supplierId} onChange={(e) => setSupplierId(e.target.value)} disabled={loading} className="w-full h-9 mt-1 px-3 rounded-lg border border-border bg-card text-sm">
+              <option value="">{loading ? "Loading suppliers..." : suppliers.filter((s) => s.status === "active").length === 0 ? "No active suppliers" : "Select..."}</option>
               {suppliers.filter((s) => s.status === "active").map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
             </select>
-          </div>
-          <div>
-            <Label className="text-xs uppercase text-muted-foreground">Expected Date</Label>
-            <Input type="date" value={expectedDate} onChange={(e) => setExpectedDate(e.target.value)} className="h-9 mt-1" />
           </div>
           <div>
             <Label className="text-xs uppercase text-muted-foreground">Notes</Label>
@@ -839,45 +945,25 @@ function PurchaseOrderModal({ onClose }: { onClose: () => void }) {
             {items.map((it, idx) => (
               <div key={idx} className="rounded-lg border border-border p-3 bg-accent/10">
                 <div className="grid grid-cols-12 gap-2 items-end">
-                  <div className="col-span-12 md:col-span-3">
+                  <div className="col-span-12 md:col-span-5">
                     <Label className="text-[10px] uppercase">Medicine *</Label>
-                    <select value={it.medicineId} onChange={(e) => {
-                      const m = MEDICINES.find((x) => x.id === e.target.value);
-                      updateItem(idx, { medicineId: e.target.value, name: m?.name ?? "", unitCost: m ? Math.round(m.price * 0.6 * 100) / 100 : 0 });
+                    <select value={it.itemId} onChange={(e) => {
+                      const medication = itemsCatalog.find((x) => x.id === e.target.value);
+                      updateItem(idx, { itemId: e.target.value, name: medication?.name ?? "" });
                     }} className="w-full h-8 mt-1 px-2 rounded-md border border-border bg-card text-xs">
-                      <option value="">Select...</option>
-                      {MEDICINES.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
+                      <option value="">{loading ? "Loading items..." : itemsCatalog.length === 0 ? "No active items" : "Select..."}</option>
+                      {itemsCatalog.map((medication) => <option key={medication.id} value={medication.id}>{medication.name}{medication.category ? ` — ${medication.category}` : ""}</option>)}
                     </select>
                   </div>
-                  <div className="col-span-6 md:col-span-2">
-                    <Label className="text-[10px] uppercase">Batch</Label>
-                    <Input value={it.batchNo} onChange={(e) => updateItem(idx, { batchNo: e.target.value })} placeholder="AMX-2401" className="h-8 mt-1 text-xs" />
-                  </div>
-                  <div className="col-span-6 md:col-span-2">
-                    <Label className="text-[10px] uppercase">Expiry</Label>
-                    <Input type="date" value={it.expiryDate} onChange={(e) => updateItem(idx, { expiryDate: e.target.value })} className="h-8 mt-1 text-xs" />
-                  </div>
-                  <div className="col-span-4 md:col-span-1">
+                  <div className="col-span-4 md:col-span-2">
                     <Label className="text-[10px] uppercase">Order Qty</Label>
-                    <Input type="number" min={0} value={it.orderedQty || ""} onChange={(e) => updateItem(idx, { orderedQty: parseInt(e.target.value) || 0 })} className="h-8 mt-1 text-xs" />
+                    <Input type="number" min={0} value={it.quantity || ""} onChange={(e) => updateItem(idx, { quantity: parseInt(e.target.value) || 0 })} className="h-8 mt-1 text-xs" />
                   </div>
-                  <div className="col-span-4 md:col-span-1">
-                    <Label className="text-[10px] uppercase">Free</Label>
-                    <Input type="number" min={0} value={it.freeQty || ""} onChange={(e) => updateItem(idx, { freeQty: parseInt(e.target.value) || 0 })} className="h-8 mt-1 text-xs" />
+                  <div className="col-span-4 md:col-span-2">
+                    <Label className="text-[10px] uppercase">Unit Price</Label>
+                    <Input type="number" step="0.01" min="0" value={it.unitPriceMinor ? it.unitPriceMinor / 100 : ""} onChange={(e) => updateItem(idx, { unitPriceMinor: Math.round((parseFloat(e.target.value) || 0) * 100) })} className="h-8 mt-1 text-xs" />
                   </div>
-                  <div className="col-span-4 md:col-span-1">
-                    <Label className="text-[10px] uppercase">Unit $</Label>
-                    <Input type="number" step="0.01" value={it.unitCost || ""} onChange={(e) => updateItem(idx, { unitCost: parseFloat(e.target.value) || 0 })} className="h-8 mt-1 text-xs" />
-                  </div>
-                  <div className="col-span-4 md:col-span-1">
-                    <Label className="text-[10px] uppercase">Disc %</Label>
-                    <Input type="number" min={0} max={100} value={it.discountPct || ""} onChange={(e) => updateItem(idx, { discountPct: parseFloat(e.target.value) || 0 })} className="h-8 mt-1 text-xs" />
-                  </div>
-                  <div className="col-span-4 md:col-span-1">
-                    <Label className="text-[10px] uppercase">Tax %</Label>
-                    <Input type="number" min={0} value={it.taxPct || ""} onChange={(e) => updateItem(idx, { taxPct: parseFloat(e.target.value) || 0 })} className="h-8 mt-1 text-xs" />
-                  </div>
-                  <div className="col-span-3 md:col-span-1 text-right">
+                  <div className="col-span-3 md:col-span-2 text-right">
                     <Label className="text-[10px] uppercase">Total</Label>
                     <p className="text-sm font-semibold tabular-nums mt-1">{money(lineTotals[idx] ?? 0)}</p>
                   </div>
@@ -1124,32 +1210,42 @@ function PurchaseReturnModal({ onClose }: { onClose: () => void }) {
 }
 
 function SupplierModal({ onClose }: { onClose: () => void }) {
-  const { closeModal, pushToast, addSupplier } = useAppStore();
+  const { closeModal, pushToast } = useAppStore();
   const [name, setName] = useState("");
   const [contactPerson, setContactPerson] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
   const [address, setAddress] = useState("");
   const [paymentTerms, setPaymentTerms] = useState("Net 30");
-  const [categories, setCategories] = useState("");
+  const [pending, setPending] = useState(false);
 
-  const handleSubmit = () => {
+  const handleSubmit = async () => {
+    if (pending) return;
     if (!name.trim()) { pushToast({ title: "Name is required", variant: "warning" }); return; }
-    addSupplier({
+
+    setPending(true);
+    const result = await createSupplierForUi({
       name: name.trim(),
       contactPerson: contactPerson.trim(),
       email: email.trim(),
       phone: phone.trim(),
       address: address.trim(),
       paymentTerms: paymentTerms.trim(),
-      categories: categories.split(",").map((c) => c.trim()).filter(Boolean),
     });
+    setPending(false);
+
+    if (!result.ok) {
+      pushToast({ title: "Could not add supplier", description: result.error, variant: "danger" });
+      return;
+    }
+
+    pushToast({ title: "Supplier added", description: `${name.trim()} is ready for purchase orders`, variant: "success" });
     closeModal();
   };
 
   return (
     <ModalShell title="Add Supplier" subtitle="Create a new vendor record" icon={Package} iconClass="bg-teal-50 text-teal-600" onClose={onClose}
-      footer={<SubmitFooter onClose={closeModal} onSubmit={handleSubmit} label="Add Supplier" icon={Plus} />}>
+      footer={<SubmitFooter onClose={closeModal} onSubmit={handleSubmit} label={pending ? "Adding..." : "Add Supplier"} icon={Plus} disabled={pending} />}>
       <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
         <div className="col-span-2"><Label className="text-xs uppercase text-muted-foreground">Supplier Name *</Label><Input value={name} onChange={(e) => setName(e.target.value)} className="h-9 mt-1" /></div>
         <div><Label className="text-xs uppercase text-muted-foreground">Contact Person</Label><Input value={contactPerson} onChange={(e) => setContactPerson(e.target.value)} className="h-9 mt-1" /></div>
@@ -1157,7 +1253,6 @@ function SupplierModal({ onClose }: { onClose: () => void }) {
         <div><Label className="text-xs uppercase text-muted-foreground">Email</Label><Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} className="h-9 mt-1" /></div>
         <div><Label className="text-xs uppercase text-muted-foreground">Payment Terms</Label><Input value={paymentTerms} onChange={(e) => setPaymentTerms(e.target.value)} className="h-9 mt-1" /></div>
         <div className="col-span-2"><Label className="text-xs uppercase text-muted-foreground">Address</Label><Textarea value={address} onChange={(e) => setAddress(e.target.value)} rows={2} className="mt-1" /></div>
-        <div className="col-span-2"><Label className="text-xs uppercase text-muted-foreground">Categories (comma-separated)</Label><Input value={categories} onChange={(e) => setCategories(e.target.value)} placeholder="Antibiotic, PPI" className="h-9 mt-1" /></div>
       </div>
     </ModalShell>
   );
@@ -1656,27 +1751,56 @@ function NewStaffModal({ onClose }: { onClose: () => void }) {
 }
 
 function NewNoteModal({ onClose }: { onClose: () => void }) {
-  const { closeModal, pushToast, logActivity, addNote, modalContext } = useAppStore();
+  const { closeModal, pushToast, modalContext, bumpOpdVersion } = useAppStore();
   const allPatients = useAllPatients();
   const [patient, setPatient] = useState<string>(modalContext?.patientId ?? "");
-  const [noteType, setNoteType] = useState("Progress"); const [content, setContent] = useState("");
+  const [visitId] = useState<string | undefined>(modalContext?.visitId);
+  const [noteType, setNoteType] = useState<"consultation" | "progress" | "procedure" | "discharge">("progress");
+  const [content, setContent] = useState("");
+  const [pending, setPending] = useState(false);
 
-  const handleSubmit = () => {
+  const noteTypes = [
+    { key: "consultation", label: "Consultation" },
+    { key: "progress", label: "Progress" },
+    { key: "procedure", label: "Procedure" },
+    { key: "discharge", label: "Discharge" },
+  ] as const;
+
+  const handleSubmit = async () => {
+    if (pending) return;
     const p = allPatients.find((x) => x.id === patient);
-    if (!p) { pushToast({ title: "Select patient", variant: "warning" }); return; }
+    if (!p) { pushToast({ title: "Select a patient", variant: "warning" }); return; }
+    if (!visitId) { pushToast({ title: "No active visit", description: "Open the note from the patient's current visit.", variant: "warning" }); return; }
     if (!content.trim()) { pushToast({ title: "Note content is required", variant: "warning" }); return; }
-    addNote({ patientId: p.id, patientName: p.name, mrn: p.mrn, type: noteType, content: content.trim() });
-    logActivity({ action: `Wrote ${noteType} note`, category: "emr", details: `${p.name} — ${content.substring(0, 80)}` });
-    pushToast({ title: "Clinical Note Saved ✓", description: `${noteType} note saved for ${p.name}`, variant: "success" });
+
+    const label = noteTypes.find((type) => type.key === noteType)?.label ?? "Clinical";
+    setPending(true);
+    const result = await createEmrNoteAction({
+      visitId,
+      noteType,
+      title: `${label} note`,
+      content: content.trim(),
+      isConfidential: false,
+    });
+    setPending(false);
+
+    if (!result.ok) {
+      pushToast({ title: "Could not save the note", description: result.error, variant: "danger" });
+      return;
+    }
+
+    bumpOpdVersion();
+    pushToast({ title: "Clinical note saved", description: `${label} note saved for ${p.name}`, variant: "success" });
     closeModal();
   };
 
   return (
     <ModalShell title="Write Clinical Note" subtitle="Document patient encounter" icon={FileText} onClose={onClose} size="lg"
-      footer={<SubmitFooter onClose={closeModal} onSubmit={handleSubmit} label="Save Note" icon={CheckCircle2} />}>
+      footer={<SubmitFooter onClose={closeModal} onSubmit={handleSubmit} label={pending ? "Saving..." : "Save Note"} icon={CheckCircle2} disabled={pending || !visitId} />}>
       <div className="space-y-4">
         <div><Label className="text-xs uppercase text-muted-foreground">Patient</Label><select value={patient} onChange={(e) => setPatient(e.target.value)} className="w-full h-9 mt-1 px-3 rounded-lg border border-border bg-card text-sm"><option value="">Select...</option>{allPatients.map((p) => <option key={p.id} value={p.id}>{p.name} ({p.mrn})</option>)}</select></div>
-        <div><Label className="text-xs uppercase text-muted-foreground">Note Type</Label><div className="flex flex-wrap gap-1.5 mt-1">{["SOAP", "Progress", "Nursing", "Admission", "Discharge"].map((t) => <button key={t} onClick={() => setNoteType(t)} className={cn("px-3 py-1.5 rounded-lg text-xs font-medium border", noteType === t ? "bg-brand-50 text-brand-700 border-brand-300" : "border-border")}>{t}</button>)}</div></div>
+        {!visitId && <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">Open this note from an active OPD visit so it can be linked to the encounter.</div>}
+        <div><Label className="text-xs uppercase text-muted-foreground">Note Type</Label><div className="flex flex-wrap gap-1.5 mt-1">{noteTypes.map((type) => <button key={type.key} onClick={() => setNoteType(type.key)} className={cn("px-3 py-1.5 rounded-lg text-xs font-medium border", noteType === type.key ? "bg-brand-50 text-brand-700 border-brand-300" : "border-border")}>{type.label}</button>)}</div></div>
         <div><Label className="text-xs uppercase text-muted-foreground">Note Content</Label><Textarea value={content} onChange={(e) => setContent(e.target.value)} rows={8} className="mt-1" placeholder="Write the clinical note here..." /></div>
       </div>
     </ModalShell>

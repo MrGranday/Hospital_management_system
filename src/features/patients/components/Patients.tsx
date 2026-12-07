@@ -34,6 +34,7 @@ import {
 import type { Patient } from "@/types/domain";
 import { ColorAvatar, StatusPill } from "@/components/shared/ui-bits";
 import { useAppStore } from "@/store/app-store";
+import { listPatientsPageForUi } from "@/features/patients/ui-actions";
 import { exportToCsv } from "@/lib/print";
 import { cn } from "@/lib/utils";
 
@@ -45,13 +46,22 @@ const STATUS_INFO: Record<Patient["status"], { status: "success" | "warning" | "
 };
 
 export default function Patients() {
-  const { pushToast, logActivity, livePatients, realPatients, openModal, setSelectedPatient } =
-    useAppStore();
+  const {
+    pushToast,
+    logActivity,
+    livePatients,
+    realPatients,
+    realPatientsNextCursor,
+    appendRealPatients,
+    openModal,
+    setSelectedPatient,
+  } = useAppStore();
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [genderFilter, setGenderFilter] = useState<string>("all");
   const [page, setPage] = useState(1);
   const [showFilters, setShowFilters] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
   const loadingPatients = realPatients === null;
   const pageSize = 8;
 
@@ -92,6 +102,19 @@ export default function Patients() {
       critical: allPatients.filter((p) => p.status === "critical").length,
     };
   }, [allPatients]);
+
+  const handleLoadMore = async () => {
+    if (!realPatientsNextCursor || loadingMore) return;
+    setLoadingMore(true);
+    const result = await listPatientsPageForUi({ cursor: realPatientsNextCursor });
+    setLoadingMore(false);
+    if (!result.ok) {
+      pushToast({ title: "Could not load more patients", description: result.error, variant: "danger" });
+      return;
+    }
+    appendRealPatients(result.patients, result.nextCursor);
+    setPage(Math.floor(allPatients.length / pageSize) + 1);
+  };
 
   const handleExport = () => {
     if (filtered.length === 0) { pushToast({ title: "No patients to export", variant: "warning" }); return; }
@@ -304,11 +327,18 @@ export default function Patients() {
 
         {/* Pagination */}
         <div className="px-4 py-3 border-t border-border flex items-center justify-between">
-          <p className="text-xs text-muted-foreground">
-            Showing <span className="font-medium text-foreground">{(page - 1) * pageSize + 1}</span>–
-            <span className="font-medium text-foreground">{Math.min(page * pageSize, filtered.length)}</span> of{" "}
-            <span className="font-medium text-foreground">{filtered.length}</span>
-          </p>
+          <div className="flex items-center gap-3">
+            <p className="text-xs text-muted-foreground">
+              Showing <span className="font-medium text-foreground">{(page - 1) * pageSize + 1}</span>{" - "}
+              <span className="font-medium text-foreground">{Math.min(page * pageSize, filtered.length)}</span> of{" "}
+              <span className="font-medium text-foreground">{filtered.length}</span>
+            </p>
+            {realPatientsNextCursor && (
+              <Button variant="outline" size="sm" className="h-8" onClick={handleLoadMore} disabled={loadingMore}>
+                {loadingMore ? "Loading..." : "Load more"}
+              </Button>
+            )}
+          </div>
           <div className="flex items-center gap-1">
             <Button
               variant="outline"
