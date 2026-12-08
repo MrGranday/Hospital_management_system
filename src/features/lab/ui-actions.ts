@@ -444,9 +444,14 @@ export async function updateLabOrderStatusForUi(input: {
 const specimenSchema = z.object({
   orderId: z.string().uuid("Unknown lab order."),
   sampleType: z.string().trim().max(40).optional(),
+  overrideReason: z.string().trim().max(300).optional(),
 });
 
-export async function collectLabSpecimenForUi(input: { orderId: string; sampleType?: string }) {
+export async function collectLabSpecimenForUi(input: {
+  orderId: string;
+  sampleType?: string;
+  overrideReason?: string;
+}) {
   const parsed = specimenSchema.safeParse(input);
   if (!parsed.success) {
     return { ok: false as const, error: "Unknown lab order." };
@@ -458,9 +463,23 @@ export async function collectLabSpecimenForUi(input: { orderId: string; sampleTy
     const { data, error } = await supabase.rpc("collect_lab_specimen", {
       p_order_id: parsed.data.orderId,
       p_sample_type: parsed.data.sampleType || undefined,
+      p_override_reason: parsed.data.overrideReason || undefined,
     });
 
     if (error || !data) {
+      if (error?.message === "payment_required") {
+        return {
+          ok: false as const,
+          error: "The lab order is unpaid. Collect payment first or record an override reason.",
+          code: "payment_required" as const,
+        };
+      }
+      if (error?.message === "not_authorized") {
+        return {
+          ok: false as const,
+          error: "You do not have permission to release unpaid lab orders.",
+        };
+      }
       return { ok: false as const, error: error?.message || "Could not record the specimen." };
     }
 

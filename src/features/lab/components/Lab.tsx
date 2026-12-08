@@ -405,23 +405,35 @@ function LabOrderDetail({
   const [busy, setBusy] = useState(false);
   const [rejectingId, setRejectingId] = useState<string | null>(null);
   const [rejectReason, setRejectReason] = useState("");
+  const [collectOverride, setCollectOverride] = useState(false);
+  const [collectOverrideReason, setCollectOverrideReason] = useState("");
+  const [collectError, setCollectError] = useState("");
   const TypeIcon = FlaskConical;
   const statusInfo = STATUS_INFO[order.status];
   const priorityInfo = PRIORITY_INFO[order.priority];
 
-  const handleCollect = async () => {
+  const handleCollect = async (reason?: string) => {
     if (busy) return;
     setBusy(true);
     const result = await collectLabSpecimenForUi({
       orderId: order.id,
+      overrideReason: reason,
     });
     setBusy(false);
 
     if (!result.ok) {
+      if (result.code === "payment_required" && !reason) {
+        setCollectError(result.error);
+        setCollectOverride(true);
+        return;
+      }
       pushToast({ title: "Could not collect the specimen", description: result.error, variant: "danger" });
       return;
     }
 
+    setCollectOverride(false);
+    setCollectOverrideReason("");
+    setCollectError("");
     logActivity({
       action: "Collected lab specimen",
       category: "lab",
@@ -687,6 +699,17 @@ function LabOrderDetail({
                 <Download className="h-4 w-4 mr-1.5" />
                 Download PDF
               </Button>
+              {canCreate && order.status === "completed" && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="col-span-2 bg-white border-emerald-200 text-emerald-700 hover:bg-emerald-50"
+                  onClick={() => openModal("viewLabResult", { order, canCreate, canVerify })}
+                >
+                  <FileText className="h-4 w-4 mr-1.5" />
+                  Correct result
+                </Button>
+              )}
             </div>
           </div>
         )}
@@ -723,6 +746,27 @@ function LabOrderDetail({
             Verify
           </Button>
         </div>
+
+        {collectOverride && (
+          <div className="p-3 rounded-lg border border-amber-200 bg-amber-50 space-y-2">
+            <p className="text-xs text-amber-800">{collectError}</p>
+            <Input
+              value={collectOverrideReason}
+              onChange={(e) => setCollectOverrideReason(e.target.value)}
+              placeholder="Override reason"
+              className="h-8 text-xs bg-white"
+              maxLength={300}
+            />
+            <div className="flex justify-end gap-2">
+              <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => { setCollectOverride(false); setCollectOverrideReason(""); setCollectError(""); }}>
+                Cancel
+              </Button>
+              <Button size="sm" className="h-7 text-xs bg-brand-600 hover:bg-brand-700" disabled={busy || collectOverrideReason.trim().length < 3} onClick={() => void handleCollect(collectOverrideReason)}>
+                Collect anyway
+              </Button>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );

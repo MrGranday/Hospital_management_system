@@ -2399,7 +2399,7 @@ isOneToOne: false
 { Args: { "p_batch_no": string,"p_cost_price_minor": number,"p_currency": string,"p_expiry_date": string,"p_item_id": string,"p_location_id": string,"p_notes"?: string,"p_quantity": number,"p_sale_price_minor": number }; Returns: string
                            },
 "collect_lab_specimen":
-{ Args: { "p_order_id": string,"p_sample_type"?: string }; Returns: string
+{ Args: { "p_order_id": string,"p_override_reason"?: string,"p_sample_type"?: string }; Returns: string
                            },
 "receive_lab_specimen":
 { Args: { "p_specimen_id": string }; Returns: boolean
