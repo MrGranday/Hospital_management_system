@@ -4,7 +4,6 @@ import { useEffect, useMemo, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   FlaskConical,
-  Radio,
   Plus,
   Search,
   Clock,
@@ -14,6 +13,8 @@ import {
   FileText,
   Download,
   AlertTriangle,
+  Inbox,
+  Library,
 } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { ModuleSkeleton } from "@/components/shared/module-skeleton";
@@ -23,10 +24,22 @@ import { Badge } from "@/components/ui/badge";
 import { ColorAvatar, KpiCard, StatusPill } from "@/components/shared/ui-bits";
 import { useAppStore } from "@/store/app-store";
 import { printLabReport } from "@/lib/print";
-import type { LabOrderStatus, LabOrderUi } from "@/features/lab/lab-types";
+import type {
+  LabFlag,
+  LabInboxItemUi,
+  LabOrderStatus,
+  LabOrderUi,
+  LabTestUi,
+} from "@/features/lab/lab-types";
 import {
+  acknowledgeLabResultForUi,
+  collectLabSpecimenForUi,
+  createLabTestForUi,
   listLabOrdersForUi,
-  updateLabOrderStatusForUi,
+  listLabResultsInboxForUi,
+  listLabTestsForUi,
+  receiveLabSpecimenForUi,
+  rejectLabSpecimenForUi,
   verifyLabOrderForUi,
 } from "@/features/lab/ui-actions";
 
@@ -54,7 +67,8 @@ const PRIORITY_INFO: Record<
 const TABS = [
   { key: "all", label: "All Orders" },
   { key: "pathology", label: "Pathology", icon: FlaskConical },
-  { key: "radiology", label: "Radiology", icon: Radio },
+  { key: "inbox", label: "Results Inbox", icon: Inbox },
+  { key: "catalog", label: "Test Catalog", icon: Library },
 ] as const;
 
 type TabKey = (typeof TABS)[number]["key"];
@@ -210,6 +224,11 @@ export default function Lab() {
           </div>
         </div>
 
+        {activeTab === "catalog" ? (
+          <LabCatalogManager canManage={canCreate} onChanged={bumpLabVersion} />
+        ) : activeTab === "inbox" ? (
+          <LabInbox />
+        ) : (
         <div className="divide-y divide-border/50">
           {loading && (
             <div className="p-4">
@@ -247,7 +266,7 @@ export default function Lab() {
             {!loading &&
               !error &&
               filtered.map((order, i) => {
-                const TypeIcon = order.type === "pathology" ? FlaskConical : Radio;
+                const TypeIcon = FlaskConical;
                 const statusInfo = STATUS_INFO[order.status];
                 const priorityInfo = PRIORITY_INFO[order.priority];
                 return (
@@ -304,6 +323,7 @@ export default function Lab() {
               })}
           </AnimatePresence>
         </div>
+        )}
       </Card>
 
       <LabOrderDrawer
@@ -383,35 +403,73 @@ function LabOrderDetail({
 }) {
   const { openModal, pushToast, logActivity } = useAppStore();
   const [busy, setBusy] = useState(false);
-  const TypeIcon = order.type === "pathology" ? FlaskConical : Radio;
+  const [rejectingId, setRejectingId] = useState<string | null>(null);
+  const [rejectReason, setRejectReason] = useState("");
+  const TypeIcon = FlaskConical;
   const statusInfo = STATUS_INFO[order.status];
   const priorityInfo = PRIORITY_INFO[order.priority];
 
-  const advanceStatus = async (next: "sample_collected" | "in_progress" | "completed") => {
+  const handleCollect = async () => {
     if (busy) return;
     setBusy(true);
-    const result = await updateLabOrderStatusForUi({
+    const result = await collectLabSpecimenForUi({
       orderId: order.id,
-      version: order.version,
-      status: next,
     });
     setBusy(false);
 
     if (!result.ok) {
-      pushToast({ title: "Could not update the lab order", description: result.error, variant: "danger" });
+      pushToast({ title: "Could not collect the specimen", description: result.error, variant: "danger" });
       return;
     }
 
     logActivity({
-      action: `Lab order status updated`,
+      action: "Collected lab specimen",
       category: "lab",
       details: `${order.number} — ${order.patientName}`,
     });
-    pushToast({
-      title: "Lab order updated",
-      description: order.number,
-      variant: "success",
+    pushToast({ title: "Specimen collected", description: order.number, variant: "success" });
+    onChanged();
+  };
+
+  const handleReceive = async (specimenId: string) => {
+    if (busy) return;
+    setBusy(true);
+    const result = await receiveLabSpecimenForUi({ specimenId });
+    setBusy(false);
+
+    if (!result.ok) {
+      pushToast({ title: "Could not receive the specimen", description: result.error, variant: "danger" });
+      return;
+    }
+
+    logActivity({
+      action: "Received lab specimen",
+      category: "lab",
+      details: `${order.number} — ${order.patientName}`,
     });
+    pushToast({ title: "Specimen received", description: order.number, variant: "success" });
+    onChanged();
+  };
+
+  const handleReject = async (specimenId: string) => {
+    if (busy) return;
+    setBusy(true);
+    const result = await rejectLabSpecimenForUi({ specimenId, reason: rejectReason });
+    setBusy(false);
+
+    if (!result.ok) {
+      pushToast({ title: "Could not reject the specimen", description: result.error, variant: "danger" });
+      return;
+    }
+
+    logActivity({
+      action: "Rejected lab specimen",
+      category: "lab",
+      details: `${order.number} — ${rejectReason}`,
+    });
+    pushToast({ title: "Specimen rejected", description: order.number, variant: "success" });
+    setRejectingId(null);
+    setRejectReason("");
     onChanged();
   };
 
@@ -450,7 +508,7 @@ function LabOrderDetail({
         name: test.name,
         result: test.resultValue ?? "Pending",
         range: test.referenceRange ?? "—",
-        flag: test.isAbnormal ? "high" : "normal",
+        flag: test.flag === "low" ? "low" : test.flag && test.flag !== "normal" ? "high" : "normal",
       })),
     });
     logActivity({ action: "Downloaded lab report PDF", category: "lab", details: order.number });
@@ -522,17 +580,83 @@ function LabOrderDetail({
                   <span className="text-sm font-medium">{test.name}</span>
                   {test.resultValue && (
                     <p className="text-xs text-muted-foreground mt-0.5">
-                      Result: <span className={test.isAbnormal ? "text-destructive font-medium" : ""}>{test.resultValue}</span>
+                      Result: <span className={test.flag && test.flag !== "normal" ? "text-destructive font-medium" : ""}>{test.resultValue}</span>
                       {test.resultUnit ? ` ${test.resultUnit}` : ""}
+                      {test.referenceRange ? <span className="text-muted-foreground/70"> · ref {test.referenceRange}</span> : null}
                     </p>
                   )}
                 </div>
+                {test.flag && test.flag !== "normal" && (
+                  <Badge variant={test.flag === "critical" ? "destructive" : "secondary"} className="text-[10px]">
+                    {test.flag}
+                  </Badge>
+                )}
                 <span className="text-xs text-muted-foreground capitalize">
                   {test.verified ? "Verified" : test.status.replace(/_/g, " ")}
                 </span>
               </div>
             ))}
           </div>
+        </div>
+
+        <div>
+          <p className="text-[10px] uppercase tracking-wider font-semibold text-muted-foreground mb-2.5">
+            Specimens
+          </p>
+          {order.specimens.length === 0 ? (
+            <p className="text-sm text-muted-foreground">No specimen has been collected yet.</p>
+          ) : (
+            <div className="space-y-1.5">
+              {order.specimens.map((specimen) => (
+                <div key={specimen.id} className="p-3 rounded-lg bg-card border border-border/60 space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <div>
+                      <p className="text-sm font-medium capitalize">{specimen.sampleType} · {specimen.number}</p>
+                      <p className="text-[11px] text-muted-foreground">
+                        {specimen.status}
+                        {specimen.rejectionReason ? ` — ${specimen.rejectionReason}` : ""}
+                      </p>
+                    </div>
+                    <Badge
+                      variant={
+                        specimen.status === "rejected"
+                          ? "destructive"
+                          : specimen.status === "received" || specimen.status === "accepted"
+                            ? "default"
+                            : "secondary"
+                      }
+                      className="text-[10px] capitalize"
+                    >
+                      {specimen.status}
+                    </Badge>
+                  </div>
+                  {canUpdate && specimen.status !== "received" && specimen.status !== "accepted" && specimen.status !== "rejected" && (
+                    <div className="flex gap-2">
+                      <Button size="sm" variant="outline" className="h-7 text-xs" disabled={busy} onClick={() => void handleReceive(specimen.id)}>
+                        Mark received
+                      </Button>
+                      <Button size="sm" variant="outline" className="h-7 text-xs text-destructive" disabled={busy} onClick={() => setRejectingId(specimen.id)}>
+                        Reject
+                      </Button>
+                    </div>
+                  )}
+                  {rejectingId === specimen.id && (
+                    <div className="flex gap-2">
+                      <Input
+                        value={rejectReason}
+                        onChange={(e) => setRejectReason(e.target.value)}
+                        placeholder="Rejection reason"
+                        className="h-8 text-xs"
+                      />
+                      <Button size="sm" variant="destructive" className="h-8 text-xs" disabled={busy || !rejectReason.trim()} onClick={() => void handleReject(specimen.id)}>
+                        Confirm
+                      </Button>
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
         </div>
 
         {order.resultReady && (
@@ -573,7 +697,7 @@ function LabOrderDetail({
             size="sm"
             className="h-10"
             disabled={!canUpdate || order.status !== "pending" || busy}
-            onClick={() => void advanceStatus("sample_collected")}
+            onClick={() => void handleCollect()}
           >
             Collect Sample
           </Button>
@@ -581,7 +705,7 @@ function LabOrderDetail({
             variant="outline"
             size="sm"
             className="h-10"
-            disabled={!canCreate || order.status !== "sample-collected" || busy}
+            disabled={!canCreate || busy || (order.status !== "sample-collected" && order.status !== "in-progress")}
             onClick={() => openModal("viewLabResult", { order, canCreate, canVerify })}
           >
             Enter Result
@@ -602,4 +726,264 @@ function LabOrderDetail({
       </div>
     </div>
   );
+}
+
+function LabCatalogManager({
+  canManage,
+  onChanged,
+}: {
+  canManage: boolean;
+  onChanged: () => void;
+}) {
+  const { pushToast, logActivity } = useAppStore();
+  const [tests, setTests] = useState<LabTestUi[] | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [showForm, setShowForm] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [refreshKey, setRefreshKey] = useState(0);
+  const [form, setForm] = useState({
+    code: "",
+    name: "",
+    category: "",
+    sampleType: "blood",
+    unit: "",
+    price: "",
+    referenceLow: "",
+    referenceHigh: "",
+    referenceText: "",
+  });
+
+  useEffect(() => {
+    let active = true;
+
+    void listLabTestsForUi({ includeInactive: true }).then((result) => {
+      if (!active) return;
+      if (result.ok) {
+        setTests(result.tests);
+      } else {
+        setError(result.error);
+      }
+      setLoading(false);
+    });
+
+    return () => {
+      active = false;
+    };
+  }, [refreshKey]);
+
+  const update = (patch: Partial<typeof form>) => setForm((prev) => ({ ...prev, ...patch }));
+
+  const handleCreate = async () => {
+    if (saving) return;
+    setSaving(true);
+    const result = await createLabTestForUi({
+      code: form.code,
+      name: form.name,
+      category: form.category,
+      sampleType: form.sampleType,
+      unit: form.unit || undefined,
+      priceMinor: form.price.trim() ? Math.round(Number(form.price) * 100) : 0,
+      referenceLow: form.referenceLow.trim() ? Number(form.referenceLow) : "",
+      referenceHigh: form.referenceHigh.trim() ? Number(form.referenceHigh) : "",
+      referenceText: form.referenceText || undefined,
+    });
+    setSaving(false);
+
+    if (!result.ok) {
+      pushToast({ title: "Could not add the test", description: result.error, variant: "danger" });
+      return;
+    }
+
+    pushToast({ title: "Test added", description: form.name, variant: "success" });
+    logActivity({ action: "Added lab test", category: "lab", details: form.name });
+    setForm({
+      code: "",
+      name: "",
+      category: "",
+      sampleType: "blood",
+      unit: "",
+      price: "",
+      referenceLow: "",
+      referenceHigh: "",
+      referenceText: "",
+    });
+    setShowForm(false);
+    setLoading(true);
+    setRefreshKey((key) => key + 1);
+    onChanged();
+  };
+
+  return (
+    <div className="p-4 space-y-4">
+      <div className="flex items-center justify-between gap-3">
+        <div>
+          <p className="text-sm font-semibold">Laboratory test catalog</p>
+          <p className="text-xs text-muted-foreground">Prices create lab charges when an order is placed.</p>
+        </div>
+        {canManage && (
+          <Button size="sm" className="bg-brand-600 hover:bg-brand-700" onClick={() => setShowForm((value) => !value)}>
+            <Plus className="h-3.5 w-3.5 mr-1" />
+            Add test
+          </Button>
+        )}
+      </div>
+
+      {showForm && canManage && (
+        <div className="p-3 rounded-lg border border-border bg-accent/20 grid md:grid-cols-3 gap-2">
+          <Input placeholder="Code" value={form.code} onChange={(e) => update({ code: e.target.value })} className="h-9" />
+          <Input placeholder="Name" value={form.name} onChange={(e) => update({ name: e.target.value })} className="h-9" />
+          <Input placeholder="Category" value={form.category} onChange={(e) => update({ category: e.target.value })} className="h-9" />
+          <Input placeholder="Sample type" value={form.sampleType} onChange={(e) => update({ sampleType: e.target.value })} className="h-9" />
+          <Input placeholder="Unit" value={form.unit} onChange={(e) => update({ unit: e.target.value })} className="h-9" />
+          <Input placeholder="Price (major units)" value={form.price} onChange={(e) => update({ price: e.target.value })} className="h-9" />
+          <Input placeholder="Reference low" value={form.referenceLow} onChange={(e) => update({ referenceLow: e.target.value })} className="h-9" />
+          <Input placeholder="Reference high" value={form.referenceHigh} onChange={(e) => update({ referenceHigh: e.target.value })} className="h-9" />
+          <Input placeholder="Reference text" value={form.referenceText} onChange={(e) => update({ referenceText: e.target.value })} className="h-9" />
+          <div className="md:col-span-3 flex justify-end gap-2">
+            <Button size="sm" variant="outline" onClick={() => setShowForm(false)}>Cancel</Button>
+            <Button size="sm" className="bg-brand-600 hover:bg-brand-700" disabled={saving || !form.code.trim() || !form.name.trim()} onClick={() => void handleCreate()}>
+              Save test
+            </Button>
+          </div>
+        </div>
+      )}
+
+      {loading && <ModuleSkeleton kind="lab" contentOnly />}
+      {!loading && error && (
+        <div className="py-10 text-center text-sm text-destructive">
+          <AlertTriangle className="h-7 w-7 mx-auto mb-2" />
+          {error}
+        </div>
+      )}
+      {!loading && !error && tests && tests.length === 0 && (
+        <div className="py-10 text-center text-sm text-muted-foreground">The catalog is empty.</div>
+      )}
+      {!loading && !error && tests && tests.length > 0 && (
+        <div className="divide-y divide-border/50">
+          {tests.map((test) => (
+            <div key={test.id} className="py-2.5 flex items-center gap-3">
+              <div className="flex-1 min-w-0">
+                <p className="text-sm font-medium">{test.name} <span className="font-mono text-[11px] text-muted-foreground">{test.code}</span></p>
+                <p className="text-[11px] text-muted-foreground">
+                  {test.category} · {test.sampleType}
+                  {test.referenceText
+                    ? ` · ${test.referenceText}`
+                    : test.referenceLow !== null || test.referenceHigh !== null
+                      ? ` · ${test.referenceLow ?? "-"}–${test.referenceHigh ?? "-"}`
+                      : ""}
+                </p>
+              </div>
+              <span className="text-xs tabular-nums text-muted-foreground">
+                {formatMinor(test.priceMinor)}
+              </span>
+              {!test.isActive && <Badge variant="secondary" className="text-[10px]">Inactive</Badge>}
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function LabInbox() {
+  const { pushToast, logActivity } = useAppStore();
+  const [items, setItems] = useState<LabInboxItemUi[] | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [refreshKey, setRefreshKey] = useState(0);
+
+  useEffect(() => {
+    let active = true;
+
+    void listLabResultsInboxForUi().then((result) => {
+      if (!active) return;
+      if (result.ok) {
+        setItems(result.items);
+      } else {
+        setError(result.error);
+      }
+      setLoading(false);
+    });
+
+    return () => {
+      active = false;
+    };
+  }, [refreshKey]);
+
+  const handleAcknowledge = async (item: LabInboxItemUi) => {
+    if (busyId) return;
+    setBusyId(item.itemId);
+    const result = await acknowledgeLabResultForUi({ itemId: item.itemId });
+    setBusyId(null);
+
+    if (!result.ok) {
+      pushToast({ title: "Could not acknowledge the result", description: result.error, variant: "danger" });
+      return;
+    }
+
+    setItems((prev) => prev?.filter((entry) => entry.itemId !== item.itemId) ?? prev);
+    logActivity({ action: "Acknowledged lab result", category: "lab", details: `${item.patientName} — ${item.testName}` });
+  };
+
+  if (loading) {
+    return (
+      <div className="p-4">
+        <ModuleSkeleton kind="lab" contentOnly />
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="py-16 text-center text-sm text-destructive">
+        <AlertTriangle className="h-8 w-8 mx-auto mb-2" />
+        {error}
+        <div>
+          <Button variant="outline" size="sm" className="mt-3" onClick={() => { setLoading(true); setError(null); setRefreshKey((key) => key + 1); }}>Retry</Button>
+        </div>
+      </div>
+    );
+  }
+
+  if (!items || items.length === 0) {
+    return (
+      <div className="py-16 text-center text-sm text-muted-foreground">
+        <Inbox className="h-10 w-10 mx-auto mb-3 opacity-30" />
+        No verified results are waiting to be acknowledged.
+      </div>
+    );
+  }
+
+  return (
+    <div className="divide-y divide-border/50">
+      {items.map((item) => (
+        <div key={item.itemId} className="p-4 flex items-center gap-3">
+          <div className="w-9 h-9 rounded-lg bg-brand-50 text-brand-700 flex items-center justify-center shrink-0">
+            <FlaskConical className="h-4 w-4" />
+          </div>
+          <div className="flex-1 min-w-0">
+            <p className="text-sm font-medium">
+              {item.testName}
+              {item.flag && item.flag !== "normal" && (
+                <Badge variant={item.flag === "critical" ? "destructive" : "secondary"} className="ml-2 text-[10px]">{item.flag}</Badge>
+              )}
+            </p>
+            <p className="text-[11px] text-muted-foreground">
+              {item.patientName} · {item.mrn} · {item.resultValue}{item.resultUnit ? ` ${item.resultUnit}` : ""}
+              {item.referenceRange ? ` · ref ${item.referenceRange}` : ""}
+            </p>
+          </div>
+          <Button size="sm" variant="outline" className="h-8 text-xs" disabled={busyId === item.itemId} onClick={() => void handleAcknowledge(item)}>
+            Acknowledge
+          </Button>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function formatMinor(value: number) {
+  return (value / 100).toFixed(2);
 }

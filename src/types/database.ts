@@ -583,14 +583,14 @@ isOneToOne: false
                   ]
                 },"hospital_settings": {
                   Row: {
-                    "created_at": string,"created_by": string | null,"currency": string,"hospital_id": string,"logo_path": string | null,"max_cashier_discount_percent": number | null,"notification_preferences": NonNullable<Json>,"number_formats": NonNullable<Json>,"require_payment_before_release": boolean,"tax_rate": number,"timezone": string,"updated_at": string
+                    "created_at": string,"created_by": string | null,"currency": string,"hospital_id": string,"logo_path": string | null,"max_cashier_discount_percent": number | null,"notification_preferences": NonNullable<Json>,"number_formats": NonNullable<Json>,"require_lab_second_verifier": boolean,"require_payment_before_release": boolean,"tax_rate": number,"timezone": string,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"created_by"?: string | null,"currency": string,"hospital_id": string,"logo_path"?: string | null,"max_cashier_discount_percent"?: number | null,"notification_preferences"?: NonNullable<Json>,"number_formats"?: NonNullable<Json>,"require_payment_before_release"?: boolean,"tax_rate"?: number,"timezone": string,"updated_at"?: string
+                    "created_at"?: string,"created_by"?: string | null,"currency": string,"hospital_id": string,"logo_path"?: string | null,"max_cashier_discount_percent"?: number | null,"notification_preferences"?: NonNullable<Json>,"number_formats"?: NonNullable<Json>,"require_lab_second_verifier"?: boolean,"require_payment_before_release"?: boolean,"tax_rate"?: number,"timezone": string,"updated_at"?: string
                   }
                   Update: {
-                    "created_at"?: string,"created_by"?: string | null,"currency"?: string,"hospital_id"?: string,"logo_path"?: string | null,"max_cashier_discount_percent"?: number | null,"notification_preferences"?: NonNullable<Json>,"number_formats"?: NonNullable<Json>,"require_payment_before_release"?: boolean,"tax_rate"?: number,"timezone"?: string,"updated_at"?: string
+                    "created_at"?: string,"created_by"?: string | null,"currency"?: string,"hospital_id"?: string,"logo_path"?: string | null,"max_cashier_discount_percent"?: number | null,"notification_preferences"?: NonNullable<Json>,"number_formats"?: NonNullable<Json>,"require_lab_second_verifier"?: boolean,"require_payment_before_release"?: boolean,"tax_rate"?: number,"timezone"?: string,"updated_at"?: string
                   }
                   Relationships: [
                     {
@@ -739,14 +739,14 @@ isOneToOne: false
                   ]
                 },"lab_order_items": {
                   Row: {
-                    "created_at": string,"created_by": string | null,"deleted_at": string | null,"entered_at": string | null,"entered_by": string | null,"hospital_id": string,"id": string,"is_abnormal": boolean | null,"lab_order_id": string,"reference_range": string | null,"result_unit": string | null,"result_value": string | null,"status": string,"test_code": string | null,"test_name": string,"updated_at": string,"updated_by": string | null,"verified": boolean,"verified_at": string | null,"verified_by": string | null,"version": number
+                    "acknowledged_at": string | null,"acknowledged_by": string | null,"created_at": string,"created_by": string | null,"deleted_at": string | null,"entered_at": string | null,"entered_by": string | null,"flag": string | null,"flag_override_reason": string | null,"hospital_id": string,"id": string,"is_abnormal": boolean | null,"lab_order_id": string,"lab_test_id": string | null,"reference_range": string | null,"result_unit": string | null,"result_value": string | null,"sample_type": string | null,"status": string,"test_code": string | null,"test_name": string,"updated_at": string,"updated_by": string | null,"verified": boolean,"verified_at": string | null,"verified_by": string | null,"version": number
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"entered_at"?: string | null,"entered_by"?: string | null,"hospital_id": string,"id"?: string,"is_abnormal"?: boolean | null,"lab_order_id": string,"reference_range"?: string | null,"result_unit"?: string | null,"result_value"?: string | null,"status": string,"test_code"?: string | null,"test_name": string,"updated_at"?: string,"updated_by"?: string | null,"verified"?: boolean,"verified_at"?: string | null,"verified_by"?: string | null,"version"?: number
+                    "acknowledged_at"?: string | null,"acknowledged_by"?: string | null,"created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"entered_at"?: string | null,"entered_by"?: string | null,"flag"?: string | null,"flag_override_reason"?: string | null,"hospital_id": string,"id"?: string,"is_abnormal"?: boolean | null,"lab_order_id": string,"lab_test_id"?: string | null,"reference_range"?: string | null,"result_unit"?: string | null,"result_value"?: string | null,"sample_type"?: string | null,"status": string,"test_code"?: string | null,"test_name": string,"updated_at"?: string,"updated_by"?: string | null,"verified"?: boolean,"verified_at"?: string | null,"verified_by"?: string | null,"version"?: number
                   }
                   Update: {
-                    "created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"entered_at"?: string | null,"entered_by"?: string | null,"hospital_id"?: string,"id"?: string,"is_abnormal"?: boolean | null,"lab_order_id"?: string,"reference_range"?: string | null,"result_unit"?: string | null,"result_value"?: string | null,"status"?: string,"test_code"?: string | null,"test_name"?: string,"updated_at"?: string,"updated_by"?: string | null,"verified"?: boolean,"verified_at"?: string | null,"verified_by"?: string | null,"version"?: number
+                    "acknowledged_at"?: string | null,"acknowledged_by"?: string | null,"created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"entered_at"?: string | null,"entered_by"?: string | null,"flag"?: string | null,"flag_override_reason"?: string | null,"hospital_id"?: string,"id"?: string,"is_abnormal"?: boolean | null,"lab_order_id"?: string,"lab_test_id"?: string | null,"reference_range"?: string | null,"result_unit"?: string | null,"result_value"?: string | null,"sample_type"?: string | null,"status"?: string,"test_code"?: string | null,"test_name"?: string,"updated_at"?: string,"updated_by"?: string | null,"verified"?: boolean,"verified_at"?: string | null,"verified_by"?: string | null,"version"?: number
                   }
                   Relationships: [
                     {
@@ -830,6 +830,104 @@ isOneToOne: false
       columns: ["lab_order_item_id"]
 isOneToOne: false
       referencedRelation: "lab_order_items"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"lab_test_panel_items": {
+                  Row: {
+                    "created_at": string,"hospital_id": string,"id": string,"lab_test_id": string,"panel_id": string,"sort_order": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"hospital_id": string,"id"?: string,"lab_test_id": string,"panel_id": string,"sort_order"?: number
+                  }
+                  Update: {
+                    "created_at"?: string,"hospital_id"?: string,"id"?: string,"lab_test_id"?: string,"panel_id"?: string,"sort_order"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "lab_test_panel_items_hospital_id_fkey"
+      columns: ["hospital_id"]
+isOneToOne: false
+      referencedRelation: "hospitals"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "lab_test_panel_items_lab_test_id_fkey"
+      columns: ["lab_test_id"]
+isOneToOne: false
+      referencedRelation: "lab_tests"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "lab_test_panel_items_panel_id_fkey"
+      columns: ["panel_id"]
+isOneToOne: false
+      referencedRelation: "lab_test_panels"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"lab_test_panels": {
+                  Row: {
+                    "code": string,"created_at": string,"created_by": string | null,"deleted_at": string | null,"hospital_id": string,"id": string,"is_active": boolean,"name": string,"updated_at": string,"updated_by": string | null,"version": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "code": string,"created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"hospital_id": string,"id"?: string,"is_active"?: boolean,"name": string,"updated_at"?: string,"updated_by"?: string | null,"version"?: number
+                  }
+                  Update: {
+                    "code"?: string,"created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"hospital_id"?: string,"id"?: string,"is_active"?: boolean,"name"?: string,"updated_at"?: string,"updated_by"?: string | null,"version"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "lab_test_panels_hospital_id_fkey"
+      columns: ["hospital_id"]
+isOneToOne: false
+      referencedRelation: "hospitals"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"lab_tests": {
+                  Row: {
+                    "category": string,"code": string,"created_at": string,"created_by": string | null,"critical_high": number | null,"critical_low": number | null,"currency": string,"deleted_at": string | null,"hospital_id": string,"id": string,"is_active": boolean,"name": string,"price_minor": number,"reference_high": number | null,"reference_low": number | null,"reference_text": string | null,"sample_type": string,"unit": string | null,"updated_at": string,"updated_by": string | null,"version": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "category"?: string,"code": string,"created_at"?: string,"created_by"?: string | null,"critical_high"?: number | null,"critical_low"?: number | null,"currency": string,"deleted_at"?: string | null,"hospital_id": string,"id"?: string,"is_active"?: boolean,"name": string,"price_minor"?: number,"reference_high"?: number | null,"reference_low"?: number | null,"reference_text"?: string | null,"sample_type"?: string,"unit"?: string | null,"updated_at"?: string,"updated_by"?: string | null,"version"?: number
+                  }
+                  Update: {
+                    "category"?: string,"code"?: string,"created_at"?: string,"created_by"?: string | null,"critical_high"?: number | null,"critical_low"?: number | null,"currency"?: string,"deleted_at"?: string | null,"hospital_id"?: string,"id"?: string,"is_active"?: boolean,"name"?: string,"price_minor"?: number,"reference_high"?: number | null,"reference_low"?: number | null,"reference_text"?: string | null,"sample_type"?: string,"unit"?: string | null,"updated_at"?: string,"updated_by"?: string | null,"version"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "lab_tests_hospital_id_fkey"
+      columns: ["hospital_id"]
+isOneToOne: false
+      referencedRelation: "hospitals"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"specimens": {
+                  Row: {
+                    "collected_at": string | null,"collected_by": string | null,"created_at": string,"created_by": string | null,"deleted_at": string | null,"hospital_id": string,"id": string,"lab_order_id": string,"notes": string | null,"received_at": string | null,"received_by": string | null,"recollection_requested": boolean,"rejected_at": string | null,"rejected_by": string | null,"rejection_reason": string | null,"sample_type": string,"specimen_no": string,"status": string,"updated_at": string,"updated_by": string | null,"version": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "collected_at"?: string | null,"collected_by"?: string | null,"created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"hospital_id": string,"id"?: string,"lab_order_id": string,"notes"?: string | null,"received_at"?: string | null,"received_by"?: string | null,"recollection_requested"?: boolean,"rejected_at"?: string | null,"rejected_by"?: string | null,"rejection_reason"?: string | null,"sample_type"?: string,"specimen_no": string,"status"?: string,"updated_at"?: string,"updated_by"?: string | null,"version"?: number
+                  }
+                  Update: {
+                    "collected_at"?: string | null,"collected_by"?: string | null,"created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"hospital_id"?: string,"id"?: string,"lab_order_id"?: string,"notes"?: string | null,"received_at"?: string | null,"received_by"?: string | null,"recollection_requested"?: boolean,"rejected_at"?: string | null,"rejected_by"?: string | null,"rejection_reason"?: string | null,"sample_type"?: string,"specimen_no"?: string,"status"?: string,"updated_at"?: string,"updated_by"?: string | null,"version"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "specimens_hospital_id_fkey"
+      columns: ["hospital_id"]
+isOneToOne: false
+      referencedRelation: "hospitals"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "specimens_lab_order_id_fkey"
+      columns: ["lab_order_id"]
+isOneToOne: false
+      referencedRelation: "lab_orders"
       referencedColumns: ["id"]
     }
                   ]
@@ -1893,6 +1991,9 @@ isOneToOne: false
             [_ in never]: never
           }
           Functions: {
+            "acknowledge_lab_item":
+{ Args: { "p_item_id": string }; Returns: boolean
+                           },
             "admit_patient":
 { Args: { "p_bed_id": string,"p_condition": string,"p_diagnosis": string,"p_expected_stay_days"?: number,"p_notes"?: string,"p_patient_id": string }; Returns: string
                            },
@@ -2005,6 +2106,15 @@ isOneToOne: false
                            },
 "create_lab_order":
 { Args: { "p_notes"?: string,"p_patient_id": string,"p_priority": string,"p_provider_id": string,"p_tests"?: (string)[],"p_visit_id"?: string }; Returns: string
+                           },
+"create_lab_order_catalog":
+{ Args: { "p_notes"?: string,"p_patient_id": string,"p_priority": string,"p_provider_id": string,"p_test_ids": (string)[],"p_visit_id"?: string }; Returns: string
+                           },
+"create_lab_panel":
+{ Args: { "p_code": string,"p_name": string,"p_test_ids": (string)[] }; Returns: string
+                           },
+"create_lab_test":
+{ Args: { "p_category": string,"p_code": string,"p_critical_high"?: number,"p_critical_low"?: number,"p_name": string,"p_price_minor"?: number,"p_reference_high"?: number,"p_reference_low"?: number,"p_reference_text"?: string,"p_sample_type": string,"p_unit"?: string }; Returns: string
                            },
 "create_pharmacy_item":
 { Args: { "p_category": string,"p_dosage_form": string,"p_generic_name": string,"p_is_controlled": boolean,"p_name": string,"p_reorder_level": number,"p_requires_prescription": boolean,"p_sku": string,"p_strength": string,"p_unit": string }; Returns: string
@@ -2131,6 +2241,16 @@ isOneToOne: false
               "full_name": string,"user_id": string
             }[]
                            },
+"list_lab_results_inbox":
+{ Args: { "p_limit"?: number }; Returns: {
+              "flag": string,"item_id": string,"lab_order_id": string,"order_no": string,"patient_id": string,"patient_mrn": string,"patient_name": string,"priority": string,"reference_range": string,"result_unit": string,"result_value": string,"test_name": string,"verified_at": string
+            }[]
+                           },
+"list_lab_tests":
+{ Args: { "p_include_inactive"?: boolean,"p_query"?: string }; Returns: {
+              "category": string,"code": string,"critical_high": number,"critical_low": number,"currency": string,"id": string,"is_active": boolean,"name": string,"price_minor": number,"reference_high": number,"reference_low": number,"reference_text": string,"sample_type": string,"unit": string
+            }[]
+                           },
 "list_opd_queue":
 { Args: { "p_limit"?: number }; Returns: {
               "blood_pressure_diastolic": number,"blood_pressure_systolic": number,"check_in_time": string,"chief_complaint": string,"completed_at": string,"created_at": string,"heart_rate": number,"height_cm": number,"id": string,"oxygen_saturation": number,"patient_age": number,"patient_id": string,"patient_mrn": string,"patient_name": string,"patient_sex": string,"provider_id": string,"provider_name": string,"queue_position": number,"recorded_at": string,"respiratory_rate": number,"started_at": string,"status": string,"temperature_c": number,"version": number,"weight_kg": number
@@ -2219,11 +2339,20 @@ isOneToOne: false
 "receive_inventory_stock":
 { Args: { "p_batch_no": string,"p_cost_price_minor": number,"p_currency": string,"p_expiry_date": string,"p_item_id": string,"p_location_id": string,"p_notes"?: string,"p_quantity": number,"p_sale_price_minor": number }; Returns: string
                            },
+"collect_lab_specimen":
+{ Args: { "p_order_id": string,"p_sample_type"?: string }; Returns: string
+                           },
+"receive_lab_specimen":
+{ Args: { "p_specimen_id": string }; Returns: boolean
+                           },
 "receive_pharmacy_stock":
 { Args: { "p_batch_no": string,"p_cost_price_minor": number,"p_currency": string,"p_expiry_date": string,"p_item_id": string,"p_notes"?: string,"p_quantity": number,"p_sale_price_minor": number }; Returns: string
                            },
 "receive_purchase_order":
 { Args: { "p_lines": Json,"p_location_id"?: string,"p_notes"?: string,"p_purchase_order_id": string }; Returns: string
+                           },
+"reject_lab_specimen":
+{ Args: { "p_reason": string,"p_specimen_id": string }; Returns: boolean
                            },
 "record_inventory_movement":
 { Args: { "p_batch_id": string,"p_item_id": string,"p_location_id": string,"p_movement_type": string,"p_notes"?: string,"p_quantity": number }; Returns: string
@@ -2298,6 +2427,9 @@ isOneToOne: false
         isOneToOne: true
         isSetofReturn: false
       } },
+"save_lab_result_by_test":
+{ Args: { "p_flag_override"?: string,"p_item_id": string,"p_override_reason"?: string,"p_value": string }; Returns: string
+                           },
 "search_walk_in_customers":
 { Args: { "p_query"?: string }; Returns: {
               "created_at": string,"full_name": string,"id": string,"phone": string
@@ -2317,6 +2449,12 @@ isOneToOne: false
                            },
 "update_hospital":
 { Args: { "p_address": string,"p_country": string,"p_currency": string,"p_hospital_id": string,"p_name": string,"p_phone": string,"p_tax_rate": number,"p_timezone": string }; Returns: undefined
+                           },
+"update_lab_test":
+{ Args: { "p_category": string,"p_critical_high"?: number,"p_critical_low"?: number,"p_id": string,"p_is_active"?: boolean,"p_name": string,"p_price_minor"?: number,"p_reference_high"?: number,"p_reference_low"?: number,"p_reference_text"?: string,"p_sample_type": string,"p_unit"?: string }; Returns: boolean
+                           },
+"verify_lab_order_with_policy":
+{ Args: { "p_order_id": string }; Returns: number
                            },
 "verify_lab_result":
 { Args: { "p_result_id": string,"p_verified"?: boolean }; Returns: boolean

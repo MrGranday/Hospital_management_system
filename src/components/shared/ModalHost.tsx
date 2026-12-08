@@ -24,10 +24,11 @@ import { findAllergyConflicts } from "@/features/emr/allergy-check";
 import {
   createLabOrderForUi,
   listLabProvidersForUi,
+  listLabTestsForUi,
   saveLabResultsForUi,
   verifyLabOrderForUi,
 } from "@/features/lab/ui-actions";
-import type { LabOrderUi } from "@/features/lab/lab-types";
+import type { LabFlag, LabOrderUi, LabTestUi } from "@/features/lab/lab-types";
 import { createInvoiceForUi, recordPaymentForUi } from "@/features/billing/ui-actions";
 import type { InvoiceUi } from "@/features/billing/billing-types";
 import {
@@ -801,7 +802,8 @@ function NewLabOrderModal({ onClose }: { onClose: () => void }) {
   const [providers, setProviders] = useState<{ id: string; name: string }[]>([]);
   const [priority, setPriority] = useState<LabOrderUi["priority"]>("routine");
   const [tests, setTests] = useState<string[]>([]);
-  const [testInput, setTestInput] = useState("");
+  const [catalog, setCatalog] = useState<LabTestUi[]>([]);
+  const [testQuery, setTestQuery] = useState("");
   const [pending, setPending] = useState(false);
 
   useEffect(() => {
@@ -817,21 +819,37 @@ function NewLabOrderModal({ onClose }: { onClose: () => void }) {
       if (active && result.ok) setProviders(result.providers);
     });
 
+    void listLabTestsForUi().then((result) => {
+      if (active && result.ok) setCatalog(result.tests);
+    });
+
     return () => {
       active = false;
     };
   }, [realPatients, setRealPatients]);
 
-  const addTest = () => {
-    const name = testInput.trim();
-    if (!name) return;
-    setTests((prev) => (prev.includes(name) ? prev : [...prev, name]));
-    setTestInput("");
+  const filteredCatalog = useMemo(() => {
+    const q = testQuery.trim().toLowerCase();
+    if (!q) return catalog;
+    return catalog.filter(
+      (test) =>
+        test.name.toLowerCase().includes(q) ||
+        test.code.toLowerCase().includes(q) ||
+        test.category.toLowerCase().includes(q),
+    );
+  }, [catalog, testQuery]);
+
+  const addTest = (testId: string) => {
+    if (!testId) return;
+    setTests((prev) => (prev.includes(testId) ? prev : [...prev, testId]));
   };
 
-  const removeTest = (name: string) => {
-    setTests((prev) => prev.filter((test) => test !== name));
+  const removeTest = (testId: string) => {
+    setTests((prev) => prev.filter((test) => test !== testId));
   };
+
+  const testName = (testId: string) =>
+    catalog.find((test) => test.id === testId)?.name ?? "Unknown test";
 
   const handleSubmit = async () => {
     if (pending) return;
@@ -853,7 +871,7 @@ function NewLabOrderModal({ onClose }: { onClose: () => void }) {
       patientId: patient,
       providerId: provider,
       priority,
-      tests,
+      testIds: tests,
     });
     setPending(false);
 
@@ -886,19 +904,43 @@ function NewLabOrderModal({ onClose }: { onClose: () => void }) {
         <div><Label className="text-xs uppercase text-muted-foreground">Priority</Label><select value={priority} onChange={(e) => setPriority(e.target.value as LabOrderUi["priority"])} className="w-full h-9 mt-1 px-3 rounded-lg border border-border bg-card text-sm"><option value="routine">Routine</option><option value="urgent">Urgent</option><option value="stat">STAT</option></select></div>
         <div className="md:col-span-2">
           <Label className="text-xs uppercase text-muted-foreground">Tests</Label>
-          <div className="flex gap-2 mt-1">
-            <Input value={testInput} onChange={(e) => setTestInput(e.target.value)} placeholder="e.g. Complete Blood Count" className="h-9" onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addTest(); } }} />
-            <Button type="button" variant="outline" className="h-9" onClick={addTest}>Add</Button>
-          </div>
-          {tests.length > 0 && (
-            <div className="mt-2 flex flex-wrap gap-1.5">
-              {tests.map((test) => (
-                <span key={test} className="inline-flex items-center gap-1 rounded-md border border-brand-200 bg-brand-50 px-2 py-1 text-xs text-brand-700">
-                  {test}
-                  <button type="button" onClick={() => removeTest(test)} className="text-brand-500 hover:text-brand-700"><X className="h-3 w-3" /></button>
-                </span>
-              ))}
-            </div>
+          {catalog.length === 0 ? (
+            <p className="mt-1 text-xs text-muted-foreground">
+              No tests in the catalog yet. Add tests in the Laboratory catalog tab first.
+            </p>
+          ) : (
+            <>
+              <div className="flex gap-2 mt-1">
+                <Input
+                  value={testQuery}
+                  onChange={(e) => setTestQuery(e.target.value)}
+                  placeholder="Search test catalog..."
+                  className="h-9"
+                />
+                <select
+                  value=""
+                  onChange={(e) => addTest(e.target.value)}
+                  className="h-9 px-3 rounded-lg border border-border bg-card text-sm min-w-[220px]"
+                >
+                  <option value="">Select a test...</option>
+                  {filteredCatalog.map((test) => (
+                    <option key={test.id} value={test.id} disabled={tests.includes(test.id)}>
+                      {test.name} ({test.code})
+                    </option>
+                  ))}
+                </select>
+              </div>
+              {tests.length > 0 && (
+                <div className="mt-2 flex flex-wrap gap-1.5">
+                  {tests.map((testId) => (
+                    <span key={testId} className="inline-flex items-center gap-1 rounded-md border border-brand-200 bg-brand-50 px-2 py-1 text-xs text-brand-700">
+                      {testName(testId)}
+                      <button type="button" onClick={() => removeTest(testId)} className="text-brand-500 hover:text-brand-700"><X className="h-3 w-3" /></button>
+                    </span>
+                  ))}
+                </div>
+              )}
+            </>
           )}
         </div>
       </div>
@@ -907,7 +949,7 @@ function NewLabOrderModal({ onClose }: { onClose: () => void }) {
 }
 
 // === Lab Result Viewer ===
-type LabResultDraft = { result: string; range: string; flag: "normal" | "high" | "low" };
+type LabResultDraft = { result: string; flagOverride: "" | LabFlag; overrideReason: string };
 
 function LabResultModal({ onClose }: { onClose: () => void }) {
   const { closeModal, pushToast, logActivity, modalContext, bumpLabVersion } = useAppStore();
@@ -922,8 +964,8 @@ function LabResultModal({ onClose }: { onClose: () => void }) {
     for (const test of order?.tests ?? []) {
       next[test.id] = {
         result: test.resultValue ?? "",
-        range: test.referenceRange ?? "",
-        flag: test.isAbnormal ? "high" : "normal",
+        flagOverride: "",
+        overrideReason: "",
       };
     }
     return next;
@@ -936,7 +978,7 @@ function LabResultModal({ onClose }: { onClose: () => void }) {
 
   const updateDraft = (id: string, patch: Partial<LabResultDraft>) => {
     setDrafts((prev) => {
-      const current = prev[id] ?? { result: "", range: "", flag: "normal" as const };
+      const current = prev[id] ?? { result: "", flagOverride: "" as const, overrideReason: "" };
       return { ...prev, [id]: { ...current, ...patch } };
     });
   };
@@ -949,29 +991,29 @@ function LabResultModal({ onClose }: { onClose: () => void }) {
         return {
           itemId: test.id,
           resultValue: draft.result.trim(),
-          referenceRange: draft.range.trim(),
-          isAbnormal: draft.flag !== "normal",
+          flagOverride: draft.flagOverride || undefined,
+          overrideReason: draft.overrideReason.trim() || undefined,
         };
       })
       .filter((row): row is NonNullable<typeof row> => row !== null);
 
-  const saveResults = async (): Promise<boolean> => {
+  const saveResults = async (): Promise<{ itemId: string; flag: LabFlag }[] | null> => {
     const rows = buildRows();
     if (rows.length === 0) {
       pushToast({ title: "Enter at least one result", variant: "warning" });
-      return false;
+      return null;
     }
 
     const result = await saveLabResultsForUi({ orderId: order.id, results: rows });
     if (!result.ok) {
       pushToast({ title: "Could not save results", description: result.error, variant: "danger" });
-      return false;
+      return null;
     }
 
     bumpLabVersion();
     logActivity({ action: "Saved lab results", category: "lab", details: `${order.number} — ${result.saved} test(s)` });
     pushToast({ title: "Results saved", description: `${result.saved} test(s)`, variant: "success" });
-    return true;
+    return result.results;
   };
 
   const handleSave = async () => {
@@ -1008,11 +1050,12 @@ function LabResultModal({ onClose }: { onClose: () => void }) {
       orderedBy: order.orderedBy,
       tests: order.tests.map((test) => {
         const draft = drafts[test.id];
+        const flag = saved.find((row) => row.itemId === test.id)?.flag;
         return {
           name: test.name,
           result: draft?.result.trim() || "Pending",
-          range: draft?.range.trim() || "—",
-          flag: draft?.flag ?? "normal",
+          range: test.referenceRange ?? "—",
+          flag: flag === "low" ? "low" : flag && flag !== "normal" ? "high" : "normal",
         };
       }),
     });
@@ -1034,18 +1077,18 @@ function LabResultModal({ onClose }: { onClose: () => void }) {
         ) : (
           <div className="space-y-2">
             {order.tests.map((test) => {
-              const draft = drafts[test.id] ?? { result: "", range: "", flag: "normal" as const };
+              const draft = drafts[test.id] ?? { result: "", flagOverride: "" as const, overrideReason: "" };
               return (
                 <div key={test.id} className="grid grid-cols-12 gap-2 items-center p-2 rounded-md border border-border bg-card">
-                  <div className="col-span-4 text-sm font-medium">{test.name}</div>
-                  <div className="col-span-3"><Input placeholder="Result" value={draft.result} onChange={(e) => updateDraft(test.id, { result: e.target.value })} className="h-8 text-xs" /></div>
-                  <div className="col-span-3"><Input placeholder="Ref range (e.g. 4.0-11.0)" value={draft.range} onChange={(e) => updateDraft(test.id, { range: e.target.value })} className="h-8 text-xs" /></div>
-                  <div className="col-span-2">
-                    <select value={draft.flag} onChange={(e) => updateDraft(test.id, { flag: e.target.value as LabResultDraft["flag"] })} className="w-full h-8 px-2 rounded-md border border-border bg-card text-xs">
-                      <option value="normal">Normal</option>
-                      <option value="high">High</option>
-                      <option value="low">Low</option>
-                    </select>
+                  <div className="col-span-4">
+                    <p className="text-sm font-medium">{test.name}</p>
+                    {test.referenceRange && (
+                      <p className="text-[11px] text-muted-foreground">Ref: {test.referenceRange}</p>
+                    )}
+                  </div>
+                  <div className="col-span-5"><Input placeholder="Result" value={draft.result} onChange={(e) => updateDraft(test.id, { result: e.target.value })} className="h-8 text-xs" /></div>
+                  <div className="col-span-3 text-[11px] text-muted-foreground">
+                    Flag is calculated from the reference range on save.
                   </div>
                 </div>
               );
