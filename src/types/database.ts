@@ -2033,6 +2033,9 @@ isOneToOne: false
             "admit_patient":
 { Args: { "p_bed_id": string,"p_condition": string,"p_diagnosis": string,"p_expected_stay_days"?: number,"p_notes"?: string,"p_patient_id": string }; Returns: string
                            },
+            "admit_emergency_case":
+{ Args: { "p_bed_id": string,"p_case_id": string,"p_condition": string,"p_diagnosis": string,"p_expected_stay_days"?: number,"p_notes"?: string }; Returns: string
+                           },
 "apply_invoice_discount":
 { Args: { "p_discount_minor": number,"p_invoice_id": string,"p_reason": string }; Returns: boolean
                            },
@@ -2235,7 +2238,7 @@ isOneToOne: false
 { Args: { "p_document_id": string }; Returns: boolean
                            },
 "discharge_admission":
-{ Args: { "p_admission_id": string,"p_outcome_notes"?: string }; Returns: undefined
+{ Args: { "p_admission_id": string,"p_discharge_summary"?: string,"p_discharge_type"?: string,"p_outcome_notes"?: string,"p_override_reason"?: string }; Returns: undefined
                            },
  "dispense_prescription_item":
  { Args: { "p_item_id"?: string,"p_prescription_item_id": string,"p_quantity"?: number,"p_release_reason"?: string,"p_release_unpaid"?: boolean,"p_substitution_reason"?: string }; Returns: undefined
@@ -2392,6 +2395,9 @@ isOneToOne: false
 "preload_hospital":
 { Args: { "p_code": string }; Returns: Json
                            },
+"post_inpatient_bed_charges":
+{ Args: { "p_admission_id": string }; Returns: number
+                           },
  "prepare_prescription":
  { Args: { "p_prescription_id": string }; Returns: number
                            },
@@ -2502,6 +2508,9 @@ isOneToOne: false
                            },
 "set_hospital_status":
 { Args: { "p_hospital_id": string,"p_reason"?: string,"p_status": string }; Returns: undefined
+                           },
+"transfer_admission":
+{ Args: { "p_admission_id": string,"p_reason": string,"p_to_bed_id": string }; Returns: undefined
                            },
 "transfer_inventory_stock":
 { Args: { "p_batch_id": string,"p_from_location_id": string,"p_item_id": string,"p_notes"?: string,"p_quantity": number,"p_to_location_id": string }; Returns: undefined

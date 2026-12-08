@@ -25,6 +25,7 @@ import {
 } from "@/components/ui/dialog";
 import { KpiCard } from "@/components/shared/ui-bits";
 import {
+  admitEmergencyCaseAction,
   createEmergencyCaseAction,
   disposeEmergencyCaseAction,
   getInpatientSnapshotAction,
@@ -50,8 +51,14 @@ const DISPOSITIONS = [
   { value: "died", label: "Record death" },
 ] as const;
 
-const TRIAGE: Record<number, { label: string; tone: string; dot: string }> = {
-  1: { label: "Resuscitation", tone: "bg-rose-50 text-rose-700 border-rose-200", dot: "bg-rose-500" },
+const ADMISSION_CONDITIONS = [
+  { value: "stable", label: "Stable" },
+  { value: "observation", label: "Observation" },
+  { value: "serious", label: "Serious" },
+  { value: "critical", label: "Critical" },
+] as const;
+
+const TRIAGE: Record<number, { label: string; tone: string; dot: string }> = {  1: { label: "Resuscitation", tone: "bg-rose-50 text-rose-700 border-rose-200", dot: "bg-rose-500" },
   2: { label: "Emergent", tone: "bg-orange-50 text-orange-700 border-orange-200", dot: "bg-orange-500" },
   3: { label: "Urgent", tone: "bg-amber-50 text-amber-700 border-amber-200", dot: "bg-amber-500" },
   4: { label: "Less urgent", tone: "bg-blue-50 text-blue-700 border-blue-200", dot: "bg-blue-500" },
@@ -80,6 +87,7 @@ export default function Emergency() {
   const [error, setError] = useState("");
   const [intakeOpen, setIntakeOpen] = useState(false);
   const [disposing, setDisposing] = useState<EmergencySummary | null>(null);
+  const [dispositionStatus, setDispositionStatus] = useState<string>("discharged");
   const [formError, setFormError] = useState("");
   const [isPending, startTransition] = useTransition();
 
@@ -124,6 +132,10 @@ export default function Emergency() {
     [snapshot],
   );
   const criticalCount = activeCases.filter((item) => item.triageLevel <= 2).length;
+  const availableBeds = useMemo(
+    () => (snapshot?.beds ?? []).filter((bed) => bed.status === "available"),
+    [snapshot],
+  );
 
   const run = (action: () => Promise<{ ok: true } | { ok: false; error: string }>, done: () => void) => {
     startTransition(async () => {
@@ -170,6 +182,26 @@ export default function Emergency() {
     if (!disposing) return;
     const form = event.currentTarget;
     const formData = new FormData(form);
+    const done = () => {
+      form.reset();
+      setDisposing(null);
+      setDispositionStatus("discharged");
+    };
+    if (formData.get("status") === "admitted") {
+      run(
+        () =>
+          admitEmergencyCaseAction({
+            caseId: disposing.id,
+            bedId: formData.get("bedId"),
+            diagnosis: formData.get("diagnosis"),
+            condition: formData.get("condition"),
+            expectedStayDays: formData.get("expectedStayDays"),
+            notes: formData.get("outcomeNotes"),
+          }),
+        done,
+      );
+      return;
+    }
     run(
       () =>
         disposeEmergencyCaseAction({
@@ -178,10 +210,7 @@ export default function Emergency() {
           status: formData.get("status"),
           outcomeNotes: formData.get("outcomeNotes"),
         }),
-      () => {
-        form.reset();
-        setDisposing(null);
-      },
+      done,
     );
   };
 
@@ -305,6 +334,7 @@ export default function Emergency() {
                           className="h-8 shrink-0"
                           onClick={() => {
                             setFormError("");
+                            setDispositionStatus("discharged");
                             setDisposing(item);
                           }}
                         >
@@ -540,7 +570,8 @@ export default function Emergency() {
                 id="disposition-status"
                 name="status"
                 className="mt-1 w-full h-9 rounded-md border border-border bg-card text-sm px-2"
-                defaultValue="discharged"
+                value={dispositionStatus}
+                onChange={(event) => setDispositionStatus(event.target.value)}
               >
                 {DISPOSITIONS.map((item) => (
                   <option key={item.value} value={item.value}>
@@ -549,14 +580,94 @@ export default function Emergency() {
                 ))}
               </select>
             </div>
+            {dispositionStatus === "admitted" ? (
+              <>
+                <div>
+                  <label htmlFor="disposition-bed" className="text-xs font-medium text-foreground">
+                    Available bed
+                  </label>
+                  <select
+                    id="disposition-bed"
+                    name="bedId"
+                    required
+                    className="mt-1 w-full h-9 rounded-md border border-border bg-card text-sm px-2"
+                  >
+                    <option value="">Select a bed</option>
+                    {availableBeds.map((bed) => (
+                      <option key={bed.id} value={bed.id}>
+                        {bed.wardName} - {bed.bedNumber}
+                      </option>
+                    ))}
+                  </select>
+                  {!availableBeds.length ? (
+                    <p className="mt-1 text-[11px] text-rose-600">
+                      No beds are available. Free a bed before admitting.
+                    </p>
+                  ) : null}
+                </div>
+                <div>
+                  <label
+                    htmlFor="disposition-diagnosis"
+                    className="text-xs font-medium text-foreground"
+                  >
+                    Admitting diagnosis
+                  </label>
+                  <input
+                    id="disposition-diagnosis"
+                    name="diagnosis"
+                    required
+                    maxLength={500}
+                    className="mt-1 w-full h-9 rounded-md border border-border bg-card text-sm px-2"
+                  />
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label
+                      htmlFor="disposition-condition"
+                      className="text-xs font-medium text-foreground"
+                    >
+                      Condition
+                    </label>
+                    <select
+                      id="disposition-condition"
+                      name="condition"
+                      className="mt-1 w-full h-9 rounded-md border border-border bg-card text-sm px-2"
+                      defaultValue="stable"
+                    >
+                      {ADMISSION_CONDITIONS.map((item) => (
+                        <option key={item.value} value={item.value}>
+                          {item.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label
+                      htmlFor="disposition-stay"
+                      className="text-xs font-medium text-foreground"
+                    >
+                      Expected stay (days)
+                    </label>
+                    <input
+                      id="disposition-stay"
+                      name="expectedStayDays"
+                      type="number"
+                      min={0}
+                      max={365}
+                      className="mt-1 w-full h-9 rounded-md border border-border bg-card text-sm px-2"
+                    />
+                  </div>
+                </div>
+              </>
+            ) : null}
             <div>
               <label htmlFor="disposition-notes" className="text-xs font-medium text-foreground">
-                Outcome note
+                {dispositionStatus === "admitted" ? "Admission notes" : "Outcome note"}
               </label>
               <textarea
                 id="disposition-notes"
                 name="outcomeNotes"
-                required
+                required={dispositionStatus !== "admitted"}
                 rows={4}
                 maxLength={2000}
                 className="mt-1 w-full rounded-md border border-border bg-card text-sm px-2 py-2"

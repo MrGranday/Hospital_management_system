@@ -4,8 +4,10 @@ import { revalidatePath } from "next/cache";
 
 import {
   admissionCreateSchema,
+  admissionTransferSchema,
   bedCreateSchema,
   dischargeSchema,
+  emergencyAdmitSchema,
   emergencyCreateSchema,
   emergencyDisposeSchema,
   nursingTaskCompleteSchema,
@@ -332,6 +334,29 @@ export async function dischargePatientAction(input: unknown): Promise<ActionResu
   const { error } = await supabase.rpc("discharge_admission", {
     p_admission_id: parsed.data.admissionId,
     p_outcome_notes: parsed.data.outcomeNotes ?? undefined,
+    p_discharge_summary: parsed.data.dischargeSummary ?? undefined,
+    p_discharge_type: parsed.data.dischargeType,
+    p_override_reason: parsed.data.overrideReason ?? undefined,
+  });
+  if (error) return { ok: false, error: error.message };
+
+  revalidateInpatient();
+  return { ok: true };
+}
+
+export async function transferAdmissionAction(input: unknown): Promise<ActionResult> {
+  const actor = await getActor("inpatient:bed:assign");
+  if (!actor) return { ok: false, error: NOT_AUTHORIZED };
+  const parsed = admissionTransferSchema.safeParse(input);
+  if (!parsed.success) {
+    return { ok: false, error: parsed.error.issues[0]?.message ?? "Check the transfer details." };
+  }
+
+  const supabase = await createSupabaseServerClient();
+  const { error } = await supabase.rpc("transfer_admission", {
+    p_admission_id: parsed.data.admissionId,
+    p_to_bed_id: parsed.data.toBedId,
+    p_reason: parsed.data.reason,
   });
   if (error) return { ok: false, error: error.message };
 
@@ -399,6 +424,29 @@ export async function disposeEmergencyCaseAction(input: unknown): Promise<Action
       error: "This case was updated by someone else. Reload and try again.",
     };
   }
+
+  revalidateInpatient();
+  return { ok: true };
+}
+
+export async function admitEmergencyCaseAction(input: unknown): Promise<ActionResult> {
+  const actor = await getActor("inpatient:admission:create");
+  if (!actor) return { ok: false, error: NOT_AUTHORIZED };
+  const parsed = emergencyAdmitSchema.safeParse(input);
+  if (!parsed.success) {
+    return { ok: false, error: parsed.error.issues[0]?.message ?? "Check the admission details." };
+  }
+
+  const supabase = await createSupabaseServerClient();
+  const { error } = await supabase.rpc("admit_emergency_case", {
+    p_case_id: parsed.data.caseId,
+    p_bed_id: parsed.data.bedId,
+    p_diagnosis: parsed.data.diagnosis,
+    p_condition: parsed.data.condition,
+    p_expected_stay_days: parsed.data.expectedStayDays ?? undefined,
+    p_notes: parsed.data.notes ?? undefined,
+  });
+  if (error) return { ok: false, error: error.message };
 
   revalidateInpatient();
   return { ok: true };

@@ -2,7 +2,10 @@ import { describe, expect, it } from "vitest";
 
 import {
   admissionCreateSchema,
+  admissionTransferSchema,
   bedCreateSchema,
+  dischargeSchema,
+  emergencyAdmitSchema,
   emergencyCreateSchema,
   emergencyDisposeSchema,
   wardCreateSchema,
@@ -87,6 +90,46 @@ describe("inpatient schemas", () => {
       version: "1",
       status: "discharged",
       outcomeNotes: "",
+    });
+    expect(parsed.success).toBe(false);
+  });
+
+  it("requires a bed and diagnosis when admitting from emergency", () => {
+    const parsed = emergencyAdmitSchema.safeParse({
+      caseId: patientId,
+      bedId: "",
+      diagnosis: "",
+      condition: "serious",
+    });
+    expect(parsed.success).toBe(false);
+  });
+
+  it("accepts a routine discharge and normalizes blank overrides", () => {
+    const parsed = dischargeSchema.parse({
+      admissionId: patientId,
+      outcomeNotes: "",
+      dischargeSummary: "  Stable on discharge  ",
+      dischargeType: "routine",
+      overrideReason: "",
+    });
+    expect(parsed.dischargeSummary).toBe("Stable on discharge");
+    expect(parsed.dischargeType).toBe("routine");
+    expect(parsed.overrideReason).toBeNull();
+  });
+
+  it("rejects unknown discharge types", () => {
+    const parsed = dischargeSchema.safeParse({
+      admissionId: patientId,
+      dischargeType: "absconded",
+    });
+    expect(parsed.success).toBe(false);
+  });
+
+  it("requires a reason for bed transfers", () => {
+    const parsed = admissionTransferSchema.safeParse({
+      admissionId: patientId,
+      toBedId: bedId,
+      reason: "   ",
     });
     expect(parsed.success).toBe(false);
   });

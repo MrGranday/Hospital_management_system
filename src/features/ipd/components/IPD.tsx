@@ -30,6 +30,7 @@ import {
   createWardAction,
   dischargePatientAction,
   getInpatientSnapshotAction,
+  transferAdmissionAction,
 } from "@/features/inpatient/actions";
 import type {
   AdmissionSummary,
@@ -76,6 +77,7 @@ export default function IPD() {
   const [selectedWard, setSelectedWard] = useState("all");
   const [dialog, setDialog] = useState<"ward" | "bed" | "admit" | null>(null);
   const [discharging, setDischarging] = useState<AdmissionSummary | null>(null);
+  const [transferring, setTransferring] = useState<AdmissionSummary | null>(null);
   const [formError, setFormError] = useState("");
   const [isPending, startTransition] = useTransition();
 
@@ -206,10 +208,32 @@ export default function IPD() {
         dischargePatientAction({
           admissionId: discharging.id,
           outcomeNotes: formData.get("outcomeNotes"),
+          dischargeSummary: formData.get("dischargeSummary"),
+          dischargeType: formData.get("dischargeType"),
+          overrideReason: formData.get("overrideReason"),
         }),
       () => {
         form.reset();
         setDischarging(null);
+      },
+    );
+  };
+
+  const submitTransfer = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!transferring) return;
+    const form = event.currentTarget;
+    const formData = new FormData(form);
+    run(
+      () =>
+        transferAdmissionAction({
+          admissionId: transferring.id,
+          toBedId: formData.get("toBedId"),
+          reason: formData.get("reason"),
+        }),
+      () => {
+        form.reset();
+        setTransferring(null);
       },
     );
   };
@@ -470,17 +494,30 @@ export default function IPD() {
                       {formatDateTime(admission.admittedAt)}
                     </td>
                     <td className="px-4 py-2.5 text-right">
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        className="h-7 text-[11px]"
-                        onClick={() => {
-                          setFormError("");
-                          setDischarging(admission);
-                        }}
-                      >
-                        Discharge
-                      </Button>
+                      <div className="flex items-center justify-end gap-1.5">
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="h-7 text-[11px]"
+                          onClick={() => {
+                            setFormError("");
+                            setTransferring(admission);
+                          }}
+                        >
+                          Transfer
+                        </Button>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="h-7 text-[11px]"
+                          onClick={() => {
+                            setFormError("");
+                            setDischarging(admission);
+                          }}
+                        >
+                          Discharge
+                        </Button>
+                      </div>
                     </td>
                   </tr>
                 ))
@@ -736,7 +773,7 @@ export default function IPD() {
       </Dialog>
 
       <Dialog open={Boolean(discharging)} onOpenChange={(open) => !open && setDischarging(null)}>
-        <DialogContent>
+        <DialogContent className="max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>Discharge Patient</DialogTitle>
             <DialogDescription>
@@ -747,16 +784,61 @@ export default function IPD() {
           </DialogHeader>
           <form onSubmit={submitDischarge} className="space-y-3">
             <div>
-              <label htmlFor="discharge-notes" className="text-xs font-medium text-foreground">
+              <label htmlFor="discharge-type" className="text-xs font-medium text-foreground">
+                Discharge type
+              </label>
+              <select
+                id="discharge-type"
+                name="dischargeType"
+                className="mt-1 w-full h-9 rounded-md border border-border bg-card text-sm px-2"
+                defaultValue="routine"
+              >
+                <option value="routine">Routine</option>
+                <option value="against_advice">Against medical advice</option>
+                <option value="transfer">Transfer to another facility</option>
+                <option value="deceased">Deceased</option>
+              </select>
+            </div>
+            <div>
+              <label htmlFor="discharge-summary" className="text-xs font-medium text-foreground">
                 Discharge summary
+              </label>
+              <textarea
+                id="discharge-summary"
+                name="dischargeSummary"
+                rows={4}
+                maxLength={4000}
+                placeholder="Course in hospital, treatment given, condition on discharge and follow-up."
+                className="mt-1 w-full rounded-md border border-border bg-card text-sm px-2 py-2"
+              />
+            </div>
+            <div>
+              <label htmlFor="discharge-notes" className="text-xs font-medium text-foreground">
+                Outcome notes
               </label>
               <textarea
                 id="discharge-notes"
                 name="outcomeNotes"
-                rows={4}
+                rows={2}
                 maxLength={2000}
                 className="mt-1 w-full rounded-md border border-border bg-card text-sm px-2 py-2"
               />
+            </div>
+            <div>
+              <label htmlFor="discharge-override" className="text-xs font-medium text-foreground">
+                Billing override reason
+              </label>
+              <input
+                id="discharge-override"
+                name="overrideReason"
+                maxLength={500}
+                placeholder="Only with finance approval for unpaid bed charges"
+                className="mt-1 w-full h-9 rounded-md border border-border bg-card text-sm px-2"
+              />
+              <p className="mt-1 text-[11px] text-muted-foreground">
+                Daily bed charges are posted automatically. Unpaid charges block discharge unless
+                an approved override is recorded.
+              </p>
             </div>
             {formError ? <p className="text-xs text-rose-600">{formError}</p> : null}
             <DialogFooter>
@@ -765,6 +847,61 @@ export default function IPD() {
               </Button>
               <Button type="submit" disabled={isPending} className="bg-brand-600 hover:bg-brand-700">
                 {isPending ? "Discharging..." : "Discharge"}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={Boolean(transferring)} onOpenChange={(open) => !open && setTransferring(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Transfer Bed</DialogTitle>
+            <DialogDescription>
+              {transferring
+                ? `${transferring.patientName} from ${transferring.wardName} ${transferring.bedNumber}`
+                : ""}
+            </DialogDescription>
+          </DialogHeader>
+          <form onSubmit={submitTransfer} className="space-y-3">
+            <div>
+              <label htmlFor="transfer-bed" className="text-xs font-medium text-foreground">
+                Destination bed
+              </label>
+              <select
+                id="transfer-bed"
+                name="toBedId"
+                required
+                className="mt-1 w-full h-9 rounded-md border border-border bg-card text-sm px-2"
+              >
+                <option value="">Select an available bed</option>
+                {availableBeds.map((bed) => (
+                  <option key={bed.id} value={bed.id}>
+                    {bed.wardName} - {bed.bedNumber}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label htmlFor="transfer-reason" className="text-xs font-medium text-foreground">
+                Reason
+              </label>
+              <textarea
+                id="transfer-reason"
+                name="reason"
+                required
+                rows={3}
+                maxLength={500}
+                className="mt-1 w-full rounded-md border border-border bg-card text-sm px-2 py-2"
+              />
+            </div>
+            {formError ? <p className="text-xs text-rose-600">{formError}</p> : null}
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setTransferring(null)}>
+                Cancel
+              </Button>
+              <Button type="submit" disabled={isPending} className="bg-brand-600 hover:bg-brand-700">
+                {isPending ? "Transferring..." : "Transfer"}
               </Button>
             </DialogFooter>
           </form>

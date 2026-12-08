@@ -20,6 +20,12 @@ export const EMERGENCY_DISPOSITION_VALUES = [
   "referred",
   "died",
 ] as const;
+export const DISCHARGE_TYPE_VALUES = [
+  "routine",
+  "against_advice",
+  "transfer",
+  "deceased",
+] as const;
 export const NURSING_TASK_TYPE_VALUES = [
   "vitals",
   "medication",
@@ -80,9 +86,20 @@ export type AdmissionCreateInput = z.infer<typeof admissionCreateSchema>;
 export const dischargeSchema = z.object({
   admissionId: z.string().uuid("Select an admission."),
   outcomeNotes: optionalText(2000, "Use 2000 characters or fewer."),
+  dischargeSummary: optionalText(4000, "Use 4000 characters or fewer."),
+  dischargeType: z.enum(DISCHARGE_TYPE_VALUES).default("routine"),
+  overrideReason: optionalText(500, "Use 500 characters or fewer."),
 });
 
 export type DischargeInput = z.infer<typeof dischargeSchema>;
+
+export const admissionTransferSchema = z.object({
+  admissionId: z.string().uuid("Select an admission."),
+  toBedId: z.string().uuid("Select an available bed."),
+  reason: z.string().trim().min(1, "Enter a transfer reason.").max(500, "Use 500 characters or fewer."),
+});
+
+export type AdmissionTransferInput = z.infer<typeof admissionTransferSchema>;
 
 export const emergencyCreateSchema = z.object({
   patientId: z.string().uuid("Select a patient."),
@@ -108,6 +125,17 @@ export const emergencyDisposeSchema = z.object({
 });
 
 export type EmergencyDisposeInput = z.infer<typeof emergencyDisposeSchema>;
+
+export const emergencyAdmitSchema = z.object({
+  caseId: z.string().uuid("Select an emergency case."),
+  bedId: z.string().uuid("Select an available bed."),
+  diagnosis: z.string().trim().min(1, "Enter an admitting diagnosis.").max(500, "Use 500 characters or fewer."),
+  condition: z.enum(ADMISSION_CONDITION_VALUES),
+  expectedStayDays: optionalInt(0, 365, "Stay cannot be negative.", "Stay cannot exceed 365 days."),
+  notes: optionalText(2000, "Use 2000 characters or fewer."),
+});
+
+export type EmergencyAdmitInput = z.infer<typeof emergencyAdmitSchema>;
 
 export const nursingTaskCreateSchema = z.object({
   admissionId: z.string().uuid("Select an admitted patient."),
