@@ -489,7 +489,8 @@ function NewPrescriptionModal({ onClose }: { onClose: () => void }) {
       items: items.map((item) => ({
         name: item.medicationName,
         qty: item.quantity,
-        dosage: `${item.dosage} · ${item.frequency}${item.duration ? ` · ${item.duration}` : ""}`,
+        dosage: item.dosage,
+        frequency: item.frequency,
       })),
     });
     closeModal();

@@ -10,6 +10,7 @@ import {
   Heart,
   Pill,
   Plus,
+  Printer,
   Stethoscope,
 } from "lucide-react";
 import {
@@ -38,7 +39,9 @@ import { KpiCard, ColorAvatar } from "@/components/shared/ui-bits";
 import { createEmrNoteAction } from "@/features/emr/actions";
 import { getPatientChartAction } from "@/features/emr/chart-actions";
 import type { PatientChart } from "@/features/emr/chart-types";
-import { printDoc } from "@/lib/print";
+import { getPrescriptionPrintDataAction } from "@/features/emr/ui-actions";
+import { printDoc, printPrescriptionDocument } from "@/lib/print";
+import type { PrescriptionTemplate } from "@/lib/prescription-print";
 import { useAppStore } from "@/store/app-store";
 
 const TABS = [
@@ -92,6 +95,8 @@ export default function EMR() {
   const [noteOpen, setNoteOpen] = useState(false);
   const [noteError, setNoteError] = useState("");
   const [isSaving, startSaving] = useTransition();
+  const [printingId, setPrintingId] = useState("");
+  const [printTemplate, setPrintTemplate] = useState<PrescriptionTemplate>("bilingual");
 
   const patients = useMemo(() => realPatients ?? [], [realPatients]);
   const selectedId = patientId || patients[0]?.id || "";
@@ -152,6 +157,25 @@ export default function EMR() {
       date: new Date().toISOString(),
       body: `<h3>Allergies</h3><p>${chart.allergies.filter((a) => a.isActive).map((a) => a.allergen).join(", ") || "No known allergies"}</p><h3>Active Problems</h3><p>${chart.problems.filter((p) => p.isActive).map((p) => p.condition).join(", ") || "None recorded"}</p><h3>Active Medications</h3><p>${activeMeds.map((item) => `${item.medicationName} ${item.dosage} - ${item.frequency}`).join("<br/>") || "No active medications"}</p><h3>Recent Notes</h3><p>${chart.notes.slice(0, 5).map((note) => `${note.title}: ${note.content}`).join("<br/>") || "No notes recorded"}</p>`,
     });
+  };
+
+  const handlePrintPrescription = async (prescriptionId: string) => {
+    if (printingId) return;
+    setPrintingId(prescriptionId);
+    try {
+      const result = await getPrescriptionPrintDataAction({ prescriptionId });
+      if (!result.ok) {
+        pushToast({
+          title: "Could not print prescription",
+          description: result.error,
+          variant: "danger",
+        });
+        return;
+      }
+      printPrescriptionDocument({ ...result.data, template: printTemplate });
+    } finally {
+      setPrintingId("");
+    }
   };
 
   const submitNote = (event: FormEvent<HTMLFormElement>) => {
@@ -561,6 +585,26 @@ export default function EMR() {
 
               {activeTab === "medications" ? (
                 <div className="space-y-3">
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                      Prescription history
+                    </p>
+                    <label className="flex items-center gap-2 text-[11px] text-muted-foreground">
+                      Print template
+                      <select
+                        value={printTemplate}
+                        onChange={(event) =>
+                          setPrintTemplate(event.target.value as PrescriptionTemplate)
+                        }
+                        className="h-8 rounded-lg border border-border bg-card px-2 text-xs text-foreground"
+                      >
+                        <option value="bilingual">Bilingual</option>
+                        <option value="classic">Classic</option>
+                        <option value="modern">Modern</option>
+                        <option value="compact">Compact</option>
+                      </select>
+                    </label>
+                  </div>
                   {chart.prescriptions.length ? (
                     chart.prescriptions.map((prescription) => (
                       <div key={prescription.id} className="rounded-lg border border-border/60 p-3">
@@ -569,6 +613,16 @@ export default function EMR() {
                             Prescription {prescription.id.slice(0, 8)}
                           </p>
                           <div className="flex items-center gap-2">
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              className="h-7 px-2 text-[11px]"
+                              onClick={() => void handlePrintPrescription(prescription.id)}
+                              disabled={printingId === prescription.id}
+                            >
+                              <Printer className="mr-1 h-3.5 w-3.5" />
+                              {printingId === prescription.id ? "Preparing..." : "Print"}
+                            </Button>
                             <Badge variant="outline" className={statusTone(prescription.status)}>
                               {prescription.status}
                             </Badge>

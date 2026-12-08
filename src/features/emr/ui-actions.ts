@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
+import type { PrescriptionPrintInput } from "@/lib/prescription-print";
 import { requirePermission } from "@/server/auth/require-permission";
 import { createSupabaseServerClient } from "@/server/supabase/server";
 
@@ -110,6 +111,157 @@ export async function listPatientAllergiesForUi(input: { patientId: string }) {
     return { ok: true as const, allergies };
   } catch {
     return { ok: false as const, error: "You do not have permission to view allergies." };
+  }
+}
+
+function ageFromDateOfBirth(value: string | null): number | null {
+  if (!value) return null;
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return null;
+  const today = new Date();
+  let age = today.getFullYear() - date.getFullYear();
+  const monthDifference = today.getMonth() - date.getMonth();
+  if (monthDifference < 0 || (monthDifference === 0 && today.getDate() < date.getDate())) {
+    age -= 1;
+  }
+  return age >= 0 ? age : null;
+}
+
+export async function getPrescriptionPrintDataAction(input: {
+  prescriptionId: string;
+}): Promise<
+  | { ok: true; data: PrescriptionPrintInput }
+  | { ok: false; error: string }
+> {
+  const parsed = z
+    .object({ prescriptionId: z.string().uuid("Select a valid prescription.") })
+    .safeParse(input);
+  if (!parsed.success) {
+    return { ok: false, error: parsed.error.issues[0]?.message ?? "Select a valid prescription." };
+  }
+
+  try {
+    const context = await requirePermission("emr:read");
+    if (!context.hospitalId) {
+      return { ok: false, error: "No hospital is associated with this account." };
+    }
+
+    const supabase = await createSupabaseServerClient();
+    const { data: prescription, error: prescriptionError } = await supabase
+      .from("prescriptions")
+      .select("id, patient_id, provider_id, prescribed_at, valid_until, notes")
+      .eq("hospital_id", context.hospitalId)
+      .eq("id", parsed.data.prescriptionId)
+      .is("deleted_at", null)
+      .maybeSingle();
+
+    if (prescriptionError) {
+      return { ok: false, error: "Could not load the prescription. Try again." };
+    }
+    if (!prescription) {
+      return { ok: false, error: "Prescription not found." };
+    }
+
+    const [patientResult, providerResult, hospitalResult, settingsResult, itemsResult, allergiesResult] =
+      await Promise.all([
+        supabase
+          .from("patients")
+          .select("full_name, mrn, sex, date_of_birth, phone")
+          .eq("hospital_id", context.hospitalId)
+          .eq("id", prescription.patient_id)
+          .is("deleted_at", null)
+          .maybeSingle(),
+        supabase
+          .from("profiles")
+          .select("full_name")
+          .eq("hospital_id", context.hospitalId)
+          .eq("user_id", prescription.provider_id)
+          .maybeSingle(),
+        supabase
+          .from("hospitals")
+          .select("name, address, phone")
+          .eq("id", context.hospitalId)
+          .maybeSingle(),
+        supabase
+          .from("hospital_settings")
+          .select("logo_path")
+          .eq("hospital_id", context.hospitalId)
+          .maybeSingle(),
+        supabase
+          .from("prescription_items")
+          .select("medication_name, dosage, frequency, duration, quantity, instructions")
+          .eq("hospital_id", context.hospitalId)
+          .eq("prescription_id", prescription.id)
+          .order("created_at"),
+        supabase
+          .from("allergies")
+          .select("allergen, reaction, severity")
+          .eq("hospital_id", context.hospitalId)
+          .eq("patient_id", prescription.patient_id)
+          .eq("is_active", true)
+          .is("deleted_at", null)
+          .order("recorded_at", { ascending: false }),
+      ]);
+
+    if (
+      patientResult.error ||
+      providerResult.error ||
+      hospitalResult.error ||
+      settingsResult.error ||
+      itemsResult.error ||
+      allergiesResult.error
+    ) {
+      return { ok: false, error: "Could not prepare the prescription for printing." };
+    }
+
+    const patient = patientResult.data;
+    const provider = providerResult.data;
+    const hospital = hospitalResult.data;
+    if (!patient || !provider || !hospital) {
+      return { ok: false, error: "Prescription details are incomplete." };
+    }
+
+    const logoPath = settingsResult.data?.logo_path ?? "";
+    const logoUrl = /^(?:https?:\/\/|\/(?!\/))/i.test(logoPath) ? logoPath : null;
+
+    return {
+      ok: true,
+      data: {
+        number: `RX-${prescription.id.slice(0, 8).toUpperCase()}`,
+        date: prescription.prescribed_at,
+        validUntil: prescription.valid_until,
+        notes: prescription.notes,
+        hospital: {
+          name: hospital.name,
+          address: hospital.address,
+          phone: hospital.phone,
+          logoUrl,
+        },
+        doctor: { name: provider.full_name },
+        patient: {
+          name: patient.full_name,
+          mrn: patient.mrn,
+          age: ageFromDateOfBirth(patient.date_of_birth),
+          sex: patient.sex,
+          phone: patient.phone,
+        },
+        items: (itemsResult.data ?? []).map((item) => ({
+          name: item.medication_name,
+          dosage: item.dosage,
+          frequency: item.frequency,
+          duration: item.duration,
+          quantity: item.quantity,
+          instructions: item.instructions,
+        })),
+        allergies: (allergiesResult.data ?? []).map((allergy) => ({
+          allergen: allergy.allergen,
+          reaction: allergy.reaction,
+          severity: allergy.severity,
+        })),
+      },
+    };
+  } catch {
+    return { ok: false, error: "You do not have permission to print prescriptions." };
   }
 }
 
