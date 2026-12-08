@@ -46,9 +46,19 @@ export const pharmacyStockReceiveSchema = z.object({
 
 export type PharmacyStockReceiveInput = z.infer<typeof pharmacyStockReceiveSchema>;
 
+export const pharmacyPrepareSchema = z.object({
+  prescriptionId: z.string().uuid("Select a prescription."),
+});
+
+export type PharmacyPrepareInput = z.infer<typeof pharmacyPrepareSchema>;
+
 export const pharmacyDispenseSchema = z.object({
   prescriptionItemId: z.string().uuid("Select a prescription item."),
   quantity: z.coerce.number().int().min(1, "Quantity must be at least one.").optional(),
+  itemId: optionalUuid,
+  substitutionReason: optionalText(300, "Use 300 characters or fewer."),
+  releaseUnpaid: z.boolean().optional(),
+  releaseReason: optionalText(300, "Use 300 characters or fewer."),
 });
 
 export type PharmacyDispenseInput = z.infer<typeof pharmacyDispenseSchema>;

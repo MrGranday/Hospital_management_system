@@ -16,6 +16,7 @@ export type PrescriptionMedicationOption = {
   unit: string;
   requiresPrescription: boolean;
   isControlled: boolean;
+  medicineId: string | null;
 };
 
 export type PatientAllergyUi = {
@@ -25,9 +26,16 @@ export type PatientAllergyUi = {
   severity: string | null;
 };
 
+const optionalUuid = z
+  .union([z.string().uuid("Select a valid record."), z.literal(""), z.null(), z.undefined()])
+  .transform((value) => (value ? value : null))
+  .optional();
+
 const prescriptionItemUiSchema = z.object({
   medicationName: z.string().trim().min(1, "Select a medication.").max(200, "Use 200 characters or fewer."),
   genericName: z.string().trim().max(200, "Use 200 characters or fewer.").optional(),
+  itemId: optionalUuid,
+  medicineId: optionalUuid,
   dosage: z.string().trim().min(1, "Enter a dosage.").max(200, "Use 200 characters or fewer."),
   frequency: z.string().trim().min(1, "Select a frequency.").max(80, "Use 80 characters or fewer."),
   duration: z.string().trim().max(80, "Use 80 characters or fewer.").optional(),
@@ -42,6 +50,7 @@ const createPrescriptionUiSchema = z.object({
   visitId: z.string().uuid().optional(),
   notes: z.string().trim().max(1000, "Use 1000 characters or fewer.").optional(),
   allowAllergyOverride: z.boolean().optional(),
+  substitutionAllowed: z.boolean().optional(),
   items: z.array(prescriptionItemUiSchema).min(1, "Add at least one medication."),
 });
 
@@ -67,6 +76,7 @@ export async function listPrescriptionMedicationsForUi() {
       unit: row.unit,
       requiresPrescription: row.requires_prescription,
       isControlled: row.is_controlled,
+      medicineId: row.medicine_id ?? null,
     }));
 
     return { ok: true as const, medications };
@@ -284,9 +294,12 @@ export async function createPrescriptionForUi(input: CreatePrescriptionUiInput) 
       p_visit_id: parsed.data.visitId ?? undefined,
       p_notes: parsed.data.notes || undefined,
       p_allow_allergy_override: parsed.data.allowAllergyOverride ?? false,
+      p_substitution_allowed: parsed.data.substitutionAllowed ?? false,
       p_items: parsed.data.items.map((item) => ({
         medication_name: item.medicationName,
         generic_name: item.genericName || undefined,
+        item_id: item.itemId ?? undefined,
+        medicine_id: item.medicineId ?? undefined,
         dosage: item.dosage,
         frequency: item.frequency,
         duration: item.duration || undefined,

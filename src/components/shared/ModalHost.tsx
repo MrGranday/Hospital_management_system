@@ -310,6 +310,8 @@ type PrescriptionDraftItem = {
   id: string;
   medicationName: string;
   genericName?: string;
+  itemId?: string;
+  medicineId?: string;
   dosage: string;
   frequency: string;
   duration?: string;
@@ -338,6 +340,7 @@ function NewPrescriptionModal({ onClose }: { onClose: () => void }) {
   const [quantity, setQuantity] = useState("30");
   const [notes, setNotes] = useState("");
   const [allergyOverride, setAllergyOverride] = useState(false);
+  const [substitutionAllowed, setSubstitutionAllowed] = useState(false);
   const [loading, setLoading] = useState(true);
   const [pending, setPending] = useState(false);
   const allergies = useMemo(
@@ -420,6 +423,8 @@ function NewPrescriptionModal({ onClose }: { onClose: () => void }) {
         id: crypto.randomUUID(),
         medicationName: med.name,
         genericName: med.genericName || undefined,
+        itemId: med.id,
+        medicineId: med.medicineId ?? undefined,
         dosage: dose,
         frequency,
         duration: duration.trim() || undefined,
@@ -454,9 +459,12 @@ function NewPrescriptionModal({ onClose }: { onClose: () => void }) {
       visitId,
       notes: notes.trim() || undefined,
       allowAllergyOverride: allergyOverride,
+      substitutionAllowed,
       items: items.map((item) => ({
         medicationName: item.medicationName,
         genericName: item.genericName,
+        itemId: item.itemId,
+        medicineId: item.medicineId,
         dosage: item.dosage,
         frequency: item.frequency,
         duration: item.duration,
@@ -600,6 +608,16 @@ function NewPrescriptionModal({ onClose }: { onClose: () => void }) {
           <Label className="text-xs uppercase text-muted-foreground">Notes</Label>
           <Textarea value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Optional instructions or clinical notes" className="mt-1 min-h-[64px]" />
         </div>
+
+        <label className="flex items-start gap-2 text-xs text-muted-foreground">
+          <input
+            type="checkbox"
+            checked={substitutionAllowed}
+            onChange={(e) => setSubstitutionAllowed(e.target.checked)}
+            className="mt-0.5 h-4 w-4 rounded border-border"
+          />
+          Allow the pharmacist to substitute a different medicine (same strength and form) with a recorded reason.
+        </label>
 
         {conflictAllergens.length > 0 ? (
           <div className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-amber-900">

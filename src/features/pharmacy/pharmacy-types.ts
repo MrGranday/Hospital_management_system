@@ -1,5 +1,6 @@
 export type PharmacyItem = {
   id: string;
+  medicineId: string | null;
   sku: string;
   name: string;
   genericName: string;
@@ -19,6 +20,8 @@ export type PharmacyItem = {
   currency: string;
 };
 
+export type PharmacyPaymentStatus = "unpaid" | "partly_paid" | "paid";
+
 export type PharmacyPrescriptionItem = {
   id: string;
   prescriptionId: string;
@@ -29,6 +32,11 @@ export type PharmacyPrescriptionItem = {
   quantity: number;
   dispensedQuantity: number;
   instructions: string;
+  itemId: string | null;
+  medicineId: string | null;
+  unitPriceMinor: number;
+  prepared: boolean;
+  paymentStatus: PharmacyPaymentStatus;
 };
 
 export type PharmacyPrescription = {
@@ -39,6 +47,9 @@ export type PharmacyPrescription = {
   providerName: string;
   status: string;
   prescribedAt: string;
+  paymentStatus: PharmacyPaymentStatus;
+  prepared: boolean;
+  substitutionAllowed: boolean;
   items: PharmacyPrescriptionItem[];
 };
 
@@ -92,6 +103,7 @@ export type PharmacySnapshot = {
   canDispense: boolean;
   canSell: boolean;
   canReadSuppliers: boolean;
+  canReleaseUnpaid: boolean;
 };
 
 export type PharmacySnapshotResult =

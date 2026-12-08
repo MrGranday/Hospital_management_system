@@ -5,12 +5,14 @@ import { revalidatePath } from "next/cache";
 import {
   pharmacyDispenseSchema,
   pharmacyItemCreateSchema,
+  pharmacyPrepareSchema,
   pharmacySaleSchema,
   pharmacyStockReceiveSchema,
 } from "@/features/pharmacy/schema";
 import type {
   PharmacyItem,
   PharmacyPatient,
+  PharmacyPaymentStatus,
   PharmacyPrescription,
   PharmacyPrescriptionItem,
   PharmacySale,
@@ -81,6 +83,7 @@ export async function getPharmacySnapshotAction(): Promise<PharmacySnapshotResul
       const nearestExpiry = asNullable(row.nearest_expiry);
       return {
         id: row.id,
+        medicineId: asNullable(row.medicine_id),
         sku: row.sku,
         name: row.name,
         genericName: asNullable(row.generic_name) ?? "",
@@ -113,6 +116,11 @@ export async function getPharmacySnapshotAction(): Promise<PharmacySnapshotResul
         quantity: row.quantity,
         dispensedQuantity: row.dispensed_quantity,
         instructions: asNullable(row.instructions) ?? "",
+        itemId: asNullable(row.item_id),
+        medicineId: asNullable(row.medicine_id),
+        unitPriceMinor: row.unit_price_minor,
+        prepared: row.prepared,
+        paymentStatus: row.payment_status as PharmacyPaymentStatus,
       };
       const existing = itemsByPrescription.get(item.prescriptionId) ?? [];
       existing.push(item);
@@ -127,6 +135,9 @@ export async function getPharmacySnapshotAction(): Promise<PharmacySnapshotResul
       providerName: row.provider_name,
       status: row.status,
       prescribedAt: row.prescribed_at,
+      paymentStatus: row.payment_status as PharmacyPaymentStatus,
+      prepared: row.prepared,
+      substitutionAllowed: row.substitution_allowed,
       items: itemsByPrescription.get(row.id) ?? [],
     }));
 
@@ -182,6 +193,7 @@ export async function getPharmacySnapshotAction(): Promise<PharmacySnapshotResul
       canDispense: hasPermission(context, "pharmacy:create"),
       canSell: hasPermission(context, "pharmacy:create"),
       canReadSuppliers,
+      canReleaseUnpaid: hasPermission(context, "billing:release_unpaid"),
     };
   } catch {
     return { ok: false, error: NOT_AUTHORIZED };
@@ -283,6 +295,29 @@ export async function receivePharmacyStockAction(input: unknown): Promise<Action
   }
 }
 
+export async function preparePrescriptionAction(input: unknown): Promise<ActionResult> {
+  try {
+    await requirePermission("pharmacy:create");
+
+    const parsed = pharmacyPrepareSchema.safeParse(input);
+    if (!parsed.success) {
+      return { ok: false, error: parsed.error.issues[0]?.message ?? "Select a prescription." };
+    }
+
+    const supabase = await createSupabaseServerClient();
+    const { error } = await supabase.rpc("prepare_prescription", {
+      p_prescription_id: parsed.data.prescriptionId,
+    });
+
+    if (error) return { ok: false, error: error.message || "Could not prepare the bill." };
+
+    revalidatePharmacy();
+    return { ok: true };
+  } catch {
+    return { ok: false, error: NOT_AUTHORIZED };
+  }
+}
+
 export async function dispensePrescriptionItemAction(input: unknown): Promise<ActionResult> {
   try {
     await requirePermission("pharmacy:create");
@@ -296,6 +331,10 @@ export async function dispensePrescriptionItemAction(input: unknown): Promise<Ac
     const { error } = await supabase.rpc("dispense_prescription_item", {
       p_prescription_item_id: parsed.data.prescriptionItemId,
       p_quantity: parsed.data.quantity,
+      p_item_id: parsed.data.itemId ?? undefined,
+      p_substitution_reason: parsed.data.substitutionReason ?? undefined,
+      p_release_unpaid: parsed.data.releaseUnpaid ?? false,
+      p_release_reason: parsed.data.releaseReason ?? undefined,
     });
 
     if (error) return { ok: false, error: error.message || "Could not dispense the item." };

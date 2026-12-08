@@ -365,14 +365,14 @@ isOneToOne: false
                   ]
                 },"dispensations": {
                   Row: {
-                    "created_at": string,"created_by": string | null,"deleted_at": string | null,"dispensed_at": string,"dispensed_by": string,"hospital_id": string,"id": string,"notes": string | null,"prescription_id": string,"prescription_item_id": string,"stock_movement_id": string,"updated_at": string,"updated_by": string | null,"version": number
+                    "batch_id": string | null,"charge_id": string | null,"created_at": string,"created_by": string | null,"currency": string | null,"deleted_at": string | null,"dispensed_at": string,"dispensed_by": string,"hospital_id": string,"id": string,"is_substitution": boolean,"item_id": string | null,"notes": string | null,"prescription_id": string,"prescription_item_id": string,"quantity": number | null,"release_reason": string | null,"released_unpaid": boolean,"stock_movement_id": string,"substitution_reason": string | null,"unit_price_minor": number | null,"updated_at": string,"updated_by": string | null,"version": number
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"dispensed_at"?: string,"dispensed_by": string,"hospital_id": string,"id"?: string,"notes"?: string | null,"prescription_id": string,"prescription_item_id": string,"stock_movement_id": string,"updated_at"?: string,"updated_by"?: string | null,"version"?: number
+                    "batch_id"?: string | null,"charge_id"?: string | null,"created_at"?: string,"created_by"?: string | null,"currency"?: string | null,"deleted_at"?: string | null,"dispensed_at"?: string,"dispensed_by": string,"hospital_id": string,"id"?: string,"is_substitution"?: boolean,"item_id"?: string | null,"notes"?: string | null,"prescription_id": string,"prescription_item_id": string,"quantity"?: number | null,"release_reason"?: string | null,"released_unpaid"?: boolean,"stock_movement_id": string,"substitution_reason"?: string | null,"unit_price_minor"?: number | null,"updated_at"?: string,"updated_by"?: string | null,"version"?: number
                   }
                   Update: {
-                    "created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"dispensed_at"?: string,"dispensed_by"?: string,"hospital_id"?: string,"id"?: string,"notes"?: string | null,"prescription_id"?: string,"prescription_item_id"?: string,"stock_movement_id"?: string,"updated_at"?: string,"updated_by"?: string | null,"version"?: number
+                    "batch_id"?: string | null,"charge_id"?: string | null,"created_at"?: string,"created_by"?: string | null,"currency"?: string | null,"deleted_at"?: string | null,"dispensed_at"?: string,"dispensed_by"?: string,"hospital_id"?: string,"id"?: string,"is_substitution"?: boolean,"item_id"?: string | null,"notes"?: string | null,"prescription_id"?: string,"prescription_item_id"?: string,"quantity"?: number | null,"release_reason"?: string | null,"released_unpaid"?: boolean,"stock_movement_id"?: string,"substitution_reason"?: string | null,"unit_price_minor"?: number | null,"updated_at"?: string,"updated_by"?: string | null,"version"?: number
                   }
                   Relationships: [
                     {
@@ -719,14 +719,14 @@ isOneToOne: false
                   ]
                 },"items": {
                   Row: {
-                    "category": string | null,"created_at": string,"created_by": string | null,"deleted_at": string | null,"description": string | null,"dosage_form": string | null,"generic_name": string | null,"hospital_id": string,"id": string,"is_active": boolean,"is_controlled": boolean,"name": string,"reorder_level": number,"requires_prescription": boolean,"sku": string,"strength": string | null,"unit": string,"updated_at": string,"updated_by": string | null,"version": number
+                    "category": string | null,"created_at": string,"created_by": string | null,"deleted_at": string | null,"description": string | null,"dosage_form": string | null,"generic_name": string | null,"hospital_id": string,"id": string,"is_active": boolean,"is_controlled": boolean,"medicine_id": string | null,"name": string,"reorder_level": number,"requires_prescription": boolean,"sku": string,"strength": string | null,"unit": string,"updated_at": string,"updated_by": string | null,"version": number
                   }
                   ComputedFields: never
                   Insert: {
-                    "category"?: string | null,"created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"description"?: string | null,"dosage_form"?: string | null,"generic_name"?: string | null,"hospital_id": string,"id"?: string,"is_active"?: boolean,"is_controlled"?: boolean,"name": string,"reorder_level"?: number,"requires_prescription"?: boolean,"sku": string,"strength"?: string | null,"unit"?: string,"updated_at"?: string,"updated_by"?: string | null,"version"?: number
+                    "category"?: string | null,"created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"description"?: string | null,"dosage_form"?: string | null,"generic_name"?: string | null,"hospital_id": string,"id"?: string,"is_active"?: boolean,"is_controlled"?: boolean,"medicine_id"?: string | null,"name": string,"reorder_level"?: number,"requires_prescription"?: boolean,"sku": string,"strength"?: string | null,"unit"?: string,"updated_at"?: string,"updated_by"?: string | null,"version"?: number
                   }
                   Update: {
-                    "category"?: string | null,"created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"description"?: string | null,"dosage_form"?: string | null,"generic_name"?: string | null,"hospital_id"?: string,"id"?: string,"is_active"?: boolean,"is_controlled"?: boolean,"name"?: string,"reorder_level"?: number,"requires_prescription"?: boolean,"sku"?: string,"strength"?: string | null,"unit"?: string,"updated_at"?: string,"updated_by"?: string | null,"version"?: number
+                    "category"?: string | null,"created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"description"?: string | null,"dosage_form"?: string | null,"generic_name"?: string | null,"hospital_id"?: string,"id"?: string,"is_active"?: boolean,"is_controlled"?: boolean,"medicine_id"?: string | null,"name"?: string,"reorder_level"?: number,"requires_prescription"?: boolean,"sku"?: string,"strength"?: string | null,"unit"?: string,"updated_at"?: string,"updated_by"?: string | null,"version"?: number
                   }
                   Relationships: [
                     {
@@ -1197,14 +1197,14 @@ isOneToOne: false
                   ]
                 },"prescription_items": {
                   Row: {
-                    "created_at": string,"created_by": string | null,"dosage": string,"duration": string | null,"frequency": string,"hospital_id": string,"id": string,"instructions": string | null,"medication_name": string,"prescription_id": string,"quantity": number | null,"refills": number,"updated_at": string,"updated_by": string | null,"version": number
+                    "created_at": string,"created_by": string | null,"dosage": string,"duration": string | null,"frequency": string,"hospital_id": string,"id": string,"instructions": string | null,"item_id": string | null,"medication_name": string,"medicine_id": string | null,"prescription_id": string,"quantity": number | null,"refills": number,"updated_at": string,"updated_by": string | null,"version": number
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"created_by"?: string | null,"dosage": string,"duration"?: string | null,"frequency": string,"hospital_id": string,"id"?: string,"instructions"?: string | null,"medication_name": string,"prescription_id": string,"quantity"?: number | null,"refills"?: number,"updated_at"?: string,"updated_by"?: string | null,"version"?: number
+                    "created_at"?: string,"created_by"?: string | null,"dosage": string,"duration"?: string | null,"frequency": string,"hospital_id": string,"id"?: string,"instructions"?: string | null,"item_id"?: string | null,"medication_name": string,"medicine_id"?: string | null,"prescription_id": string,"quantity"?: number | null,"refills"?: number,"updated_at"?: string,"updated_by"?: string | null,"version"?: number
                   }
                   Update: {
-                    "created_at"?: string,"created_by"?: string | null,"dosage"?: string,"duration"?: string | null,"frequency"?: string,"hospital_id"?: string,"id"?: string,"instructions"?: string | null,"medication_name"?: string,"prescription_id"?: string,"quantity"?: number | null,"refills"?: number,"updated_at"?: string,"updated_by"?: string | null,"version"?: number
+                    "created_at"?: string,"created_by"?: string | null,"dosage"?: string,"duration"?: string | null,"frequency"?: string,"hospital_id"?: string,"id"?: string,"instructions"?: string | null,"item_id"?: string | null,"medication_name"?: string,"medicine_id"?: string | null,"prescription_id"?: string,"quantity"?: number | null,"refills"?: number,"updated_at"?: string,"updated_by"?: string | null,"version"?: number
                   }
                   Relationships: [
                     {
@@ -1223,14 +1223,14 @@ isOneToOne: false
                   ]
                 },"prescriptions": {
                   Row: {
-                    "created_at": string,"created_by": string | null,"deleted_at": string | null,"hospital_id": string,"id": string,"notes": string | null,"patient_id": string,"prescribed_at": string,"provider_id": string,"status": string,"updated_at": string,"updated_by": string | null,"valid_until": string | null,"version": number,"visit_id": string | null
+                    "created_at": string,"created_by": string | null,"deleted_at": string | null,"hospital_id": string,"id": string,"notes": string | null,"patient_id": string,"prepared_at": string | null,"prepared_by": string | null,"prescribed_at": string,"provider_id": string,"signed_at": string,"status": string,"substitution_allowed": boolean,"updated_at": string,"updated_by": string | null,"valid_until": string | null,"version": number,"visit_id": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"hospital_id": string,"id"?: string,"notes"?: string | null,"patient_id": string,"prescribed_at"?: string,"provider_id": string,"status": string,"updated_at"?: string,"updated_by"?: string | null,"valid_until"?: string | null,"version"?: number,"visit_id"?: string | null
+                    "created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"hospital_id": string,"id"?: string,"notes"?: string | null,"patient_id": string,"prepared_at"?: string | null,"prepared_by"?: string | null,"prescribed_at"?: string,"provider_id": string,"signed_at"?: string,"status": string,"substitution_allowed"?: boolean,"updated_at"?: string,"updated_by"?: string | null,"valid_until"?: string | null,"version"?: number,"visit_id"?: string | null
                   }
                   Update: {
-                    "created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"hospital_id"?: string,"id"?: string,"notes"?: string | null,"patient_id"?: string,"prescribed_at"?: string,"provider_id"?: string,"status"?: string,"updated_at"?: string,"updated_by"?: string | null,"valid_until"?: string | null,"version"?: number,"visit_id"?: string | null
+                    "created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"hospital_id"?: string,"id"?: string,"notes"?: string | null,"patient_id"?: string,"prepared_at"?: string | null,"prepared_by"?: string | null,"prescribed_at"?: string,"provider_id"?: string,"signed_at"?: string,"status"?: string,"substitution_allowed"?: boolean,"updated_at"?: string,"updated_by"?: string | null,"valid_until"?: string | null,"version"?: number,"visit_id"?: string | null
                   }
                   Relationships: [
                     {
@@ -2015,8 +2015,8 @@ isOneToOne: false
 "create_prescription_with_item":
 { Args: { "p_dosage"?: string,"p_duration"?: string,"p_frequency"?: string,"p_instructions"?: string,"p_medication_name"?: string,"p_notes"?: string,"p_patient_id": string,"p_provider_id": string,"p_quantity"?: number,"p_refills"?: number,"p_visit_id"?: string }; Returns: string
                            },
-"create_prescription_with_items":
-{ Args: { "p_allow_allergy_override"?: boolean,"p_items"?: Json,"p_notes"?: string,"p_patient_id": string,"p_provider_id": string,"p_visit_id"?: string }; Returns: string
+ "create_prescription_with_items":
+ { Args: { "p_allow_allergy_override"?: boolean,"p_items"?: Json,"p_notes"?: string,"p_patient_id": string,"p_provider_id": string,"p_substitution_allowed"?: boolean,"p_visit_id"?: string }; Returns: string
                            },
 "create_purchase_order":
 { Args: { "p_lines": Json,"p_notes"?: string,"p_supplier_id": string }; Returns: string
@@ -2073,8 +2073,8 @@ isOneToOne: false
 "discharge_admission":
 { Args: { "p_admission_id": string,"p_outcome_notes"?: string }; Returns: undefined
                            },
-"dispense_prescription_item":
-{ Args: { "p_prescription_item_id": string,"p_quantity"?: number }; Returns: undefined
+ "dispense_prescription_item":
+ { Args: { "p_item_id"?: string,"p_prescription_item_id": string,"p_quantity"?: number,"p_release_reason"?: string,"p_release_unpaid"?: boolean,"p_substitution_reason"?: string }; Returns: undefined
                            },
 "finalize_archive_partition":
 { Args: { "p_partition_name": string,"p_row_count": number,"p_sha256_checksum": string,"p_storage_path": string }; Returns: undefined
@@ -2146,19 +2146,19 @@ isOneToOne: false
               "created_at": string,"currency": string,"description": string,"id": string,"quantity": number,"service_id": string,"status": string,"unit_price_minor": number,"visit_id": string
             }[]
                            },
-"list_pharmacy_inventory":
-{ Args: { "p_limit"?: number }; Returns: {
-              "category": string,"cost_price_minor": number,"currency": string,"dosage_form": string,"generic_name": string,"id": string,"is_active": boolean,"is_controlled": boolean,"name": string,"nearest_expiry": string,"reorder_level": number,"requires_prescription": boolean,"sale_price_minor": number,"sku": string,"stock": number,"strength": string,"unit": string
+ "list_pharmacy_inventory":
+ { Args: { "p_limit"?: number }; Returns: {
+              "category": string,"cost_price_minor": number,"currency": string,"dosage_form": string,"generic_name": string,"id": string,"is_active": boolean,"is_controlled": boolean,"medicine_id": string,"name": string,"nearest_expiry": string,"reorder_level": number,"requires_prescription": boolean,"sale_price_minor": number,"sku": string,"stock": number,"strength": string,"unit": string
             }[]
                            },
-"list_pharmacy_prescription_items":
-{ Args: { "p_limit"?: number }; Returns: {
-              "dispensed_quantity": number,"dosage": string,"duration": string,"frequency": string,"id": string,"instructions": string,"medication_name": string,"prescription_id": string,"quantity": number
+ "list_pharmacy_prescription_items":
+ { Args: { "p_limit"?: number }; Returns: {
+              "dispensed_quantity": number,"dosage": string,"duration": string,"frequency": string,"id": string,"instructions": string,"item_id": string,"medication_name": string,"medicine_id": string,"payment_status": string,"prepared": boolean,"prescription_id": string,"quantity": number,"substitution_allowed": boolean,"unit_price_minor": number
             }[]
                            },
-"list_pharmacy_prescriptions":
-{ Args: { "p_limit"?: number }; Returns: {
-              "id": string,"item_count": number,"patient_id": string,"patient_mrn": string,"patient_name": string,"prescribed_at": string,"provider_name": string,"status": string
+ "list_pharmacy_prescriptions":
+ { Args: { "p_limit"?: number }; Returns: {
+              "id": string,"item_count": number,"patient_id": string,"patient_mrn": string,"patient_name": string,"payment_status": string,"prepared": boolean,"prescribed_at": string,"provider_name": string,"status": string,"substitution_allowed": boolean
             }[]
                            },
 "list_pharmacy_sales":
@@ -2176,9 +2176,9 @@ isOneToOne: false
               "action": string,"actor_role": string,"hospital_id": string,"id": number,"occurred_at": string,"record_id": string,"table_name": string
             }[]
                            },
-"list_prescription_medications":
-{ Args: { "p_limit"?: number }; Returns: {
-              "dosage_form": string,"generic_name": string,"id": string,"is_controlled": boolean,"name": string,"requires_prescription": boolean,"strength": string,"unit": string
+ "list_prescription_medications":
+ { Args: { "p_limit"?: number }; Returns: {
+              "dosage_form": string,"generic_name": string,"id": string,"is_controlled": boolean,"medicine_id": string,"name": string,"requires_prescription": boolean,"strength": string,"unit": string
             }[]
                            },
 "list_providers":
@@ -2201,7 +2201,7 @@ isOneToOne: false
               "appointment_id": string,"chief_complaint": string,"completed_at": string,"created_at": string,"id": string,"patient_id": string,"patient_mrn": string,"patient_name": string,"provider_id": string,"provider_name": string,"queue_position": number,"started_at": string,"status": string,"total_count": number
             }[]
                            },
-"log_patient_document_access":
+ "log_patient_document_access":
 { Args: { "p_document_id": string }; Returns: undefined
                            },
 "merge_patients":
@@ -2212,6 +2212,9 @@ isOneToOne: false
                            },
 "preload_hospital":
 { Args: { "p_code": string }; Returns: Json
+                           },
+ "prepare_prescription":
+ { Args: { "p_prescription_id": string }; Returns: number
                            },
 "receive_inventory_stock":
 { Args: { "p_batch_no": string,"p_cost_price_minor": number,"p_currency": string,"p_expiry_date": string,"p_item_id": string,"p_location_id": string,"p_notes"?: string,"p_quantity": number,"p_sale_price_minor": number }; Returns: string

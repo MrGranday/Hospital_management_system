@@ -49,6 +49,7 @@ import {
   dispensePrescriptionItemAction,
   getPharmacySnapshotAction,
   listPharmacyPatientsAction,
+  preparePrescriptionAction,
   receivePharmacyStockAction,
 } from "@/features/pharmacy/workflow-actions";
 import type {
@@ -141,6 +142,7 @@ export default function Pharmacy() {
             canDispense: result.canDispense,
             canSell: result.canSell,
             canReadSuppliers: result.canReadSuppliers,
+            canReleaseUnpaid: result.canReleaseUnpaid,
           });
           setLoadError("");
         } else {
@@ -407,6 +409,7 @@ export default function Pharmacy() {
               items={items}
               canDispense={snapshot?.canDispense ?? false}
               onDispense={(target) => setDispenseTarget(target)}
+              onChanged={reload}
             />
           ) : activeTab === "sales" ? (
             <SalesTab
@@ -466,6 +469,8 @@ export default function Pharmacy() {
         <DispenseDialog
           key={dispenseTarget.item.id}
           target={dispenseTarget}
+          items={items}
+          canReleaseUnpaid={snapshot?.canReleaseUnpaid ?? false}
           onClose={() => setDispenseTarget(null)}
           onSaved={() => {
             setDispenseTarget(null);
@@ -704,12 +709,17 @@ function PrescriptionsTab({
   items,
   canDispense,
   onDispense,
+  onChanged,
 }: {
   prescriptions: PharmacyPrescription[];
   items: PharmacyItem[];
   canDispense: boolean;
   onDispense: (target: DispenseTarget) => void;
+  onChanged: () => void;
 }) {
+  const { pushToast } = useAppStore();
+  const [preparingId, setPreparingId] = useState<string | null>(null);
+
   const statusInfo: Record<
     string,
     { label: string; tone: "success" | "warning" | "danger" | "info" | "neutral" }
@@ -720,10 +730,49 @@ function PrescriptionsTab({
     discontinued: { label: "Discontinued", tone: "neutral" },
   };
 
-  const catalog = useMemo(
-    () => new Set(items.map((item) => item.name.toLowerCase())),
-    [items],
-  );
+  const paymentInfo: Record<
+    string,
+    { label: string; tone: "success" | "warning" | "danger" | "info" | "neutral" }
+  > = {
+    paid: { label: "Paid", tone: "success" },
+    partly_paid: { label: "Partly paid", tone: "warning" },
+    unpaid: { label: "Unpaid", tone: "danger" },
+  };
+
+  const catalog = useMemo(() => items, [items]);
+
+  const findCatalogItem = (item: PharmacyPrescriptionItem): PharmacyItem | undefined => {
+    if (item.itemId) {
+      const exact = catalog.find((entry) => entry.id === item.itemId);
+      if (exact) return exact;
+    }
+    if (item.medicineId) {
+      const sameMedicine = catalog.find(
+        (entry) => entry.medicineId === item.medicineId && entry.isActive,
+      );
+      if (sameMedicine) return sameMedicine;
+    }
+    return catalog.find(
+      (entry) => entry.name.toLowerCase() === item.medicationName.toLowerCase(),
+    );
+  };
+
+  const handlePrepare = async (prescription: PharmacyPrescription) => {
+    if (preparingId) return;
+    setPreparingId(prescription.id);
+    const result = await preparePrescriptionAction({ prescriptionId: prescription.id });
+    setPreparingId(null);
+    if (!result.ok) {
+      pushToast({ title: "Could not prepare the bill", description: result.error, variant: "danger" });
+      return;
+    }
+    pushToast({
+      title: "Bill prepared",
+      description: "Send the patient to the cashier to pay, then dispense.",
+      variant: "success",
+    });
+    onChanged();
+  };
 
   if (prescriptions.length === 0) {
     return (
@@ -741,6 +790,10 @@ function PrescriptionsTab({
       </p>
       {prescriptions.map((rx, index) => {
         const info = statusInfo[rx.status] ?? { label: rx.status, tone: "neutral" as const };
+        const pay = paymentInfo[rx.paymentStatus] ?? {
+          label: "Unpaid",
+          tone: "danger" as const,
+        };
         const allDispensed =
           rx.items.length > 0 &&
           rx.items.every((item) => item.dispensedQuantity >= item.quantity);
@@ -769,18 +822,36 @@ function PrescriptionsTab({
                     </p>
                   </div>
                   <div className="flex flex-col items-end gap-1.5 shrink-0">
-                    <StatusPill status={info.tone}>{info.label}</StatusPill>
+                    <div className="flex items-center gap-1.5">
+                      <StatusPill status={pay.tone}>{pay.label}</StatusPill>
+                      <StatusPill status={info.tone}>{info.label}</StatusPill>
+                    </div>
                     <span className="text-[11px] text-muted-foreground">
                       {rx.items.filter((item) => item.dispensedQuantity >= item.quantity).length}/
                       {rx.items.length} lines done
                     </span>
+                    {canDispense && rx.status === "active" && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="h-7 text-[11px]"
+                        disabled={preparingId === rx.id}
+                        onClick={() => void handlePrepare(rx)}
+                      >
+                        {preparingId === rx.id
+                          ? "Preparing..."
+                          : rx.prepared
+                            ? "Refresh bill"
+                            : "Prepare bill"}
+                      </Button>
+                    )}
                   </div>
                 </div>
 
                 <div className="space-y-2 mt-3">
                   {rx.items.map((item) => {
                     const remaining = Math.max(item.quantity - item.dispensedQuantity, 0);
-                    const linked = catalog.has(item.medicationName.toLowerCase());
+                    const linked = Boolean(findCatalogItem(item));
 
                     return (
                       <div
@@ -812,7 +883,7 @@ function PrescriptionsTab({
                               title={
                                 linked
                                   ? "Dispense this medicine"
-                                  : "Add a matching medicine to the catalog first"
+                                  : "Map this medicine to the catalog first"
                               }
                               onClick={() => onDispense({ prescription: rx, item })}
                             >
@@ -1811,17 +1882,38 @@ function NewSaleDialog({
 
 function DispenseDialog({
   target,
+  items,
+  canReleaseUnpaid,
   onClose,
   onSaved,
 }: {
   target: DispenseTarget;
+  items: PharmacyItem[];
+  canReleaseUnpaid: boolean;
   onClose: () => void;
   onSaved: () => void;
 }) {
   const remaining = Math.max(target.item.quantity - target.item.dispensedQuantity, 0);
+  const defaultItemId =
+    target.item.itemId ??
+    items.find((item) => item.medicineId === target.item.medicineId)?.id ??
+    items.find((item) => item.name.toLowerCase() === target.item.medicationName.toLowerCase())
+      ?.id ??
+    "";
   const [quantity, setQuantity] = useState(String(remaining));
+  const [itemId, setItemId] = useState(defaultItemId);
+  const [substitutionReason, setSubstitutionReason] = useState("");
+  const [releaseUnpaid, setReleaseUnpaid] = useState(false);
+  const [releaseReason, setReleaseReason] = useState("");
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
+
+  const selectedItem = items.find((item) => item.id === itemId);
+  const isSubstitution = selectedItem
+    ? selectedItem.id !== target.item.itemId &&
+      (target.item.medicineId === null ||
+        selectedItem.medicineId !== target.item.medicineId)
+    : false;
 
   const submit = async () => {
     if (pending) return;
@@ -1831,11 +1923,23 @@ function DispenseDialog({
     const result = await dispensePrescriptionItemAction({
       prescriptionItemId: target.item.id,
       quantity: Number(quantity),
+      itemId: itemId || undefined,
+      substitutionReason: substitutionReason.trim() || undefined,
+      releaseUnpaid,
+      releaseReason: releaseReason.trim() || undefined,
     });
 
     setPending(false);
     if (!result.ok) {
-      setError(result.error);
+      const message =
+        result.error === "payment_required"
+          ? "Payment is required before dispensing. Collect payment at the cashier, or release without payment with a reason."
+          : result.error === "substitution_reason_required"
+            ? "Enter a reason for the substitution."
+            : result.error === "substitution_not_allowed"
+              ? "Substitution is not allowed for this prescription."
+              : result.error;
+      setError(message);
       return;
     }
 
@@ -1879,6 +1983,39 @@ function DispenseDialog({
             <span className="font-semibold tabular-nums text-brand-600">{remaining}</span>
           </div>
           <div className="pt-2">
+            <Label htmlFor="dispense-item" className="text-xs text-muted-foreground">
+              Dispense from catalog
+            </Label>
+            <select
+              id="dispense-item"
+              value={itemId}
+              onChange={(event) => setItemId(event.target.value)}
+              className="mt-1 w-full h-9 px-3 rounded-lg border border-border bg-card text-sm"
+            >
+              <option value="">Select medicine...</option>
+              {items.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.name}
+                  {item.strength ? ` ${item.strength}` : ""} · {item.stock} in stock
+                </option>
+              ))}
+            </select>
+          </div>
+          {isSubstitution && (
+            <div className="pt-1">
+              <Label htmlFor="substitution-reason" className="text-xs text-muted-foreground">
+                Substitution reason
+              </Label>
+              <Input
+                id="substitution-reason"
+                value={substitutionReason}
+                onChange={(event) => setSubstitutionReason(event.target.value)}
+                placeholder="Why is a different medicine being dispensed?"
+                className="mt-1 h-9"
+              />
+            </div>
+          )}
+          <div className="pt-2">
             <Label htmlFor="dispense-quantity" className="text-xs text-muted-foreground">
               Quantity to dispense
             </Label>
@@ -1892,6 +2029,26 @@ function DispenseDialog({
               className="mt-1 h-9"
             />
           </div>
+          {canReleaseUnpaid && target.item.paymentStatus !== "paid" && (
+            <div className="pt-2 space-y-1">
+              <label className="flex items-center gap-2 text-xs text-muted-foreground">
+                <input
+                  type="checkbox"
+                  checked={releaseUnpaid}
+                  onChange={(event) => setReleaseUnpaid(event.target.checked)}
+                />
+                Release without payment (audited override)
+              </label>
+              {releaseUnpaid && (
+                <Input
+                  value={releaseReason}
+                  onChange={(event) => setReleaseReason(event.target.value)}
+                  placeholder="Reason for releasing unpaid"
+                  className="h-9"
+                />
+              )}
+            </div>
+          )}
           {target.item.instructions && (
             <p className="text-muted-foreground pt-1">
               Instructions: {target.item.instructions}
@@ -1906,7 +2063,14 @@ function DispenseDialog({
           <Button
             className="bg-brand-600 hover:bg-brand-700"
             onClick={() => void submit()}
-            disabled={pending || Number(quantity) < 1 || Number(quantity) > remaining}
+            disabled={
+              pending ||
+              !itemId ||
+              Number(quantity) < 1 ||
+              Number(quantity) > remaining ||
+              (isSubstitution && !substitutionReason.trim()) ||
+              (releaseUnpaid && !releaseReason.trim())
+            }
           >
             {pending ? "Dispensing..." : "Dispense"}
           </Button>
