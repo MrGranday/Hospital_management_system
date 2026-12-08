@@ -67,12 +67,57 @@ export type NursingTaskSummary = {
   version: number;
 };
 
+export type InpatientVitalSummary = {
+  id: string;
+  admissionId: string;
+  patientName: string;
+  mrn: string;
+  bedNumber: string;
+  recordedAt: string;
+  temperatureC: number | null;
+  heartRate: number | null;
+  respiratoryRate: number | null;
+  bloodPressureSystolic: number | null;
+  bloodPressureDiastolic: number | null;
+  oxygenSaturation: number | null;
+  weightKg: number | null;
+  heightCm: number | null;
+  notes: string | null;
+};
+
+export type MedicationAdministrationSummary = {
+  id: string;
+  admissionId: string;
+  patientName: string;
+  mrn: string;
+  bedNumber: string;
+  medicineName: string;
+  dose: string;
+  route: string;
+  scheduledAt: string;
+  status: "scheduled" | "administered" | "held" | "refused";
+  administeredAt: string | null;
+  notes: string | null;
+  version: number;
+};
+
+export type NursingHandoverSummary = {
+  id: string;
+  shift: string;
+  summary: string;
+  pendingItems: string | null;
+  createdAt: string;
+};
+
 export type InpatientSnapshot = {
   wards: WardSummary[];
   beds: BedSummary[];
   admissions: AdmissionSummary[];
   emergency: EmergencySummary[];
   tasks: NursingTaskSummary[];
+  vitals: InpatientVitalSummary[];
+  medications: MedicationAdministrationSummary[];
+  handovers: NursingHandoverSummary[];
   stats: {
     totalBeds: number;
     availableBeds: number;

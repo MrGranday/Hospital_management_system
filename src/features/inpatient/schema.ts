@@ -151,3 +151,65 @@ export const nursingTaskCompleteSchema = z.object({
   taskId: z.string().uuid("Select a task."),
   version: z.coerce.number().int().min(1),
 });
+
+function optionalDecimal(min: number, max: number, message: string) {
+  return z.preprocess(
+    (value) => (value === "" || value === null || value === undefined ? undefined : value),
+    z.coerce.number().min(min, message).max(max, message).optional(),
+  );
+}
+
+export const inpatientVitalsSchema = z.object({
+  admissionId: z.string().uuid("Select an admitted patient."),
+  temperatureC: optionalDecimal(20, 45, "Temperature is out of range."),
+  heartRate: optionalInt(20, 220, "Heart rate is out of range.", "Heart rate is out of range."),
+  respiratoryRate: optionalInt(5, 60, "Respiratory rate is out of range.", "Respiratory rate is out of range."),
+  bloodPressureSystolic: optionalInt(50, 300, "Systolic pressure is out of range.", "Systolic pressure is out of range."),
+  bloodPressureDiastolic: optionalInt(20, 200, "Diastolic pressure is out of range.", "Diastolic pressure is out of range."),
+  oxygenSaturation: optionalInt(50, 100, "Oxygen saturation is out of range.", "Oxygen saturation is out of range."),
+  weightKg: optionalDecimal(0, 500, "Weight is out of range."),
+  heightCm: optionalDecimal(0, 300, "Height is out of range."),
+  notes: optionalText(1000, "Use 1000 characters or fewer."),
+});
+
+export type InpatientVitalsInput = z.infer<typeof inpatientVitalsSchema>;
+
+export const MEDICATION_ROUTE_VALUES = [
+  "oral",
+  "iv",
+  "im",
+  "sc",
+  "topical",
+  "inhalation",
+  "rectal",
+  "other",
+] as const;
+export const MEDICATION_OUTCOME_VALUES = ["administered", "held", "refused"] as const;
+export const NURSING_SHIFT_VALUES = ["morning", "evening", "night"] as const;
+
+export const medicationScheduleSchema = z.object({
+  admissionId: z.string().uuid("Select an admitted patient."),
+  medicineName: z.string().trim().min(1, "Enter the medicine name.").max(200, "Use 200 characters or fewer."),
+  dose: z.string().trim().min(1, "Enter the dose.").max(100, "Use 100 characters or fewer."),
+  route: z.enum(MEDICATION_ROUTE_VALUES),
+  scheduledAt: z.string().trim().min(1, "Enter the scheduled time."),
+  notes: optionalText(1000, "Use 1000 characters or fewer."),
+});
+
+export type MedicationScheduleInput = z.infer<typeof medicationScheduleSchema>;
+
+export const medicationAdministerSchema = z.object({
+  administrationId: z.string().uuid("Select a medication dose."),
+  status: z.enum(MEDICATION_OUTCOME_VALUES),
+  notes: optionalText(1000, "Use 1000 characters or fewer."),
+});
+
+export type MedicationAdministerInput = z.infer<typeof medicationAdministerSchema>;
+
+export const nursingHandoverSchema = z.object({
+  shift: z.enum(NURSING_SHIFT_VALUES),
+  summary: z.string().trim().min(1, "Enter a handover summary.").max(4000, "Use 4000 characters or fewer."),
+  pendingItems: optionalText(2000, "Use 2000 characters or fewer."),
+});
+
+export type NursingHandoverInput = z.infer<typeof nursingHandoverSchema>;

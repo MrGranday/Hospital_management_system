@@ -1951,14 +1951,14 @@ isOneToOne: false
                   ]
                 },"vitals": {
                   Row: {
-                    "blood_pressure_diastolic": number | null,"blood_pressure_systolic": number | null,"created_at": string,"created_by": string | null,"heart_rate": number | null,"height_cm": number | null,"hospital_id": string,"id": string,"notes": string | null,"oxygen_saturation": number | null,"recorded_at": string,"recorded_by": string,"respiratory_rate": number | null,"temperature_c": number | null,"updated_at": string,"updated_by": string | null,"version": number,"visit_id": string,"weight_kg": number | null
+                    "admission_id": string | null,"blood_pressure_diastolic": number | null,"blood_pressure_systolic": number | null,"created_at": string,"created_by": string | null,"heart_rate": number | null,"height_cm": number | null,"hospital_id": string,"id": string,"notes": string | null,"oxygen_saturation": number | null,"recorded_at": string,"recorded_by": string,"respiratory_rate": number | null,"temperature_c": number | null,"updated_at": string,"updated_by": string | null,"version": number,"visit_id": string | null,"weight_kg": number | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "blood_pressure_diastolic"?: number | null,"blood_pressure_systolic"?: number | null,"created_at"?: string,"created_by"?: string | null,"heart_rate"?: number | null,"height_cm"?: number | null,"hospital_id": string,"id"?: string,"notes"?: string | null,"oxygen_saturation"?: number | null,"recorded_at"?: string,"recorded_by": string,"respiratory_rate"?: number | null,"temperature_c"?: number | null,"updated_at"?: string,"updated_by"?: string | null,"version"?: number,"visit_id": string,"weight_kg"?: number | null
+                    "admission_id"?: string | null,"blood_pressure_diastolic"?: number | null,"blood_pressure_systolic"?: number | null,"created_at"?: string,"created_by"?: string | null,"heart_rate"?: number | null,"height_cm"?: number | null,"hospital_id": string,"id"?: string,"notes"?: string | null,"oxygen_saturation"?: number | null,"recorded_at"?: string,"recorded_by": string,"respiratory_rate"?: number | null,"temperature_c"?: number | null,"updated_at"?: string,"updated_by"?: string | null,"version"?: number,"visit_id"?: string | null,"weight_kg"?: number | null
                   }
                   Update: {
-                    "blood_pressure_diastolic"?: number | null,"blood_pressure_systolic"?: number | null,"created_at"?: string,"created_by"?: string | null,"heart_rate"?: number | null,"height_cm"?: number | null,"hospital_id"?: string,"id"?: string,"notes"?: string | null,"oxygen_saturation"?: number | null,"recorded_at"?: string,"recorded_by"?: string,"respiratory_rate"?: number | null,"temperature_c"?: number | null,"updated_at"?: string,"updated_by"?: string | null,"version"?: number,"visit_id"?: string,"weight_kg"?: number | null
+                    "admission_id"?: string | null,"blood_pressure_diastolic"?: number | null,"blood_pressure_systolic"?: number | null,"created_at"?: string,"created_by"?: string | null,"heart_rate"?: number | null,"height_cm"?: number | null,"hospital_id"?: string,"id"?: string,"notes"?: string | null,"oxygen_saturation"?: number | null,"recorded_at"?: string,"recorded_by"?: string,"respiratory_rate"?: number | null,"temperature_c"?: number | null,"updated_at"?: string,"updated_by"?: string | null,"version"?: number,"visit_id"?: string | null,"weight_kg"?: number | null
                   }
                   Relationships: [
                     {
@@ -1981,6 +1981,30 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"nursing_medication_administrations": {
+                  Row: {
+                    "administered_at": string | null,"administered_by": string | null,"admission_id": string,"created_at": string,"created_by": string | null,"dose": string,"hospital_id": string,"id": string,"medicine_name": string,"notes": string | null,"route": string,"scheduled_at": string,"status": string,"updated_at": string,"updated_by": string | null,"version": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "administered_at"?: string | null,"administered_by"?: string | null,"admission_id": string,"created_at"?: string,"created_by"?: string | null,"dose": string,"hospital_id": string,"id"?: string,"medicine_name": string,"notes"?: string | null,"route"?: string,"scheduled_at": string,"status"?: string,"updated_at"?: string,"updated_by"?: string | null,"version"?: number
+                  }
+                  Update: {
+                    "administered_at"?: string | null,"administered_by"?: string | null,"admission_id"?: string,"created_at"?: string,"created_by"?: string | null,"dose"?: string,"hospital_id"?: string,"id"?: string,"medicine_name"?: string,"notes"?: string | null,"route"?: string,"scheduled_at"?: string,"status"?: string,"updated_at"?: string,"updated_by"?: string | null,"version"?: number
+                  }
+                  Relationships: []
+                },"nursing_handovers": {
+                  Row: {
+                    "created_at": string,"created_by": string | null,"hospital_id": string,"id": string,"pending_items": string | null,"shift": string,"summary": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"created_by"?: string | null,"hospital_id": string,"id"?: string,"pending_items"?: string | null,"shift": string,"summary": string
+                  }
+                  Update: {
+                    "created_at"?: string,"created_by"?: string | null,"hospital_id"?: string,"id"?: string,"pending_items"?: string | null,"shift"?: string,"summary"?: string
+                  }
+                  Relationships: []
                 },"walk_in_customers": {
                   Row: {
                     "created_at": string,"created_by": string | null,"deleted_at": string | null,"full_name": string,"hospital_id": string,"id": string,"notes": string | null,"phone": string,"updated_at": string,"updated_by": string | null,"version": number
@@ -2035,6 +2059,9 @@ isOneToOne: false
                            },
             "admit_emergency_case":
 { Args: { "p_bed_id": string,"p_case_id": string,"p_condition": string,"p_diagnosis": string,"p_expected_stay_days"?: number,"p_notes"?: string }; Returns: string
+                           },
+            "administer_medication":
+{ Args: { "p_administration_id": string,"p_notes"?: string,"p_status": string }; Returns: undefined
                            },
 "apply_invoice_discount":
 { Args: { "p_discount_minor": number,"p_invoice_id": string,"p_reason": string }; Returns: boolean
@@ -2172,6 +2199,9 @@ isOneToOne: false
                            },
 "create_lab_test":
 { Args: { "p_category": string,"p_code": string,"p_critical_high"?: number,"p_critical_low"?: number,"p_name": string,"p_price_minor"?: number,"p_reference_high"?: number,"p_reference_low"?: number,"p_reference_text"?: string,"p_sample_type": string,"p_unit"?: string }; Returns: string
+                           },
+"create_nursing_handover":
+{ Args: { "p_pending_items"?: string,"p_shift": string,"p_summary": string }; Returns: string
                            },
 "create_pharmacy_item":
 { Args: { "p_category": string,"p_dosage_form": string,"p_generic_name": string,"p_is_controlled": boolean,"p_name": string,"p_reorder_level": number,"p_requires_prescription": boolean,"p_sku": string,"p_strength": string,"p_unit": string }; Returns: string
@@ -2431,6 +2461,9 @@ isOneToOne: false
 "record_split_payment":
 { Args: { "p_create_receipt"?: boolean,"p_invoice_id": string,"p_payments": Json }; Returns: Json
                            },
+"record_inpatient_vitals":
+{ Args: { "p_admission_id": string,"p_blood_pressure_diastolic"?: number,"p_blood_pressure_systolic"?: number,"p_height_cm"?: number,"p_heart_rate"?: number,"p_notes"?: string,"p_oxygen_saturation"?: number,"p_respiratory_rate"?: number,"p_temperature_c"?: number,"p_weight_kg"?: number }; Returns: string
+                           },
 "record_vitals":
 { Args: { "p_blood_pressure_diastolic"?: number,"p_blood_pressure_systolic"?: number,"p_heart_rate"?: number,"p_height_cm"?: number,"p_notes"?: string,"p_oxygen_saturation"?: number,"p_respiratory_rate"?: number,"p_temperature_c"?: number,"p_visit_id": string,"p_weight_kg"?: number }; Returns: {
               "blood_pressure_diastolic": number | null,
@@ -2502,6 +2535,9 @@ isOneToOne: false
                            },
 "set_appointment_status":
 { Args: { "p_appointment_id": string,"p_reason"?: string,"p_status": string }; Returns: boolean
+                           },
+"schedule_medication_administration":
+{ Args: { "p_admission_id": string,"p_dose": string,"p_medicine_name": string,"p_notes"?: string,"p_route": string,"p_scheduled_at": string }; Returns: string
                            },
 "set_hospital_modules":
 { Args: { "p_hospital_id": string,"p_modules": (string)[],"p_reason": string }; Returns: undefined

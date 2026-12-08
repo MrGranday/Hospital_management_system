@@ -10,6 +10,10 @@ import {
   emergencyAdmitSchema,
   emergencyCreateSchema,
   emergencyDisposeSchema,
+  inpatientVitalsSchema,
+  medicationAdministerSchema,
+  medicationScheduleSchema,
+  nursingHandoverSchema,
   nursingTaskCompleteSchema,
   nursingTaskCreateSchema,
   wardCreateSchema,
@@ -20,6 +24,9 @@ import type {
   EmergencySummary,
   InpatientSnapshot,
   InpatientSnapshotResult,
+  InpatientVitalSummary,
+  MedicationAdministrationSummary,
+  NursingHandoverSummary,
   NursingTaskSummary,
   WardSummary,
 } from "@/features/inpatient/snapshot-types";
@@ -117,6 +124,42 @@ export async function getInpatientSnapshotAction(): Promise<InpatientSnapshotRes
     : { data: [], error: null };
 
   if (patientsResult.error) {
+    return { ok: false, error: "Could not load inpatient data. Try again." };
+  }
+
+  const admissionIds = (admissionsResult.data ?? []).map((row) => row.id);
+  const [vitalsResult, medicationsResult, handoversResult] = await Promise.all([
+    admissionIds.length
+      ? supabase
+          .from("vitals")
+          .select(
+            "id, admission_id, recorded_at, temperature_c, heart_rate, respiratory_rate, blood_pressure_systolic, blood_pressure_diastolic, oxygen_saturation, weight_kg, height_cm, notes",
+          )
+          .eq("hospital_id", actor.hospitalId)
+          .in("admission_id", admissionIds)
+          .order("recorded_at", { ascending: false })
+          .limit(200)
+      : { data: [], error: null },
+    admissionIds.length
+      ? supabase
+          .from("nursing_medication_administrations")
+          .select(
+            "id, admission_id, medicine_name, dose, route, scheduled_at, status, administered_at, notes, version",
+          )
+          .eq("hospital_id", actor.hospitalId)
+          .in("admission_id", admissionIds)
+          .order("scheduled_at", { ascending: false })
+          .limit(200)
+      : { data: [], error: null },
+    supabase
+      .from("nursing_handovers")
+      .select("id, shift, summary, pending_items, created_at")
+      .eq("hospital_id", actor.hospitalId)
+      .order("created_at", { ascending: false })
+      .limit(20),
+  ]);
+
+  if (vitalsResult.error || medicationsResult.error || handoversResult.error) {
     return { ok: false, error: "Could not load inpatient data. Try again." };
   }
 
@@ -223,12 +266,68 @@ export async function getInpatientSnapshotAction(): Promise<InpatientSnapshotRes
     };
   });
 
+  const vitalsOutput: InpatientVitalSummary[] = (vitalsResult.data ?? []).flatMap((row) => {
+    if (!row.admission_id) return [];
+    const admission = admissions.get(row.admission_id);
+    return [
+      {
+        id: row.id,
+        admissionId: row.admission_id,
+        patientName: admission?.patientName ?? "Unknown patient",
+        mrn: admission?.mrn ?? "-",
+        bedNumber: admission?.bedNumber ?? "-",
+        recordedAt: row.recorded_at,
+        temperatureC: row.temperature_c === null ? null : Number(row.temperature_c),
+        heartRate: row.heart_rate,
+        respiratoryRate: row.respiratory_rate,
+        bloodPressureSystolic: row.blood_pressure_systolic,
+        bloodPressureDiastolic: row.blood_pressure_diastolic,
+        oxygenSaturation: row.oxygen_saturation,
+        weightKg: row.weight_kg === null ? null : Number(row.weight_kg),
+        heightCm: row.height_cm === null ? null : Number(row.height_cm),
+        notes: row.notes,
+      },
+    ];
+  });
+
+  const medicationsOutput: MedicationAdministrationSummary[] = (medicationsResult.data ?? []).map(
+    (row) => {
+      const admission = admissions.get(row.admission_id);
+      return {
+        id: row.id,
+        admissionId: row.admission_id,
+        patientName: admission?.patientName ?? "Unknown patient",
+        mrn: admission?.mrn ?? "-",
+        bedNumber: admission?.bedNumber ?? "-",
+        medicineName: row.medicine_name,
+        dose: row.dose,
+        route: row.route,
+        scheduledAt: row.scheduled_at,
+        status: row.status as MedicationAdministrationSummary["status"],
+        administeredAt: row.administered_at,
+        notes: row.notes,
+        version: row.version,
+      };
+    },
+  );
+
+  const handoversOutput: NursingHandoverSummary[] = (handoversResult.data ?? []).map((row) => ({
+    id: row.id,
+    shift: row.shift,
+    summary: row.summary,
+    pendingItems: row.pending_items,
+    createdAt: row.created_at,
+  }));
+
   const snapshot: InpatientSnapshot = {
     wards: wardsOutput,
     beds: bedsOutput,
     admissions: admissionsOutput,
     emergency: emergencyOutput,
     tasks: tasksOutput,
+    vitals: vitalsOutput,
+    medications: medicationsOutput,
+    handovers: handoversOutput,
     stats: {
       totalBeds: bedsOutput.length,
       availableBeds: bedsOutput.filter((bed) => bed.status === "available").length,
@@ -445,6 +544,96 @@ export async function admitEmergencyCaseAction(input: unknown): Promise<ActionRe
     p_condition: parsed.data.condition,
     p_expected_stay_days: parsed.data.expectedStayDays ?? undefined,
     p_notes: parsed.data.notes ?? undefined,
+  });
+  if (error) return { ok: false, error: error.message };
+
+  revalidateInpatient();
+  return { ok: true };
+}
+
+export async function recordInpatientVitalsAction(input: unknown): Promise<ActionResult> {
+  const actor = await getActor("inpatient:vitals:create");
+  if (!actor) return { ok: false, error: NOT_AUTHORIZED };
+  const parsed = inpatientVitalsSchema.safeParse(input);
+  if (!parsed.success) {
+    return { ok: false, error: parsed.error.issues[0]?.message ?? "Check the vital signs." };
+  }
+
+  const supabase = await createSupabaseServerClient();
+  const { error } = await supabase.rpc("record_inpatient_vitals", {
+    p_admission_id: parsed.data.admissionId,
+    p_temperature_c: parsed.data.temperatureC ?? undefined,
+    p_heart_rate: parsed.data.heartRate ?? undefined,
+    p_respiratory_rate: parsed.data.respiratoryRate ?? undefined,
+    p_blood_pressure_systolic: parsed.data.bloodPressureSystolic ?? undefined,
+    p_blood_pressure_diastolic: parsed.data.bloodPressureDiastolic ?? undefined,
+    p_oxygen_saturation: parsed.data.oxygenSaturation ?? undefined,
+    p_weight_kg: parsed.data.weightKg ?? undefined,
+    p_height_cm: parsed.data.heightCm ?? undefined,
+    p_notes: parsed.data.notes ?? undefined,
+  });
+  if (error) return { ok: false, error: error.message };
+
+  revalidateInpatient();
+  return { ok: true };
+}
+
+export async function scheduleMedicationAction(input: unknown): Promise<ActionResult> {
+  const actor = await getActor("inpatient:medication:administer");
+  if (!actor) return { ok: false, error: NOT_AUTHORIZED };
+  const parsed = medicationScheduleSchema.safeParse(input);
+  if (!parsed.success) {
+    return { ok: false, error: parsed.error.issues[0]?.message ?? "Check the medication details." };
+  }
+
+  const supabase = await createSupabaseServerClient();
+  const { error } = await supabase.rpc("schedule_medication_administration", {
+    p_admission_id: parsed.data.admissionId,
+    p_medicine_name: parsed.data.medicineName,
+    p_dose: parsed.data.dose,
+    p_route: parsed.data.route,
+    p_scheduled_at: parsed.data.scheduledAt,
+    p_notes: parsed.data.notes ?? undefined,
+  });
+  if (error) return { ok: false, error: error.message };
+
+  revalidateInpatient();
+  return { ok: true };
+}
+
+export async function administerMedicationAction(input: unknown): Promise<ActionResult> {
+  const actor = await getActor("inpatient:medication:administer");
+  if (!actor) return { ok: false, error: NOT_AUTHORIZED };
+  const parsed = medicationAdministerSchema.safeParse(input);
+  if (!parsed.success) {
+    return { ok: false, error: parsed.error.issues[0]?.message ?? "Check the administration details." };
+  }
+
+  const supabase = await createSupabaseServerClient();
+  const { error } = await supabase.rpc("administer_medication", {
+    p_administration_id: parsed.data.administrationId,
+    p_status: parsed.data.status,
+    p_notes: parsed.data.notes ?? undefined,
+  });
+  if (error) return { ok: false, error: error.message };
+
+  revalidateInpatient();
+  return { ok: true };
+}
+
+export async function createNursingHandoverAction(input: unknown): Promise<ActionResult> {
+  const actor = await getActor("inpatient:task:create");
+  if (!actor) return { ok: false, error: NOT_AUTHORIZED };
+  const parsed = nursingHandoverSchema.safeParse(input);
+  if (!parsed.success) {
+    return { ok: false, error: parsed.error.issues[0]?.message ?? "Check the handover details." };
+  }
+
+  const supabase = await createSupabaseServerClient();
+  const { error } = await supabase.rpc("create_nursing_handover", {
+    p_shift: parsed.data.shift,
+    p_summary: parsed.data.summary,
+    p_pending_items: parsed.data.pendingItems ?? undefined,
   });
   if (error) return { ok: false, error: error.message };
 

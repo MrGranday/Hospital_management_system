@@ -8,6 +8,10 @@ import {
   emergencyAdmitSchema,
   emergencyCreateSchema,
   emergencyDisposeSchema,
+  inpatientVitalsSchema,
+  medicationAdministerSchema,
+  medicationScheduleSchema,
+  nursingHandoverSchema,
   wardCreateSchema,
 } from "@/features/inpatient/schema";
 
@@ -130,6 +134,52 @@ describe("inpatient schemas", () => {
       admissionId: patientId,
       toBedId: bedId,
       reason: "   ",
+    });
+    expect(parsed.success).toBe(false);
+  });
+
+  it("coerces inpatient vitals and keeps blank measurements optional", () => {
+    const parsed = inpatientVitalsSchema.parse({
+      admissionId: bedId,
+      temperatureC: "38.4",
+      heartRate: "92",
+      respiratoryRate: "",
+      bloodPressureSystolic: "",
+      bloodPressureDiastolic: "",
+      oxygenSaturation: "",
+      weightKg: "",
+      heightCm: "",
+      notes: "  Febrile  ",
+    });
+    expect(parsed.temperatureC).toBe(38.4);
+    expect(parsed.heartRate).toBe(92);
+    expect(parsed.respiratoryRate).toBeUndefined();
+    expect(parsed.notes).toBe("Febrile");
+  });
+
+  it("requires a medicine, dose and schedule for MAR entries", () => {
+    const parsed = medicationScheduleSchema.safeParse({
+      admissionId: patientId,
+      medicineName: "",
+      dose: "500 mg",
+      route: "oral",
+      scheduledAt: "",
+    });
+    expect(parsed.success).toBe(false);
+  });
+
+  it("limits medication outcomes to administered, held or refused", () => {
+    const parsed = medicationAdministerSchema.safeParse({
+      administrationId: bedId,
+      status: "missed",
+    });
+    expect(parsed.success).toBe(false);
+  });
+
+  it("requires a shift and summary for handover", () => {
+    const parsed = nursingHandoverSchema.safeParse({
+      shift: "afternoon",
+      summary: "",
     });
     expect(parsed.success).toBe(false);
   });

@@ -32,6 +32,7 @@ import type {
   InpatientSnapshot,
   NursingTaskSummary,
 } from "@/features/inpatient/snapshot-types";
+import { NursingOperations } from "./NursingOperations";
 import { useAppStore } from "@/store/app-store";
 
 const TASK_TYPES = [
@@ -209,6 +210,14 @@ export default function Nursing() {
           accent="brand"
         />
       </div>
+
+      {snapshot ? (
+        <NursingOperations
+          snapshot={snapshot}
+          admissions={snapshot.admissions}
+          onSaved={load}
+        />
+      ) : null}
 
       <div className="flex items-center gap-2">
         {(["pending", "completed", "all"] as const).map((item) => (
