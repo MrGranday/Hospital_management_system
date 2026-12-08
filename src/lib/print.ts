@@ -161,6 +161,26 @@ export function printLabReport(r: PrintableLabReport) {
   printDoc({ title: `Lab Report ${r.number}`, docType: "Lab Report", docNum: r.number, patient: r.patientName, mrn: r.mrn, date: new Date(r.date).toLocaleDateString(), body, footer: "Results are confidential and intended for clinical use only." });
 }
 
+export interface PrintableRadiologyReport {
+  number: string;
+  patientName: string;
+  mrn: string;
+  date: string;
+  orderedBy: string;
+  examName: string;
+  modality: string;
+  bodyPart: string;
+  findings: string;
+  impression: string;
+  version: number;
+  radiologistName: string;
+}
+
+export function printRadiologyReport(r: PrintableRadiologyReport) {
+  const body = `<p style="margin-bottom:8px"><strong>Exam:</strong> ${r.examName} (${r.modality})${r.bodyPart ? ` — ${r.bodyPart}` : ""}</p><p style="margin-bottom:8px"><strong>Ordered by:</strong> ${r.orderedBy}</p><p style="margin-bottom:8px"><strong>Report version:</strong> ${r.version}${r.radiologistName ? ` · ${r.radiologistName}` : ""}</p><h3 style="margin:16px 0 6px;font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:#475569">Findings</h3><p style="white-space:pre-wrap">${r.findings}</p><h3 style="margin:16px 0 6px;font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:#475569">Impression</h3><p style="white-space:pre-wrap">${r.impression || "—"}</p>`;
+  printDoc({ title: `Radiology Report ${r.number}`, docType: "Radiology Report", docNum: r.number, patient: r.patientName, mrn: r.mrn, date: new Date(r.date).toLocaleDateString(), body, footer: "This report is confidential and intended for clinical use only." });
+}
+
 // CSV export helper
 export function exportToCsv(filename: string, rows: Record<string, unknown>[]) {
   if (!rows.length) return;

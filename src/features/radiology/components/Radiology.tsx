@@ -9,9 +9,11 @@ import {
   Download,
   Eye,
   FileText,
+  Library,
   Plus,
   Radio,
   Search,
+  Upload,
   XCircle,
 } from "lucide-react";
 
@@ -32,12 +34,21 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { ColorAvatar, KpiCard, StatusPill } from "@/components/shared/ui-bits";
 import {
+  createImagingExamAction,
   createRadiologyOrderAction,
+  deleteRadiologyAttachmentAction,
   getRadiologySnapshotAction,
+  listImagingExamsAction,
+  listRadiologyAttachmentsAction,
   listRadiologyPatientsAction,
+  saveRadiologyReportAction,
+  startRadiologyStudyAction,
   updateRadiologyOrderAction,
+  uploadRadiologyAttachmentAction,
 } from "@/features/radiology/actions";
 import type {
+  ImagingExamUi,
+  RadiologyAttachmentUi,
   RadiologyOrder,
   RadiologyPatient,
   RadiologyPriority,
@@ -45,6 +56,7 @@ import type {
   RadiologyStatus,
 } from "@/features/radiology/radiology-types";
 import { MODALITY_VALUES } from "@/features/radiology/schema";
+import { printRadiologyReport } from "@/lib/print";
 import { useAppStore } from "@/store/app-store";
 
 const STATUS_INFO: Record<
@@ -94,7 +106,11 @@ export default function Radiology() {
   const [search, setSearch] = useState("");
   const [activeTab, setActiveTab] = useState<(typeof TABS)[number]["key"]>("all");
   const [newOpen, setNewOpen] = useState(false);
+  const [catalogOpen, setCatalogOpen] = useState(false);
   const [reportOrder, setReportOrder] = useState<RadiologyOrder | null>(null);
+  const [overrideOrder, setOverrideOrder] = useState<RadiologyOrder | null>(null);
+  const [overrideReason, setOverrideReason] = useState("");
+  const [startError, setStartError] = useState("");
 
   useEffect(() => {
     let active = true;
@@ -108,6 +124,10 @@ export default function Radiology() {
             stats: result.stats,
             canCreate: result.canCreate,
             canUpdate: result.canUpdate,
+            canVerify: result.canVerify,
+            canPrint: result.canPrint,
+            canUpload: result.canUpload,
+            canManageCatalog: result.canManageCatalog,
           });
           setLoadError("");
         } else {
@@ -176,6 +196,46 @@ export default function Radiology() {
     reload();
   };
 
+  const runStart = async (order: RadiologyOrder, reason?: string) => {
+    const result = await startRadiologyStudyAction({
+      orderId: order.id,
+      overrideReason: reason,
+    });
+
+    if (!result.ok) {
+      if (result.code === "payment_required" && !reason) {
+        setStartError(result.error);
+        setOverrideOrder(order);
+        return;
+      }
+      pushToast({ title: "Could not start the study", description: result.error, variant: "danger" });
+      return;
+    }
+
+    setOverrideOrder(null);
+    setOverrideReason("");
+    setStartError("");
+    pushToast({ title: "Study started", description: `${order.examName} — ${order.patientName}`, variant: "success" });
+    reload();
+  };
+
+  const handlePrint = (order: RadiologyOrder) => {
+    printRadiologyReport({
+      number: accession(order),
+      patientName: order.patientName,
+      mrn: order.patientMrn,
+      date: order.reportFinalizedAt ?? order.performedAt ?? order.updatedAt,
+      orderedBy: order.providerName,
+      examName: order.examName,
+      modality: order.modality,
+      bodyPart: order.bodyPart,
+      findings: order.reportFindings ?? order.report ?? "No report recorded.",
+      impression: order.reportImpression ?? "",
+      version: order.reportVersion || 1,
+      radiologistName: order.performedByName ?? "",
+    });
+  };
+
   return (
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
@@ -190,16 +250,24 @@ export default function Radiology() {
             Imaging worklist, exam status and reports
           </p>
         </div>
-        {snapshot?.canCreate && (
-          <Button
-            size="sm"
-            className="h-9 bg-brand-600 hover:bg-brand-700"
-            onClick={() => setNewOpen(true)}
-          >
-            <Plus className="h-4 w-4 mr-1.5" />
-            New Imaging Order
-          </Button>
-        )}
+        <div className="flex items-center gap-2">
+          {snapshot?.canManageCatalog && (
+            <Button size="sm" variant="outline" className="h-9" onClick={() => setCatalogOpen(true)}>
+              <Library className="h-4 w-4 mr-1.5" />
+              Exam Catalog
+            </Button>
+          )}
+          {snapshot?.canCreate && (
+            <Button
+              size="sm"
+              className="h-9 bg-brand-600 hover:bg-brand-700"
+              onClick={() => setNewOpen(true)}
+            >
+              <Plus className="h-4 w-4 mr-1.5" />
+              New Imaging Order
+            </Button>
+          )}
+        </div>
       </div>
 
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
@@ -349,22 +417,23 @@ export default function Radiology() {
                             variant="ghost"
                             size="sm"
                             className="h-7 px-2 text-xs"
-                            onClick={() => void runUpdate(order, "in_progress")}
+                            onClick={() => void runStart(order)}
                           >
                             Start
                           </Button>
                         )}
-                        {snapshot?.canUpdate && order.status === "in_progress" && (
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            className="h-7 px-2 text-xs"
-                            onClick={() => setReportOrder(order)}
-                          >
-                            <FileText className="h-3.5 w-3.5 mr-1" />
-                            Report
-                          </Button>
-                        )}
+                        {snapshot?.canUpdate &&
+                          (order.status === "in_progress" || order.status === "completed") && (
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              className="h-7 px-2 text-xs"
+                              onClick={() => setReportOrder(order)}
+                            >
+                              <FileText className="h-3.5 w-3.5 mr-1" />
+                              {order.reportFinalizedAt ? "Amend" : "Report"}
+                            </Button>
+                          )}
                         {(order.status === "ordered" || order.status === "in_progress") &&
                           snapshot?.canUpdate && (
                             <Button
@@ -383,33 +452,24 @@ export default function Radiology() {
                             size="sm"
                             className="h-7 w-7 p-0"
                             title="View report"
-                            onClick={() =>
-                              pushToast({
-                                title: order.examName,
-                                description: order.report ?? "",
-                                variant: "info",
-                              })
-                            }
+                            onClick={() => setReportOrder(order)}
                           >
                             <Eye className="h-3.5 w-3.5" />
                           </Button>
                         )}
-                        {order.status === "completed" && order.report && (
+                        {order.reportFinalizedAt && snapshot?.canPrint && (
                           <Button
                             variant="ghost"
                             size="sm"
                             className="h-7 w-7 p-0"
                             title="Print report"
-                            onClick={() =>
-                              pushToast({
-                                title: "Report ready",
-                                description: `${order.examName} — ${order.patientName}`,
-                                variant: "success",
-                              })
-                            }
+                            onClick={() => handlePrint(order)}
                           >
                             <Download className="h-3.5 w-3.5" />
                           </Button>
+                        )}
+                        {order.attachmentCount > 0 && (
+                          <Badge variant="secondary" className="text-[10px]">{order.attachmentCount}</Badge>
                         )}
                       </div>
                     </td>
@@ -434,6 +494,8 @@ export default function Radiology() {
         <RadiologyReportDialog
           key={reportOrder.id}
           order={reportOrder}
+          canVerify={snapshot?.canVerify ?? false}
+          canUpload={snapshot?.canUpload ?? false}
           onOpenChange={(open) => {
             if (!open) setReportOrder(null);
           }}
@@ -443,6 +505,45 @@ export default function Radiology() {
           }}
         />
       )}
+
+      <RadiologyCatalogDialog
+        open={catalogOpen}
+        onOpenChange={setCatalogOpen}
+        onChanged={reload}
+      />
+
+      <Dialog open={!!overrideOrder} onOpenChange={(open) => { if (!open) { setOverrideOrder(null); setOverrideReason(""); setStartError(""); } }}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Start without payment?</DialogTitle>
+            <DialogDescription>
+              {overrideOrder ? `${overrideOrder.examName} for ${overrideOrder.patientName} has an unpaid charge.` : ""}
+            </DialogDescription>
+          </DialogHeader>
+          {startError && <p className="text-xs text-amber-700">{startError}</p>}
+          <div>
+            <Label htmlFor="radiology-override" className="text-xs text-muted-foreground">Override reason</Label>
+            <Textarea
+              id="radiology-override"
+              value={overrideReason}
+              onChange={(event) => setOverrideReason(event.target.value)}
+              placeholder="Why is the study starting before payment?"
+              className="mt-1 min-h-[72px]"
+              maxLength={300}
+            />
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => { setOverrideOrder(null); setOverrideReason(""); setStartError(""); }}>Cancel</Button>
+            <Button
+              className="bg-brand-600 hover:bg-brand-700"
+              disabled={!overrideOrder || overrideReason.trim().length < 3}
+              onClick={() => { if (overrideOrder) void runStart(overrideOrder, overrideReason); }}
+            >
+              Start study
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
@@ -459,10 +560,11 @@ function NewRadiologyOrderDialog({
   const { pushToast } = useAppStore();
   const [patients, setPatients] = useState<RadiologyPatient[]>([]);
   const [patientsError, setPatientsError] = useState("");
+  const [exams, setExams] = useState<ImagingExamUi[]>([]);
+  const [examsError, setExamsError] = useState("");
   const [patientId, setPatientId] = useState("");
-  const [examName, setExamName] = useState("");
-  const [modality, setModality] = useState<(typeof MODALITY_VALUES)[number]>("X-Ray");
-  const [bodyPart, setBodyPart] = useState("");
+  const [examId, setExamId] = useState("");
+  const [scheduledAt, setScheduledAt] = useState("");
   const [priority, setPriority] = useState<RadiologyPriority>("routine");
   const [clinicalNote, setClinicalNote] = useState("");
   const [error, setError] = useState("");
@@ -482,6 +584,16 @@ function NewRadiologyOrderDialog({
       }
     });
 
+    listImagingExamsAction().then((result) => {
+      if (!active) return;
+      if (result.ok) {
+        setExams(result.exams);
+      } else {
+        setExams([]);
+        setExamsError(result.error);
+      }
+    });
+
     return () => {
       active = false;
     };
@@ -489,9 +601,8 @@ function NewRadiologyOrderDialog({
 
   const reset = () => {
     setPatientId("");
-    setExamName("");
-    setModality("X-Ray");
-    setBodyPart("");
+    setExamId("");
+    setScheduledAt("");
     setPriority("routine");
     setClinicalNote("");
     setError("");
@@ -504,11 +615,10 @@ function NewRadiologyOrderDialog({
 
     const result = await createRadiologyOrderAction({
       patientId,
-      examName,
-      modality,
-      bodyPart,
+      examId,
       priority,
       clinicalNote,
+      scheduledAt: scheduledAt || null,
     });
 
     setPending(false);
@@ -522,6 +632,8 @@ function NewRadiologyOrderDialog({
     reset();
     onCreated();
   };
+
+  const selectedExam = exams.find((exam) => exam.id === examId);
 
   return (
     <Dialog
@@ -570,49 +682,40 @@ function NewRadiologyOrderDialog({
 
           <div className="sm:col-span-2">
             <Label htmlFor="radiology-exam" className="text-xs text-muted-foreground">
-              Exam name
-            </Label>
-            <Input
-              id="radiology-exam"
-              value={examName}
-              onChange={(event) => setExamName(event.target.value)}
-              placeholder="e.g. Chest X-Ray PA"
-              className="mt-1 h-9"
-              maxLength={120}
-            />
-          </div>
-
-          <div>
-            <Label htmlFor="radiology-modality" className="text-xs text-muted-foreground">
-              Modality
+              Exam
             </Label>
             <select
-              id="radiology-modality"
-              value={modality}
-              onChange={(event) =>
-                setModality(event.target.value as (typeof MODALITY_VALUES)[number])
-              }
+              id="radiology-exam"
+              value={examId}
+              onChange={(event) => setExamId(event.target.value)}
               className="mt-1 w-full h-9 rounded-md border border-border bg-card px-2 text-sm"
             >
-              {MODALITY_VALUES.map((value) => (
-                <option key={value} value={value}>
-                  {value}
+              <option value="">Select an exam...</option>
+              {exams.map((exam) => (
+                <option key={exam.id} value={exam.id}>
+                  {exam.name} — {exam.modality}
+                  {exam.bodyPart ? ` (${exam.bodyPart})` : ""}
                 </option>
               ))}
             </select>
+            {examsError && <p className="mt-1 text-[11px] text-amber-700">{examsError}</p>}
+            {selectedExam?.prepInstructions && (
+              <p className="mt-1 text-[11px] text-muted-foreground">
+                Prep: {selectedExam.prepInstructions}
+              </p>
+            )}
           </div>
 
           <div>
-            <Label htmlFor="radiology-body-part" className="text-xs text-muted-foreground">
-              Body part
+            <Label htmlFor="radiology-schedule" className="text-xs text-muted-foreground">
+              Scheduled time
             </Label>
             <Input
-              id="radiology-body-part"
-              value={bodyPart}
-              onChange={(event) => setBodyPart(event.target.value)}
-              placeholder="e.g. Chest"
+              id="radiology-schedule"
+              type="datetime-local"
+              value={scheduledAt}
+              onChange={(event) => setScheduledAt(event.target.value)}
               className="mt-1 h-9"
-              maxLength={80}
             />
           </div>
 
@@ -654,7 +757,7 @@ function NewRadiologyOrderDialog({
           <Button
             className="bg-brand-600 hover:bg-brand-700"
             onClick={() => void submit()}
-            disabled={pending || !patientId || !examName.trim()}
+            disabled={pending || !patientId || !examId}
           >
             {pending ? "Creating..." : "Create Order"}
           </Button>
@@ -666,27 +769,68 @@ function NewRadiologyOrderDialog({
 
 function RadiologyReportDialog({
   order,
+  canVerify,
+  canUpload,
   onOpenChange,
   onSaved,
 }: {
   order: RadiologyOrder;
+  canVerify: boolean;
+  canUpload: boolean;
   onOpenChange: (open: boolean) => void;
   onSaved: () => void;
 }) {
   const { pushToast } = useAppStore();
-  const [report, setReport] = useState(order.report ?? "");
+  const [findings, setFindings] = useState(order.reportFindings ?? "");
+  const [impression, setImpression] = useState(order.reportImpression ?? "");
+  const [amendReason, setAmendReason] = useState("");
+  const [finalize, setFinalize] = useState(false);
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
+  const [attachments, setAttachments] = useState<RadiologyAttachmentUi[]>([]);
+  const [uploading, setUploading] = useState(false);
+  const [attachmentError, setAttachmentError] = useState("");
+
+  const isFinalized = Boolean(order.reportFinalizedAt);
+
+  useEffect(() => {
+    let active = true;
+    void listRadiologyAttachmentsAction(order.id).then((result) => {
+      if (!active) return;
+      if (result.ok) setAttachments(result.attachments);
+      else setAttachmentError(result.error);
+    });
+    return () => {
+      active = false;
+    };
+  }, [order.id]);
+
+  const applyTemplate = () => {
+    if (order.modality === "Ultrasound") {
+      setFindings("No focal lesion, free fluid or abnormal vascularity identified.");
+    } else if (order.modality === "CT" || order.modality === "MRI") {
+      setFindings("No acute intracranial abnormality. No mass, hemorrhage or midline shift.");
+    } else {
+      setFindings("No acute fracture, dislocation or significant soft tissue abnormality.");
+    }
+    setImpression("No acute abnormality.");
+  };
 
   const submit = async () => {
     if (pending) return;
+    if (finalize && !canVerify) {
+      setError("You do not have permission to finalize reports.");
+      return;
+    }
     setPending(true);
     setError("");
 
-    const result = await updateRadiologyOrderAction({
+    const result = await saveRadiologyReportAction({
       orderId: order.id,
-      version: order.version,
-      report,
+      findings,
+      impression,
+      finalize,
+      amendReason: isFinalized ? amendReason : undefined,
     });
 
     setPending(false);
@@ -696,17 +840,68 @@ function RadiologyReportDialog({
       return;
     }
 
-    pushToast({ title: "Radiology report saved", variant: "success" });
+    pushToast({
+      title: finalize ? `Report finalized (v${result.version})` : "Report draft saved",
+      variant: "success",
+    });
+
+    if (finalize) {
+      printRadiologyReport({
+        number: accession(order),
+        patientName: order.patientName,
+        mrn: order.patientMrn,
+        date: new Date().toISOString(),
+        orderedBy: order.providerName,
+        examName: order.examName,
+        modality: order.modality,
+        bodyPart: order.bodyPart,
+        findings,
+        impression,
+        version: result.version,
+        radiologistName: order.performedByName ?? "",
+      });
+    }
+
     onSaved();
+  };
+
+  const upload = async (file: File | null) => {
+    if (!file || uploading) return;
+    setUploading(true);
+    setAttachmentError("");
+    const formData = new FormData();
+    formData.set("orderId", order.id);
+    formData.set("file", file);
+    const result = await uploadRadiologyAttachmentAction(formData);
+    setUploading(false);
+
+    if (!result.ok) {
+      setAttachmentError(result.error);
+      return;
+    }
+
+    const refreshed = await listRadiologyAttachmentsAction(order.id);
+    if (refreshed.ok) setAttachments(refreshed.attachments);
+    pushToast({ title: "Attachment uploaded", variant: "success" });
+  };
+
+  const removeAttachment = async (attachmentId: string) => {
+    const result = await deleteRadiologyAttachmentAction(attachmentId);
+    if (!result.ok) {
+      setAttachmentError(result.error);
+      return;
+    }
+    setAttachments((prev) => prev.filter((entry) => entry.id !== attachmentId));
   };
 
   return (
     <Dialog open={!!order} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-xl">
+      <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Radiology Report</DialogTitle>
           <DialogDescription>
             {order.examName} — {order.patientName} ({order.patientMrn})
+            {order.reportVersion > 0 ? ` · version ${order.reportVersion}` : ""}
           </DialogDescription>
         </DialogHeader>
 
@@ -715,32 +910,219 @@ function RadiologyReportDialog({
             {error}
           </p>
         )}
+        {isFinalized && (
+          <p className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+            This report is finalized. Saving creates a new amended version.
+          </p>
+        )}
 
-        <div>
-          <Label htmlFor="radiology-report" className="text-xs text-muted-foreground">
-            Findings and impression
-          </Label>
+        <div className="space-y-3">
+          <div className="flex items-center justify-between">
+            <Label htmlFor="radiology-findings" className="text-xs text-muted-foreground">Findings</Label>
+            <Button size="sm" variant="outline" className="h-7 text-xs" onClick={applyTemplate}>Use normal template</Button>
+          </div>
           <Textarea
-            id="radiology-report"
-            value={report}
-            onChange={(event) => setReport(event.target.value)}
-            placeholder="Describe the findings and impression..."
-            className="mt-1 min-h-[180px]"
+            id="radiology-findings"
+            value={findings}
+            onChange={(event) => setFindings(event.target.value)}
+            placeholder="Describe the findings..."
+            className="min-h-[140px]"
             maxLength={4000}
           />
+          <div>
+            <Label htmlFor="radiology-impression" className="text-xs text-muted-foreground">Impression</Label>
+            <Textarea
+              id="radiology-impression"
+              value={impression}
+              onChange={(event) => setImpression(event.target.value)}
+              placeholder="Summarize the clinical impression..."
+              className="mt-1 min-h-[80px]"
+              maxLength={2000}
+            />
+          </div>
+
+          {isFinalized && (
+            <div>
+              <Label htmlFor="radiology-amend" className="text-xs text-muted-foreground">Amend reason</Label>
+              <Input
+                id="radiology-amend"
+                value={amendReason}
+                onChange={(event) => setAmendReason(event.target.value)}
+                placeholder="Why is this report being amended?"
+                className="mt-1 h-9"
+                maxLength={300}
+              />
+            </div>
+          )}
+
+          <div>
+            <p className="text-[10px] uppercase tracking-wider font-semibold text-muted-foreground mb-2">Attachments</p>
+            {attachmentError && <p className="text-[11px] text-rose-700 mb-1">{attachmentError}</p>}
+            <div className="space-y-1">
+              {attachments.map((attachment) => (
+                <div key={attachment.id} className="flex items-center justify-between gap-2 rounded-md border border-border/60 px-2 py-1.5">
+                  <div className="min-w-0">
+                    <p className="text-xs font-medium truncate">{attachment.fileName}</p>
+                    <p className="text-[10px] text-muted-foreground">{Math.round(attachment.sizeBytes / 1024)} KB</p>
+                  </div>
+                  {canUpload && (
+                    <Button size="sm" variant="ghost" className="h-6 px-2 text-[11px] text-rose-600" onClick={() => void removeAttachment(attachment.id)}>
+                      Remove
+                    </Button>
+                  )}
+                </div>
+              ))}
+              {attachments.length === 0 && <p className="text-[11px] text-muted-foreground">No files attached.</p>}
+            </div>
+            {canUpload && (
+              <label className="mt-2 inline-flex items-center gap-1.5 text-xs text-brand-700 cursor-pointer">
+                <Upload className="h-3.5 w-3.5" />
+                {uploading ? "Uploading..." : "Upload PDF or image"}
+                <input
+                  type="file"
+                  accept="application/pdf,image/jpeg,image/png,image/webp"
+                  className="hidden"
+                  disabled={uploading}
+                  onChange={(event) => void upload(event.target.files?.[0] ?? null)}
+                />
+              </label>
+            )}
+          </div>
         </div>
 
-        <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)}>
-            Cancel
-          </Button>
+        <DialogFooter className="flex-col sm:flex-row gap-2">
+          <Button variant="outline" onClick={() => onOpenChange(false)}>Close</Button>
+          {canVerify && (
+            <label className="flex items-center gap-2 text-xs text-muted-foreground">
+              <input type="checkbox" checked={finalize} onChange={(event) => setFinalize(event.target.checked)} />
+              Finalize
+            </label>
+          )}
           <Button
             className="bg-brand-600 hover:bg-brand-700"
             onClick={() => void submit()}
-            disabled={pending || !report.trim()}
+            disabled={pending || !findings.trim() || (finalize && isFinalized && amendReason.trim().length < 3)}
           >
-            {pending ? "Saving..." : "Save Report"}
+            {pending ? "Saving..." : finalize ? "Finalize & Print" : "Save Draft"}
           </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function RadiologyCatalogDialog({
+  open,
+  onOpenChange,
+  onChanged,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  onChanged: () => void;
+}) {
+  const { pushToast } = useAppStore();
+  const [exams, setExams] = useState<ImagingExamUi[]>([]);
+  const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [form, setForm] = useState({
+    code: "",
+    name: "",
+    modality: MODALITY_VALUES[0] as (typeof MODALITY_VALUES)[number],
+    bodyPart: "",
+    prepInstructions: "",
+    price: "",
+  });
+
+  useEffect(() => {
+    if (!open) return;
+    let active = true;
+    void listImagingExamsAction({ includeInactive: true }).then((result) => {
+      if (!active) return;
+      if (result.ok) setExams(result.exams);
+      else setError(result.error);
+    });
+    return () => {
+      active = false;
+    };
+  }, [open]);
+
+  const reload = async () => {
+    const result = await listImagingExamsAction({ includeInactive: true });
+    if (result.ok) setExams(result.exams);
+  };
+
+  const add = async () => {
+    if (saving) return;
+    setSaving(true);
+    setError("");
+    const result = await createImagingExamAction({
+      code: form.code,
+      name: form.name,
+      modality: form.modality,
+      bodyPart: form.bodyPart,
+      prepInstructions: form.prepInstructions,
+      priceMinor: form.price.trim() ? Math.round(Number(form.price) * 100) : 0,
+    });
+    setSaving(false);
+
+    if (!result.ok) {
+      setError(result.error);
+      return;
+    }
+
+    pushToast({ title: "Exam added", description: form.name, variant: "success" });
+    setForm({ code: "", name: "", modality: MODALITY_VALUES[0], bodyPart: "", prepInstructions: "", price: "" });
+    await reload();
+    onChanged();
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle>Exam Catalog</DialogTitle>
+          <DialogDescription>Modality, body part, preparation and price for imaging orders.</DialogDescription>
+        </DialogHeader>
+        {error && <p className="text-xs text-rose-700">{error}</p>}
+        <div className="grid sm:grid-cols-3 gap-2 rounded-lg border border-border p-3">
+          <Input placeholder="Code" value={form.code} onChange={(event) => setForm({ ...form, code: event.target.value })} className="h-9" />
+          <Input placeholder="Exam name" value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} className="h-9 sm:col-span-2" />
+          <select
+            value={form.modality}
+            onChange={(event) => setForm({ ...form, modality: event.target.value as (typeof MODALITY_VALUES)[number] })}
+            className="h-9 rounded-md border border-border bg-card px-2 text-sm"
+          >
+            {MODALITY_VALUES.map((value) => (
+              <option key={value} value={value}>{value}</option>
+            ))}
+          </select>
+          <Input placeholder="Body part" value={form.bodyPart} onChange={(event) => setForm({ ...form, bodyPart: event.target.value })} className="h-9" />
+          <Input placeholder="Price (major units)" value={form.price} onChange={(event) => setForm({ ...form, price: event.target.value })} className="h-9" />
+          <Input placeholder="Preparation instructions" value={form.prepInstructions} onChange={(event) => setForm({ ...form, prepInstructions: event.target.value })} className="h-9 sm:col-span-2" />
+          <Button size="sm" className="h-9 bg-brand-600 hover:bg-brand-700" disabled={saving || !form.code.trim() || !form.name.trim()} onClick={() => void add()}>
+            Add exam
+          </Button>
+        </div>
+        {exams.length === 0 ? (
+          <div className="divide-y divide-border/50">
+            <p className="py-6 text-center text-sm text-muted-foreground">No exams configured.</p>
+          </div>
+        ) : (
+          <div className="divide-y divide-border/50">
+            {exams.map((exam) => (
+              <div key={exam.id} className="py-2 flex items-center gap-2">
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm font-medium">{exam.name} <span className="text-[11px] font-mono text-muted-foreground">{exam.code}</span></p>
+                  <p className="text-[11px] text-muted-foreground">{exam.modality}{exam.bodyPart ? ` · ${exam.bodyPart}` : ""}{exam.prepInstructions ? ` · ${exam.prepInstructions}` : ""}</p>
+                </div>
+                <span className="text-xs tabular-nums text-muted-foreground">{(exam.priceMinor / 100).toFixed(2)}</span>
+                {!exam.isActive && <Badge variant="secondary" className="text-[10px]">Inactive</Badge>}
+              </div>
+            ))}
+          </div>
+        )}
+        <DialogFooter>
+          <Button variant="outline" onClick={() => onOpenChange(false)}>Close</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

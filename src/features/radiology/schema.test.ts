@@ -1,8 +1,11 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  imagingExamSchema,
+  radiologyCatalogOrderCreateSchema,
   radiologyOrderCreateSchema,
   radiologyOrderUpdateSchema,
+  radiologyReportSchema,
 } from "@/features/radiology/schema";
 
 const patientId = "11111111-1111-4111-8111-111111111111";
@@ -55,6 +58,67 @@ describe("radiologyOrderCreateSchema", () => {
       examName: "Scan",
       modality: "Ultrasound 3D",
       priority: "routine",
+    });
+
+    expect(result.success).toBe(false);
+  });
+});
+
+describe("radiologyCatalogOrderCreateSchema", () => {
+  it("accepts a catalog exam order", () => {
+    const parsed = radiologyCatalogOrderCreateSchema.parse({
+      patientId,
+      examId: orderId,
+      priority: "urgent",
+      clinicalNote: "  Rule out pneumonia  ",
+    });
+
+    expect(parsed.examId).toBe(orderId);
+    expect(parsed.clinicalNote).toBe("Rule out pneumonia");
+  });
+
+  it("rejects a missing exam", () => {
+    const result = radiologyCatalogOrderCreateSchema.safeParse({
+      patientId,
+      priority: "routine",
+    });
+
+    expect(result.success).toBe(false);
+  });
+});
+
+describe("radiologyReportSchema", () => {
+  it("requires findings", () => {
+    const result = radiologyReportSchema.safeParse({
+      orderId,
+      findings: "   ",
+      finalize: false,
+    });
+
+    expect(result.success).toBe(false);
+  });
+
+  it("accepts a finalized amendment with reason", () => {
+    const parsed = radiologyReportSchema.parse({
+      orderId,
+      findings: "No acute abnormality.",
+      impression: "Normal.",
+      finalize: true,
+      amendReason: "Corrected typo.",
+    });
+
+    expect(parsed.finalize).toBe(true);
+    expect(parsed.amendReason).toBe("Corrected typo.");
+  });
+});
+
+describe("imagingExamSchema", () => {
+  it("rejects a negative price", () => {
+    const result = imagingExamSchema.safeParse({
+      code: "CXR",
+      name: "Chest X-Ray",
+      modality: "X-Ray",
+      priceMinor: -1,
     });
 
     expect(result.success).toBe(false);

@@ -3,10 +3,15 @@
 import { revalidatePath } from "next/cache";
 
 import {
-  radiologyOrderCreateSchema,
+  imagingExamSchema,
+  radiologyCatalogOrderCreateSchema,
   radiologyOrderUpdateSchema,
+  radiologyReportSchema,
+  radiologyStartSchema,
 } from "@/features/radiology/schema";
 import type {
+  ImagingExamUi,
+  RadiologyAttachmentUi,
   RadiologyOrder,
   RadiologyPatient,
   RadiologyPriority,
@@ -57,11 +62,23 @@ export async function getRadiologySnapshotAction(): Promise<RadiologySnapshotRes
       providerName: row.provider_name,
       status: asStatus(row.status),
       priority: asPriority(row.priority),
+      examId: row.exam_id,
       examName: row.exam_name ?? row.clinical_note ?? "Imaging study",
       modality: row.modality ?? "Other",
       bodyPart: row.body_part ?? "",
+      prepInstructions: row.prep_instructions,
       clinicalNote: row.clinical_note ?? "",
       report: row.report,
+      reportFindings: row.report_findings,
+      reportImpression: row.report_impression,
+      reportVersion: row.report_version,
+      reportFinalizedAt: row.report_finalized_at,
+      scheduledAt: row.scheduled_at,
+      patientPrepared: row.patient_prepared,
+      performedBy: row.performed_by,
+      performedByName: row.performed_by_name,
+      performedAt: row.performed_at,
+      attachmentCount: row.attachment_count,
       createdAt: row.created_at,
       updatedAt: row.updated_at,
       version: row.version,
@@ -78,6 +95,10 @@ export async function getRadiologySnapshotAction(): Promise<RadiologySnapshotRes
       },
       canCreate: hasPermission(context, "imaging:create"),
       canUpdate: hasPermission(context, "imaging:update"),
+      canVerify: hasPermission(context, "imaging:print"),
+      canPrint: hasPermission(context, "imaging:print"),
+      canUpload: hasPermission(context, "imaging:update"),
+      canManageCatalog: hasPermission(context, "imaging:create"),
     };
   } catch {
     return { ok: false, error: NOT_AUTHORIZED };
@@ -117,39 +138,220 @@ export async function listRadiologyPatientsAction(): Promise<
   }
 }
 
-export async function createRadiologyOrderAction(input: unknown): Promise<ActionResult> {
+export async function listImagingExamsAction(input?: {
+  query?: string;
+  includeInactive?: boolean;
+}): Promise<
+  { ok: true; exams: ImagingExamUi[]; canManage: boolean } | { ok: false; error: string }
+> {
+  try {
+    const context = await requirePermission("imaging:read");
+    if (!context.hospitalId) {
+      return { ok: false, error: "No hospital is associated with this account." };
+    }
+
+    const supabase = await createSupabaseServerClient();
+    const { data, error } = await supabase.rpc("list_imaging_exams", {
+      p_query: input?.query?.trim() || undefined,
+      p_include_inactive: input?.includeInactive ?? false,
+    });
+
+    if (error) return { ok: false, error: "Could not load the exam catalog. Try again." };
+
+    return {
+      ok: true,
+      exams: (data ?? []).map((row) => ({
+        id: row.id,
+        code: row.code,
+        name: row.name,
+        modality: row.modality,
+        bodyPart: row.body_part,
+        prepInstructions: row.prep_instructions,
+        priceMinor: row.price_minor,
+        currency: row.currency,
+        isActive: row.is_active,
+      })),
+      canManage: hasPermission(context, "imaging:create"),
+    };
+  } catch {
+    return { ok: false, error: "You do not have permission to view the exam catalog." };
+  }
+}
+
+export async function createImagingExamAction(input: unknown): Promise<
+  { ok: true; examId: string } | { ok: false; error: string }
+> {
+  const parsed = imagingExamSchema.safeParse(input);
+  if (!parsed.success) {
+    return { ok: false, error: parsed.error.issues[0]?.message ?? "Check the exam details." };
+  }
+
+  try {
+    await requirePermission("imaging:create");
+    const supabase = await createSupabaseServerClient();
+    const { data, error } = await supabase.rpc("create_imaging_exam", {
+      p_code: parsed.data.code,
+      p_name: parsed.data.name,
+      p_modality: parsed.data.modality,
+      p_body_part: parsed.data.bodyPart ?? undefined,
+      p_prep_instructions: parsed.data.prepInstructions ?? undefined,
+      p_price_minor: parsed.data.priceMinor,
+    });
+
+    if (error || !data) {
+      return {
+        ok: false,
+        error:
+          error?.message === "exam_code_exists"
+            ? "An exam with this code already exists."
+            : "Could not add the exam. Try again.",
+      };
+    }
+
+    revalidateRadiology();
+    return { ok: true, examId: data };
+  } catch {
+    return { ok: false, error: "You do not have permission to manage the exam catalog." };
+  }
+}
+
+export async function updateImagingExamAction(input: {
+  examId: string;
+  name: string;
+  modality: string;
+  bodyPart?: string | null;
+  prepInstructions?: string | null;
+  priceMinor: number;
+  isActive: boolean;
+}): Promise<ActionResult> {
+  try {
+    await requirePermission("imaging:update");
+    const supabase = await createSupabaseServerClient();
+    const { data, error } = await supabase.rpc("update_imaging_exam", {
+      p_exam_id: input.examId,
+      p_name: input.name,
+      p_modality: input.modality,
+      p_body_part: input.bodyPart ?? "",
+      p_prep_instructions: input.prepInstructions ?? "",
+      p_price_minor: input.priceMinor,
+      p_is_active: input.isActive,
+    });
+
+    if (error || data !== true) {
+      return { ok: false, error: "Could not update the exam. Try again." };
+    }
+
+    revalidateRadiology();
+    return { ok: true };
+  } catch {
+    return { ok: false, error: "You do not have permission to manage the exam catalog." };
+  }
+}
+
+export async function createRadiologyOrderAction(input: unknown): Promise<
+  { ok: true; orderId: string } | { ok: false; error: string }
+> {
   try {
     const context = await requirePermission("imaging:create");
     if (!context.hospitalId) {
       return { ok: false, error: "No hospital is associated with this account." };
     }
 
-    const parsed = radiologyOrderCreateSchema.safeParse(input);
+    const parsed = radiologyCatalogOrderCreateSchema.safeParse(input);
     if (!parsed.success) {
       return { ok: false, error: parsed.error.issues[0]?.message ?? "Check the order details." };
     }
 
     const supabase = await createSupabaseServerClient();
-    const { error } = await supabase.from("orders").insert({
-      hospital_id: context.hospitalId,
-      patient_id: parsed.data.patientId,
-      kind: "radiology",
-      source: "walk_in",
-      ordered_by: context.userId,
-      status: "ordered",
-      priority: parsed.data.priority,
-      exam_name: parsed.data.examName,
-      modality: parsed.data.modality,
-      body_part: parsed.data.bodyPart,
-      clinical_note: parsed.data.clinicalNote,
+    const { data, error } = await supabase.rpc("create_radiology_order_catalog", {
+      p_patient_id: parsed.data.patientId,
+      p_provider_id: context.userId,
+      p_priority: parsed.data.priority,
+      p_clinical_note: parsed.data.clinicalNote ?? "",
+      p_exam_id: parsed.data.examId,
+      p_visit_id: parsed.data.visitId ?? undefined,
+      p_scheduled_at: parsed.data.scheduledAt ?? undefined,
     });
 
-    if (error) return { ok: false, error: "Could not create the imaging order. Try again." };
+    if (error || !data) return { ok: false, error: "Could not create the imaging order. Try again." };
+
+    revalidateRadiology();
+    return { ok: true, orderId: data };
+  } catch {
+    return { ok: false, error: NOT_AUTHORIZED };
+  }
+}
+
+export async function startRadiologyStudyAction(
+  input: unknown,
+): Promise<{ ok: true } | { ok: false; error: string; code?: "payment_required" }> {
+  const parsed = radiologyStartSchema.safeParse(input);
+  if (!parsed.success) {
+    return { ok: false, error: parsed.error.issues[0]?.message ?? "Check the study details." };
+  }
+
+  try {
+    await requirePermission("imaging:update");
+    const supabase = await createSupabaseServerClient();
+    const { data, error } = await supabase.rpc("start_radiology_study", {
+      p_order_id: parsed.data.orderId,
+      p_override_reason: parsed.data.overrideReason ?? undefined,
+    });
+
+    if (error || data !== true) {
+      if (error?.message === "payment_required") {
+        return {
+          ok: false,
+          error: "The study is unpaid. Collect payment first or record an override reason.",
+          code: "payment_required",
+        };
+      }
+      if (error?.message === "not_authorized") {
+        return { ok: false, error: "You do not have permission to release unpaid studies." };
+      }
+      return { ok: false, error: "Could not start the study. Try again." };
+    }
 
     revalidateRadiology();
     return { ok: true };
   } catch {
     return { ok: false, error: NOT_AUTHORIZED };
+  }
+}
+
+export async function saveRadiologyReportAction(input: unknown): Promise<
+  { ok: true; version: number } | { ok: false; error: string }
+> {
+  const parsed = radiologyReportSchema.safeParse(input);
+  if (!parsed.success) {
+    return { ok: false, error: parsed.error.issues[0]?.message ?? "Check the report." };
+  }
+
+  try {
+    await requirePermission(parsed.data.finalize ? "imaging:print" : "imaging:update");
+    const supabase = await createSupabaseServerClient();
+    const { data, error } = await supabase.rpc("save_radiology_report", {
+      p_order_id: parsed.data.orderId,
+      p_findings: parsed.data.findings,
+      p_impression: parsed.data.impression ?? undefined,
+      p_finalize: parsed.data.finalize,
+      p_amend_reason: parsed.data.amendReason ?? undefined,
+    });
+
+    if (error || data === null) {
+      const message =
+        error?.message === "amend_reason_required"
+          ? "Enter a reason for amending the finalized report."
+          : error?.message === "report_already_finalized"
+            ? "This report is finalized. Use amend with a reason."
+            : "Could not save the report. Try again.";
+      return { ok: false, error: message };
+    }
+
+    revalidateRadiology();
+    return { ok: true, version: data };
+  } catch {
+    return { ok: false, error: "You do not have permission to save imaging reports." };
   }
 }
 
@@ -165,25 +367,14 @@ export async function updateRadiologyOrderAction(input: unknown): Promise<Action
       return { ok: false, error: parsed.error.issues[0]?.message ?? "Check the update." };
     }
 
-    const updates: {
-      status?: string;
-      report?: string | null;
-      reported_by?: string;
-      reported_at?: string;
-    } = {};
-
-    if (parsed.data.status) updates.status = parsed.data.status;
-    if (parsed.data.report !== undefined) {
-      updates.report = parsed.data.report;
-      updates.reported_by = context.userId;
-      updates.reported_at = new Date().toISOString();
-      if (!parsed.data.status) updates.status = "completed";
+    if (!parsed.data.status) {
+      return { ok: false, error: "Choose a status." };
     }
 
     const supabase = await createSupabaseServerClient();
     const { data, error } = await supabase
       .from("orders")
-      .update(updates)
+      .update({ status: parsed.data.status })
       .eq("id", parsed.data.orderId)
       .eq("hospital_id", context.hospitalId)
       .eq("kind", "radiology")
@@ -197,6 +388,147 @@ export async function updateRadiologyOrderAction(input: unknown): Promise<Action
       return { ok: false, error: "This order was changed by someone else. Reload and try again." };
     }
 
+    revalidateRadiology();
+    return { ok: true };
+  } catch {
+    return { ok: false, error: NOT_AUTHORIZED };
+  }
+}
+
+const ATTACHMENT_TYPES: Record<string, string> = {
+  "application/pdf": "pdf",
+  "image/jpeg": "jpg",
+  "image/png": "png",
+  "image/webp": "webp",
+};
+
+function safeFileName(name: string): string {
+  const cleaned = name.replace(/[\\/\u0000-\u001f]/g, " ").trim().slice(0, 160);
+  return cleaned || "attachment";
+}
+
+export async function uploadRadiologyAttachmentAction(
+  formData: FormData,
+): Promise<ActionResult> {
+  try {
+    const context = await requirePermission("imaging:update");
+    if (!context.hospitalId) {
+      return { ok: false, error: "No hospital is associated with this account." };
+    }
+
+    const orderId = String(formData.get("orderId") ?? "");
+    const file = formData.get("file");
+    if (!orderId) return { ok: false, error: "Unknown imaging order." };
+    if (!(file instanceof File)) return { ok: false, error: "Choose a file to upload." };
+    if (!ATTACHMENT_TYPES[file.type]) {
+      return { ok: false, error: "Use a PDF, JPG, PNG or WebP file." };
+    }
+    if (file.size <= 0 || file.size > 10 * 1024 * 1024) {
+      return { ok: false, error: "Use a file smaller than 10 MB." };
+    }
+
+    const supabase = await createSupabaseServerClient();
+    const { data: order } = await supabase
+      .from("orders")
+      .select("id")
+      .eq("id", orderId)
+      .eq("hospital_id", context.hospitalId)
+      .eq("kind", "radiology")
+      .is("deleted_at", null)
+      .maybeSingle();
+
+    if (!order) return { ok: false, error: "Unknown imaging order." };
+
+    const storagePath = `${context.hospitalId}/radiology/${orderId}/${crypto.randomUUID()}.${ATTACHMENT_TYPES[file.type]}`;
+    const { error: uploadError } = await supabase.storage
+      .from("radiology-attachments")
+      .upload(storagePath, file, { contentType: file.type, upsert: false });
+
+    if (uploadError) return { ok: false, error: "Could not upload the attachment. Try again." };
+
+    const { error: insertError } = await supabase.from("radiology_attachments").insert({
+      hospital_id: context.hospitalId,
+      order_id: orderId,
+      file_name: safeFileName(file.name),
+      mime_type: file.type,
+      size_bytes: file.size,
+      storage_path: storagePath,
+      uploaded_by: context.userId,
+    });
+
+    if (insertError) {
+      await supabase.storage.from("radiology-attachments").remove([storagePath]);
+      return { ok: false, error: "Could not save the attachment. Try again." };
+    }
+
+    revalidateRadiology();
+    return { ok: true };
+  } catch {
+    return { ok: false, error: "You do not have permission to upload attachments." };
+  }
+}
+
+export async function listRadiologyAttachmentsAction(
+  orderId: string,
+): Promise<{ ok: true; attachments: RadiologyAttachmentUi[] } | { ok: false; error: string }> {
+  try {
+    const context = await requirePermission("imaging:read");
+    if (!context.hospitalId) {
+      return { ok: false, error: "No hospital is associated with this account." };
+    }
+
+    const supabase = await createSupabaseServerClient();
+    const { data, error } = await supabase
+      .from("radiology_attachments")
+      .select("id, file_name, mime_type, size_bytes, created_at")
+      .eq("order_id", orderId)
+      .eq("hospital_id", context.hospitalId)
+      .is("deleted_at", null)
+      .order("created_at", { ascending: false });
+
+    if (error) return { ok: false, error: "Could not load attachments. Try again." };
+
+    return {
+      ok: true,
+      attachments: (data ?? []).map((row) => ({
+        id: row.id,
+        fileName: row.file_name,
+        mimeType: row.mime_type,
+        sizeBytes: row.size_bytes,
+        createdAt: row.created_at,
+      })),
+    };
+  } catch {
+    return { ok: false, error: NOT_AUTHORIZED };
+  }
+}
+
+export async function deleteRadiologyAttachmentAction(attachmentId: string): Promise<ActionResult> {
+  try {
+    const context = await requirePermission("imaging:update");
+    if (!context.hospitalId) {
+      return { ok: false, error: "No hospital is associated with this account." };
+    }
+
+    const supabase = await createSupabaseServerClient();
+    const { data: attachment } = await supabase
+      .from("radiology_attachments")
+      .select("id, storage_path")
+      .eq("id", attachmentId)
+      .eq("hospital_id", context.hospitalId)
+      .maybeSingle();
+
+    if (!attachment) return { ok: false, error: "Unknown attachment." };
+
+    const { data, error } = await supabase.rpc("delete_radiology_attachment", {
+      p_attachment_id: attachmentId,
+    });
+
+    if (error || data !== true) {
+      return { ok: false, error: "Could not delete the attachment. Try again." };
+    }
+
+    await supabase.storage.from("radiology-attachments").remove([attachment.storage_path]);
     revalidateRadiology();
     return { ok: true };
   } catch {

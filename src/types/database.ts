@@ -653,6 +653,42 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"imaging_exams": {
+                  Row: {
+                    "body_part": string | null,"code": string,"created_at": string,"created_by": string | null,"currency": string,"deleted_at": string | null,"hospital_id": string,"id": string,"is_active": boolean,"modality": string,"name": string,"prep_instructions": string | null,"price_minor": number,"updated_at": string,"updated_by": string | null,"version": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "body_part"?: string | null,"code": string,"created_at"?: string,"created_by"?: string | null,"currency"?: string,"deleted_at"?: string | null,"hospital_id": string,"id"?: string,"is_active"?: boolean,"modality": string,"name": string,"prep_instructions"?: string | null,"price_minor"?: number,"updated_at"?: string,"updated_by"?: string | null,"version"?: number
+                  }
+                  Update: {
+                    "body_part"?: string | null,"code"?: string,"created_at"?: string,"created_by"?: string | null,"currency"?: string,"deleted_at"?: string | null,"hospital_id"?: string,"id"?: string,"is_active"?: boolean,"modality"?: string,"name"?: string,"prep_instructions"?: string | null,"price_minor"?: number,"updated_at"?: string,"updated_by"?: string | null,"version"?: number
+                  }
+                  Relationships: []
+                },"radiology_attachments": {
+                  Row: {
+                    "created_at": string,"created_by": string | null,"deleted_at": string | null,"file_name": string,"hospital_id": string,"id": string,"mime_type": string,"order_id": string,"size_bytes": number,"storage_path": string,"updated_at": string,"updated_by": string | null,"uploaded_by": string | null,"version": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"file_name": string,"hospital_id": string,"id"?: string,"mime_type": string,"order_id": string,"size_bytes": number,"storage_path": string,"updated_at"?: string,"updated_by"?: string | null,"uploaded_by"?: string | null,"version"?: number
+                  }
+                  Update: {
+                    "created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"file_name"?: string,"hospital_id"?: string,"id"?: string,"mime_type"?: string,"order_id"?: string,"size_bytes"?: number,"storage_path"?: string,"updated_at"?: string,"updated_by"?: string | null,"uploaded_by"?: string | null,"version"?: number
+                  }
+                  Relationships: []
+                },"radiology_reports": {
+                  Row: {
+                    "amended_reason": string | null,"created_at": string,"created_by": string | null,"finalized_at": string | null,"findings": string,"hospital_id": string,"id": string,"impression": string | null,"order_id": string,"radiologist_id": string | null,"version": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "amended_reason"?: string | null,"created_at"?: string,"created_by"?: string | null,"finalized_at"?: string | null,"findings": string,"hospital_id": string,"id"?: string,"impression"?: string | null,"order_id": string,"radiologist_id"?: string | null,"version": number
+                  }
+                  Update: {
+                    "amended_reason"?: string | null,"created_at"?: string,"created_by"?: string | null,"finalized_at"?: string | null,"findings"?: string,"hospital_id"?: string,"id"?: string,"impression"?: string | null,"order_id"?: string,"radiologist_id"?: string | null,"version"?: number
+                  }
+                  Relationships: []
                 },"invoices": {
                   Row: {
                     "created_at": string,"created_by": string | null,"currency": string,"deleted_at": string | null,"discount_minor": number,"discount_reason": string | null,"hospital_id": string,"id": string,"invoice_no": string,"issued_at": string | null,"patient_id": string | null,"source": string,"status": string,"subtotal_minor": number,"tax_minor": number,"total_minor": number,"updated_at": string,"updated_by": string | null,"version": number,"visit_id": string | null,"void_reason": string | null,"voided_at": string | null,"voided_by": string | null,"walk_in_customer_id": string | null
@@ -1031,14 +1067,14 @@ isOneToOne: false
                   ]
                 },"orders": {
                   Row: {
-                    "body_part": string | null,"cancel_reason": string | null,"clinical_note": string | null,"created_at": string,"created_by": string | null,"deleted_at": string | null,"destination_module": string | null,"exam_name": string | null,"external_ref": string | null,"hospital_id": string,"id": string,"kind": string,"modality": string | null,"ordered_by": string,"paper_ref": string | null,"patient_id": string,"priority": string,"report": string | null,"reported_at": string | null,"reported_by": string | null,"routing": string,"source": string,"status": string,"updated_at": string,"updated_by": string | null,"version": number,"visit_id": string | null
+                    "body_part": string | null,"cancel_reason": string | null,"clinical_note": string | null,"created_at": string,"created_by": string | null,"deleted_at": string | null,"destination_module": string | null,"exam_id": string | null,"exam_name": string | null,"external_ref": string | null,"hospital_id": string,"id": string,"kind": string,"modality": string | null,"ordered_by": string,"paper_ref": string | null,"patient_id": string,"patient_prepared": boolean,"performed_at": string | null,"performed_by": string | null,"prepared_at": string | null,"priority": string,"report": string | null,"report_finalized_at": string | null,"report_version": number,"reported_at": string | null,"reported_by": string | null,"routing": string,"scheduled_at": string | null,"source": string,"status": string,"updated_at": string,"updated_by": string | null,"version": number,"visit_id": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "body_part"?: string | null,"cancel_reason"?: string | null,"clinical_note"?: string | null,"created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"destination_module"?: string | null,"exam_name"?: string | null,"external_ref"?: string | null,"hospital_id": string,"id"?: string,"kind": string,"modality"?: string | null,"ordered_by": string,"paper_ref"?: string | null,"patient_id": string,"priority"?: string,"report"?: string | null,"reported_at"?: string | null,"reported_by"?: string | null,"routing"?: string,"source": string,"status": string,"updated_at"?: string,"updated_by"?: string | null,"version"?: number,"visit_id"?: string | null
+                    "body_part"?: string | null,"cancel_reason"?: string | null,"clinical_note"?: string | null,"created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"destination_module"?: string | null,"exam_id"?: string | null,"exam_name"?: string | null,"external_ref"?: string | null,"hospital_id": string,"id"?: string,"kind": string,"modality"?: string | null,"ordered_by": string,"paper_ref"?: string | null,"patient_id": string,"patient_prepared"?: boolean,"performed_at"?: string | null,"performed_by"?: string | null,"prepared_at"?: string | null,"priority"?: string,"report"?: string | null,"report_finalized_at"?: string | null,"report_version"?: number,"reported_at"?: string | null,"reported_by"?: string | null,"routing"?: string,"scheduled_at"?: string | null,"source": string,"status": string,"updated_at"?: string,"updated_by"?: string | null,"version"?: number,"visit_id"?: string | null
                   }
                   Update: {
-                    "body_part"?: string | null,"cancel_reason"?: string | null,"clinical_note"?: string | null,"created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"destination_module"?: string | null,"exam_name"?: string | null,"external_ref"?: string | null,"hospital_id"?: string,"id"?: string,"kind"?: string,"modality"?: string | null,"ordered_by"?: string,"paper_ref"?: string | null,"patient_id"?: string,"priority"?: string,"report"?: string | null,"reported_at"?: string | null,"reported_by"?: string | null,"routing"?: string,"source"?: string,"status"?: string,"updated_at"?: string,"updated_by"?: string | null,"version"?: number,"visit_id"?: string | null
+                    "body_part"?: string | null,"cancel_reason"?: string | null,"clinical_note"?: string | null,"created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"destination_module"?: string | null,"exam_id"?: string | null,"exam_name"?: string | null,"external_ref"?: string | null,"hospital_id"?: string,"id"?: string,"kind"?: string,"modality"?: string | null,"ordered_by"?: string,"paper_ref"?: string | null,"patient_id"?: string,"patient_prepared"?: boolean,"performed_at"?: string | null,"performed_by"?: string | null,"prepared_at"?: string | null,"priority"?: string,"report"?: string | null,"report_finalized_at"?: string | null,"report_version"?: number,"reported_at"?: string | null,"reported_by"?: string | null,"routing"?: string,"scheduled_at"?: string | null,"source"?: string,"status"?: string,"updated_at"?: string,"updated_by"?: string | null,"version"?: number,"visit_id"?: string | null
                   }
                   Relationships: [
                     {
@@ -2095,6 +2131,24 @@ isOneToOne: false
 "create_inventory_item":
 { Args: { "p_category": string,"p_description"?: string,"p_name": string,"p_reorder_level": number,"p_sku": string,"p_unit": string }; Returns: string
                            },
+"create_imaging_exam":
+{ Args: { "p_body_part"?: string,"p_code": string,"p_modality": string,"p_name": string,"p_prep_instructions"?: string,"p_price_minor"?: number }; Returns: string
+                           },
+"create_radiology_order_catalog":
+{ Args: { "p_clinical_note": string,"p_exam_id": string,"p_patient_id": string,"p_priority": string,"p_provider_id": string,"p_scheduled_at"?: string,"p_visit_id"?: string }; Returns: string
+                           },
+"delete_radiology_attachment":
+{ Args: { "p_attachment_id": string }; Returns: boolean
+                           },
+"save_radiology_report":
+{ Args: { "p_amend_reason"?: string,"p_findings": string,"p_finalize"?: boolean,"p_impression"?: string,"p_order_id": string }; Returns: number
+                           },
+"start_radiology_study":
+{ Args: { "p_order_id": string,"p_override_reason"?: string }; Returns: boolean
+                           },
+"update_imaging_exam":
+{ Args: { "p_body_part": string,"p_exam_id": string,"p_is_active": boolean,"p_modality": string,"p_name": string,"p_prep_instructions": string,"p_price_minor": number }; Returns: boolean
+                           },
 "create_invoice":
 { Args: { "p_currency"?: string,"p_lines"?: Json,"p_patient_id": string,"p_status"?: string,"p_tax_minor"?: number }; Returns: string
                            },
@@ -2306,9 +2360,14 @@ isOneToOne: false
               "full_name": string,"user_id": string
             }[]
                            },
+"list_imaging_exams":
+{ Args: { "p_include_inactive"?: boolean,"p_query"?: string }; Returns: {
+              "body_part": string | null,"code": string,"currency": string,"id": string,"is_active": boolean,"modality": string,"name": string,"prep_instructions": string | null,"price_minor": number
+            }[]
+                           },
 "list_radiology_orders":
 { Args: { "p_limit"?: number }; Returns: {
-              "body_part": string,"clinical_note": string,"created_at": string,"exam_name": string,"id": string,"modality": string,"ordered_by": string,"patient_id": string,"patient_mrn": string,"patient_name": string,"priority": string,"provider_name": string,"report": string,"status": string,"updated_at": string,"version": number
+              "attachment_count": number,"body_part": string | null,"clinical_note": string | null,"created_at": string,"exam_id": string | null,"exam_name": string | null,"id": string,"modality": string | null,"ordered_by": string,"patient_id": string,"patient_mrn": string,"patient_name": string,"patient_prepared": boolean,"performed_at": string | null,"performed_by": string | null,"performed_by_name": string | null,"prep_instructions": string | null,"priority": string,"provider_name": string,"report": string | null,"report_findings": string | null,"report_finalized_at": string | null,"report_impression": string | null,"report_version": number,"scheduled_at": string | null,"status": string,"updated_at": string,"version": number
             }[]
                            },
 "list_services":
