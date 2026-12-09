@@ -970,14 +970,28 @@ function VitalCard({
 
 function getVisitStatusInfo(status: OpdVisitStatus): { status: "success" | "warning" | "danger" | "info" | "neutral"; label: string } {
   switch (status) {
+    case "triage":
+      return { status: "info", label: "Triage" };
     case "consultation":
       return { status: "info", label: "In Consult" };
+    case "in_treatment":
+      return { status: "warning", label: "In Treatment" };
     case "vitals":
       return { status: "warning", label: "Vitals" };
     case "waiting":
       return { status: "neutral", label: "Waiting" };
     case "completed":
       return { status: "success", label: "Completed" };
+    case "finalized":
+      return { status: "success", label: "Finalized" };
+    case "cancelled":
+      return { status: "neutral", label: "Cancelled" };
+    case "no_show":
+      return { status: "danger", label: "No Show" };
+    case "admitted":
+      return { status: "info", label: "Admitted" };
+    case "discharged":
+      return { status: "success", label: "Discharged" };
   }
   return { status: "neutral", label: status };
 }

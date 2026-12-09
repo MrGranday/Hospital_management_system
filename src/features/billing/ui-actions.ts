@@ -9,6 +9,7 @@ import type {
   InvoiceLineUi,
   InvoiceStatus,
   InvoiceUi,
+  ServicePriceHistoryUi,
   ServiceUi,
   WalkInCustomerUi,
 } from "@/features/billing/billing-types";
@@ -1148,5 +1149,42 @@ export async function listPendingChargesForUi(input: { patientId: string; visitI
     return { ok: true as const, charges };
   } catch {
     return { ok: false as const, error: "You do not have permission to view charges." };
+  }
+}
+
+export async function listServicePriceHistoryForUi(input: { serviceId: string }) {
+  try {
+    const context = await requirePermission("billing:read");
+    if (!context.hospitalId) {
+      return { ok: false as const, error: "No hospital is associated with this account." };
+    }
+
+    const supabase = await createSupabaseServerClient();
+    const { data, error } = await supabase
+      .from("service_price_history")
+      .select("id, service_id, old_price_minor, new_price_minor, currency, reason, changed_by, changed_at")
+      .eq("hospital_id", context.hospitalId)
+      .eq("service_id", input.serviceId)
+      .order("changed_at", { ascending: false })
+      .limit(50);
+
+    if (error) {
+      return { ok: false as const, error: "Could not load price history. Try again." };
+    }
+
+    const history: ServicePriceHistoryUi[] = (data ?? []).map((row) => ({
+      id: row.id,
+      serviceId: row.service_id,
+      oldPriceMinor: row.old_price_minor,
+      newPriceMinor: row.new_price_minor,
+      currency: row.currency.trim(),
+      reason: row.reason,
+      changedBy: row.changed_by,
+      changedAt: row.changed_at,
+    }));
+
+    return { ok: true as const, history };
+  } catch {
+    return { ok: false as const, error: "You do not have permission to view price history." };
   }
 }

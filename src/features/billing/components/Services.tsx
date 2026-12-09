@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Pencil, Plus, Search, Tags } from "lucide-react";
+import { Pencil, Plus, Search, Tags, History } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -19,9 +19,11 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
-import type { ServiceUi } from "@/features/billing/billing-types";
-import { createServiceForUi, listServicesForUi, updateServiceForUi } from "@/features/billing/ui-actions";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import type { ServiceUi, ServicePriceHistoryUi } from "@/features/billing/billing-types";
+import { createServiceForUi, listServicePriceHistoryForUi, listServicesForUi, updateServiceForUi } from "@/features/billing/ui-actions";
 import { formatMoney, minorUnitsPerMajor } from "@/lib/money";
+import { useAppStore } from "@/store/app-store";
 
 const CATEGORY_OPTIONS = [
   { value: "consultation", label: "Consultation" },
@@ -47,7 +49,7 @@ type ServiceForm = {
   isTaxable: boolean;
 };
 
-const EMPTY_FORM: ServiceForm = {
+const getDefaultForm = (currency: string): ServiceForm => ({
   id: null,
   version: 0,
   code: "",
@@ -56,12 +58,13 @@ const EMPTY_FORM: ServiceForm = {
   department: "",
   category: "consultation",
   price: "0",
-  currency: "AFN",
+  currency,
   isActive: true,
   isTaxable: false,
-};
+});
 
 export default function Services() {
+  const currency = useAppStore((s) => s.currency);
   const [services, setServices] = useState<ServiceUi[]>([]);
   const [query, setQuery] = useState("");
   const [includeInactive, setIncludeInactive] = useState(false);
@@ -70,9 +73,13 @@ export default function Services() {
   const [canCreate, setCanCreate] = useState(false);
   const [canUpdate, setCanUpdate] = useState(false);
   const [dialogOpen, setDialogOpen] = useState(false);
-  const [form, setForm] = useState<ServiceForm>(EMPTY_FORM);
+  const [form, setForm] = useState<ServiceForm>(getDefaultForm(currency));
   const [formError, setFormError] = useState("");
   const [saving, setSaving] = useState(false);
+  const [historyDialogOpen, setHistoryDialogOpen] = useState(false);
+  const [selectedServiceForHistory, setSelectedServiceForHistory] = useState<ServiceUi | null>(null);
+  const [priceHistory, setPriceHistory] = useState<ServicePriceHistoryUi[]>([]);
+  const [historyLoading, setHistoryLoading] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -104,9 +111,20 @@ export default function Services() {
   }, [services]);
 
   const openCreate = () => {
-    setForm(EMPTY_FORM);
+    setForm(getDefaultForm(currency));
     setFormError("");
     setDialogOpen(true);
+  };
+
+  const openHistory = async (service: ServiceUi) => {
+    setSelectedServiceForHistory(service);
+    setHistoryLoading(true);
+    const result = await listServicePriceHistoryForUi({ serviceId: service.id });
+    if (result.ok) {
+      setPriceHistory(result.history);
+    }
+    setHistoryLoading(false);
+    setHistoryDialogOpen(true);
   };
 
   const openEdit = (service: ServiceUi) => {
@@ -273,12 +291,18 @@ export default function Services() {
                         </div>
                       </td>
                       <td className="py-3 text-right">
-                        {canUpdate && (
-                          <Button variant="ghost" size="sm" onClick={() => openEdit(service)} className="gap-1.5">
-                            <Pencil className="size-3.5" />
-                            Edit
+                        <div className="flex items-center justify-end gap-1.5">
+                          {canUpdate && (
+                            <Button variant="ghost" size="sm" onClick={() => openEdit(service)} className="gap-1.5">
+                              <Pencil className="size-3.5" />
+                              Edit
+                            </Button>
+                          )}
+                          <Button variant="ghost" size="sm" onClick={() => openHistory(service)} className="gap-1.5">
+                            <History className="size-3.5" />
+                            History
                           </Button>
-                        )}
+                        </div>
                       </td>
                     </tr>
                   ))}
@@ -288,6 +312,69 @@ export default function Services() {
           )}
         </CardContent>
       </Card>
+
+      <Dialog open={historyDialogOpen} onOpenChange={setHistoryDialogOpen}>
+        <DialogContent className="sm:max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>Price History</DialogTitle>
+            <DialogDescription>
+              {selectedServiceForHistory
+                ? `Price changes for ${selectedServiceForHistory.name} (${selectedServiceForHistory.code})`
+                : "Select a service to view price history"}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="py-2">
+            {historyLoading ? (
+              <p className="text-sm text-muted-foreground py-10 text-center">Loading price history...</p>
+            ) : priceHistory.length === 0 ? (
+              <div className="text-center py-12">
+                <History className="size-10 mx-auto text-muted-foreground/50" />
+                <p className="font-medium mt-3">No price history</p>
+                <p className="text-sm text-muted-foreground mt-1">
+                  Price history will appear when the service price is changed.
+                </p>
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="border-b border-border text-left text-xs uppercase tracking-wide text-muted-foreground">
+                      <th className="py-3 pr-4 font-medium">Date</th>
+                      <th className="py-3 pr-4 font-medium text-right">Old Price</th>
+                      <th className="py-3 pr-4 font-medium text-right">New Price</th>
+                      <th className="py-3 pr-4 font-medium">Changed By</th>
+                      <th className="py-3 pr-4 font-medium">Reason</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {priceHistory.map((entry) => (
+                      <tr key={entry.id} className="border-b border-border/60 last:border-0">
+                        <td className="py-3 pr-4">
+                          <p className="text-xs text-muted-foreground">{new Date(entry.changedAt).toLocaleDateString()}</p>
+                          <p className="text-xs text-muted-foreground">{new Date(entry.changedAt).toLocaleTimeString()}</p>
+                        </td>
+                        <td className="py-3 pr-4 text-right font-medium">
+                          {formatMoney({ amountMinor: entry.oldPriceMinor, currency: entry.currency })}
+                        </td>
+                        <td className="py-3 pr-4 text-right font-semibold text-brand-600">
+                          {formatMoney({ amountMinor: entry.newPriceMinor, currency: entry.currency })}
+                        </td>
+                        <td className="py-3 pr-4 text-muted-foreground">{entry.changedBy ?? "—"}</td>
+                        <td className="py-3 pr-4 text-muted-foreground">{entry.reason ?? "—"}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setHistoryDialogOpen(false)}>
+              Close
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
         <DialogContent className="sm:max-w-lg">
