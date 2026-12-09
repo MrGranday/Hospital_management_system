@@ -110,3 +110,14 @@ export type ChargeUi = {
   visitId: string | null;
   createdAt: string;
 };
+
+export type ServicePriceHistoryUi = {
+  id: string;
+  serviceId: string;
+  oldPriceMinor: number;
+  newPriceMinor: number;
+  currency: string;
+  reason: string | null;
+  changedBy: string | null;
+  changedAt: string;
+};

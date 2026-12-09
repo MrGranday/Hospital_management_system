@@ -10,6 +10,7 @@ export {
   listCashierInvoicesForUi,
   listInvoicesForUi,
   listPendingChargesForUi,
+  listServicePriceHistoryForUi,
   listServicesForUi,
   recordPaymentForUi,
   recordSplitPaymentForUi,
@@ -23,6 +24,7 @@ export type {
   ChargeUi,
   InvoiceStatus,
   InvoiceUi,
+  ServicePriceHistoryUi,
   ServiceUi,
   WalkInCustomerUi,
 } from "./billing-types";
