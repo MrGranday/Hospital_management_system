@@ -1,4 +1,4 @@
-export type OpdVisitStatus = "waiting" | "vitals" | "consultation" | "completed";
+export type OpdVisitStatus = "waiting" | "vitals" | "triage" | "consultation" | "in_treatment" | "completed" | "finalized" | "cancelled" | "no_show" | "admitted" | "discharged";
 
 export type OpdVitals = {
   bp: string;
