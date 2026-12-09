@@ -69,9 +69,6 @@ const Reports = dynamic(moduleLoaders.reports, {
 const Settings = dynamic(moduleLoaders.settings, {
   loading: () => <ModuleSkeleton kind="settings" />,
 });
-const BloodBank = dynamic(moduleLoaders["blood-bank"], {
-  loading: () => <ModuleSkeleton kind="lab" />,
-});
 const ActivityLog = dynamic(moduleLoaders["activity-log"], {
   loading: () => <ModuleSkeleton kind="activity-log" />,
 });
@@ -131,6 +128,8 @@ export type HomeSession = {
   role: string;
   modules: string[];
   permissions: string[];
+  currency: string;
+  taxRate: number;
 };
 
 export default function HomeClient({
@@ -145,6 +144,8 @@ export default function HomeClient({
   dashboard: DashboardOverview | null;
 }) {
   const setSessionUser = useAppStore((state) => state.setSessionUser);
+  const setCurrency = useAppStore((state) => state.setCurrency);
+  const setTaxRate = useAppStore((state) => state.setTaxRate);
   const storePage = useAppStore((state) => state.currentPage);
   const pageInitialized = useAppStore((state) => state.pageInitialized);
   useRealPatients(canReadPatients);
@@ -157,7 +158,9 @@ export default function HomeClient({
       roleLabel: roleLabelFromKey(session.role),
       email: session.username ? toLoginUsername(session.username) : "",
     });
-  }, [session, setSessionUser]);
+    setCurrency(session.currency);
+    setTaxRate(session.taxRate);
+  }, [session, setSessionUser, setCurrency, setTaxRate]);
 
   useEffect(() => {
     const candidates: Array<{ page: PageKey; perm?: string; mod?: string }> = [
@@ -252,8 +255,6 @@ function PageRouter({
       return <Reports />;
     case "purchases":
       return <Inventory />;
-    case "blood-bank":
-      return <BloodBank />;
     case "suppliers":
       return <Inventory />;
     case "activity-log":
@@ -270,18 +271,6 @@ function PageRouter({
       );
     case "settings":
       return <Settings />;
-    case "insurance":
-      return (
-        <div className="space-y-6">
-          <div>
-            <h1 className="text-2xl font-bold tracking-tight text-foreground capitalize">{page.replace("-", " ")}</h1>
-            <p className="text-sm text-muted-foreground mt-1">This module is reserved for future expansion.</p>
-          </div>
-          <div className="rounded-xl border border-dashed border-border p-12 text-center">
-            <p className="text-sm text-muted-foreground">Coming soon — this module will be available in a future release.</p>
-          </div>
-        </div>
-      );
     default:
       return <Dashboard data={dashboard} />;
   }

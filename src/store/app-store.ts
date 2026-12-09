@@ -17,15 +17,12 @@
 import { create } from "zustand";
 import type { User, Role, Patient, Appointment, Medicine } from "@/types/domain";
 import {
-  BLOOD_COMPONENTS as BLOOD_COMPONENTS_INFO,
-  BLOOD_COMPATIBILITY as BLOOD_COMPATIBILITY_MAP,
   DEFAULT_HOSPITAL_PROFILE,
-  type Supplier, type BloodBag, type BloodDonor, type BloodType, type BloodComponent,
-  type HospitalProfile,
+  type Supplier, type HospitalProfile,
 } from "@/types/domain";
 
 // Re-export types that consumers need
-export type { Supplier, BloodBag, BloodDonor, BloodType, BloodComponent, HospitalProfile };
+export type { Supplier, HospitalProfile };
 import { can as rbacCan, toExtendedRole, type ExtendedRole, type Module, type Action } from "@/lib/rbac";
 import { ThemePrefs, DEFAULT_THEME } from "@/lib/theme";
 import { readLS, writeLS } from "@/lib/storage";
@@ -33,7 +30,7 @@ import { readLS, writeLS } from "@/lib/storage";
 export type PageKey =
   | "dashboard" | "patients" | "appointments" | "opd" | "emergency" | "ipd" | "emr"
   | "nursing" | "billing" | "cashier" | "pharmacy" | "lab" | "radiology" | "inventory"
-  | "blood-bank" | "insurance" | "finance" | "hr" | "reports"
+  | "finance" | "hr" | "reports"
   | "settings" | "activity-log" | "services"
   | "roles" | "staff" | "purchases" | "suppliers";
 
@@ -42,8 +39,7 @@ export type ModalType =
   | "newPatient" | "newInvoice" | "newAppointment" | "newLabOrder" | "newExpense"
   | "admitPatient" | "newStaff" | "newNote"
   | "collectPayment" | "newInventoryItem" | "newImagingOrder" | "viewLabResult"
-  | "receiveGoods" | "newPurchaseReturn" | "newSupplier" | "newBloodDonation"
-  | "newDonor" | "newTransfusion" | "editUser" | "editPermissions"
+  | "receiveGoods" | "newPurchaseReturn" | "newSupplier" | "editUser" | "editPermissions"
   | "adjustStock";
 
 export type ToastVariant = "success" | "warning" | "info" | "danger";
@@ -56,7 +52,7 @@ export type ActivityCategory =
   | "auth" | "patient" | "appointment" | "pharmacy" | "inventory"
   | "purchase" | "purchase_return" | "supplier" | "lab" | "radiology"
   | "billing" | "payment" | "user" | "role" | "permission"
-  | "system" | "blood_bank" | "nursing" | "ipd" | "emr" | "settings"
+  | "system" | "nursing" | "ipd" | "emr" | "settings"
   | "finance" | "clinical" | "hr" | "opd";
 
 export interface ActivityEntry {
@@ -198,30 +194,6 @@ export interface MedicineBatch {
   receivedDate: string;
   poNumber?: string;
   supplierId?: string;
-}
-
-// ============================================================================
-// BLOOD BANK TRANSFUSIONS
-// ============================================================================
-export interface BloodTransfusion {
-  id: string;
-  number: string;
-  patientId: string;
-  patientName: string;
-  mrn: string;
-  patientBloodType: BloodType;
-  requiredBloodType: BloodType;
-  component: BloodComponent;
-  units: number; // bag count
-  bagIds: string[];
-  orderedBy: string;
-  performedBy: string;
-  crossMatchedBy: string;
-  crossMatchResult: "compatible" | "incompatible";
-  date: string;
-  status: "pending" | "cross_matched" | "in_progress" | "completed" | "cancelled" | "reaction";
-  notes?: string;
-  reactions?: string;
 }
 
 // ============================================================================
@@ -393,6 +365,10 @@ interface AppState {
   setSecurity: (partial: Partial<SecuritySettings>) => void;
   notifications: NotificationSettings;
   setNotifications: (partial: Partial<NotificationSettings>) => void;
+  currency: string;
+  taxRate: number;
+  setCurrency: (currency: string) => void;
+  setTaxRate: (taxRate: number) => void;
 
   // ===== Users (extended) =====
   users: SystemUserRecord[];
@@ -504,25 +480,6 @@ interface AppState {
   dispenseMedicine: (medicineId: string, qty: number) => boolean;
   adjustMedicineStock: (medicineId: string, newQty: number, reason: string) => void;
   expireBatches: () => void; // mark batches past expiry as expired / 0 qty
-
-  // ===== Blood Bank =====
-  bloodBags: BloodBag[];
-  bloodDonors: BloodDonor[];
-  bloodTransfusions: BloodTransfusion[];
-  addBloodDonor: (d: Omit<BloodDonor, "id" | "totalDonations" | "status" | "avatarColor"> & Partial<Pick<BloodDonor, "totalDonations" | "status" | "avatarColor">>) => void;
-  updateBloodDonor: (id: string, patch: Partial<BloodDonor>) => void;
-  recordDonation: (input: {
-    donorId: string; bloodType: BloodType; component: BloodComponent;
-    volume: number; location: string; notes?: string;
-  }) => BloodBag | null;
-  discardBloodBag: (id: string, reason: string) => void;
-  createTransfusion: (input: {
-    patientId: string; patientBloodType: BloodType; requiredBloodType: BloodType;
-    component: BloodComponent; units: number; bagIds: string[];
-    orderedBy: string; performedBy: string; crossMatchedBy: string;
-    notes?: string;
-  }) => BloodTransfusion | null;
-  updateTransfusionStatus: (id: string, status: BloodTransfusion["status"], reactions?: string) => void;
 }
 
 // ============================================================================
@@ -700,6 +657,10 @@ export const useAppStore = create<AppState>((set, get) => ({
     set((s) => ({ notifications: { ...s.notifications, ...partial } }));
     get().logActivity({ action: "Updated notification preferences", category: "settings", module: "settings", details: `Updated: ${Object.keys(partial).join(", ")}`, success: true });
   },
+  currency: "AFN",
+  taxRate: 0,
+  setCurrency: (currency) => set({ currency }),
+  setTaxRate: (taxRate) => set({ taxRate }),
 
   // ===== Users =====
   users: [],
@@ -1370,161 +1331,12 @@ export const useAppStore = create<AppState>((set, get) => ({
     const today = new Date().toISOString().slice(0, 10);
     set((s) => ({
       medicineBatches: s.medicineBatches.map((b) => b.expiryDate < today && b.currentQty > 0 ? { ...b, currentQty: 0 } : b),
-      bloodBags: s.bloodBags.map((b) => b.expiryDate < today && b.status === "available" ? { ...b, status: "expired" } : b),
     }));
     const stock: Record<string, number> = {};
     for (const b of get().medicineBatches) {
       stock[b.medicineId] = (stock[b.medicineId] ?? 0) + b.currentQty;
     }
     set({ medicineStock: stock });
-  },
-
-  // ===== Blood Bank =====
-  bloodBags: [],
-  bloodDonors: [],
-  bloodTransfusions: [],
-  addBloodDonor: (d) => {
-    if (!get().can("blood_bank", "create")) {
-      get().pushToast({ title: "Access denied", variant: "danger" });
-      return;
-    }
-    donorSeq++;
-    const newD: BloodDonor = {
-      ...d,
-      id: uid("bd"),
-      totalDonations: d.totalDonations ?? 0,
-      status: d.status ?? "eligible",
-      avatarColor: d.avatarColor ?? AVATAR_COLORS[donorSeq % AVATAR_COLORS.length]!,
-    };
-    set((s) => ({ bloodDonors: [newD, ...s.bloodDonors] }));
-    get().logActivity({ action: "Registered blood donor", category: "blood_bank", module: "blood_bank", targetRecordId: newD.id, targetRecordType: "BloodDonor", details: `${newD.name} (${newD.bloodType})`, success: true });
-    get().pushToast({ title: "Donor registered", description: newD.name, variant: "success" });
-  },
-  updateBloodDonor: (id, patch) => {
-    set((s) => ({ bloodDonors: s.bloodDonors.map((d) => d.id === id ? { ...d, ...patch } : d) }));
-    const d = get().bloodDonors.find((x) => x.id === id);
-    get().logActivity({ action: "Updated donor", category: "blood_bank", module: "blood_bank", targetRecordId: id, targetRecordType: "BloodDonor", details: `${d?.name}: ${Object.keys(patch).join(", ")}`, success: true });
-  },
-  recordDonation: (input) => {
-    if (!get().can("blood_bank", "create")) {
-      get().pushToast({ title: "Access denied", variant: "danger" });
-      return null;
-    }
-    const donor = get().bloodDonors.find((d) => d.id === input.donorId);
-    if (!donor) {
-      get().pushToast({ title: "Donor not found", variant: "danger" });
-      return null;
-    }
-    if (donor.status !== "eligible") {
-      get().pushToast({ title: "Donor not eligible", description: `Status: ${donor.status}. ${donor.notes ?? ""}`, variant: "danger" });
-      return null;
-    }
-    if (donor.bloodType !== input.bloodType) {
-      get().pushToast({ title: "Blood type mismatch", description: `Donor is ${donor.bloodType}, not ${input.bloodType}`, variant: "danger" });
-      return null;
-    }
-    bagSeq++;
-    const today = new Date().toISOString().slice(0, 10);
-    const compInfo = BLOOD_COMPONENTS_INFO.find((c) => c.key === input.component) ?? {
-      shelfLife: 35,
-      label: input.component,
-      unit: "ml",
-    };
-    const expiry = new Date();
-    expiry.setDate(expiry.getDate() + compInfo.shelfLife);
-    const bag: BloodBag = {
-      id: uid("bb"),
-      bagId: `BBG-2026-${String(1017 + bagSeq).padStart(4, "0")}`,
-      bloodType: input.bloodType,
-      component: input.component,
-      volume: input.volume,
-      donorId: donor.id,
-      donorName: donor.name,
-      donationDate: today,
-      expiryDate: expiry.toISOString().slice(0, 10),
-      batchNo: `BBT-${today.replace(/-/g, "")}-${String(bagSeq).padStart(3, "0")}`,
-      location: input.location,
-      status: "available",
-      notes: input.notes,
-    };
-    set((s) => ({
-      bloodBags: [bag, ...s.bloodBags],
-      bloodDonors: s.bloodDonors.map((d) => d.id === donor.id ? {
-        ...d,
-        lastDonationDate: today,
-        totalDonations: d.totalDonations + 1,
-      } : d),
-    }));
-    get().logActivity({ action: "Recorded blood donation", category: "blood_bank", module: "blood_bank", targetRecordId: bag.id, targetRecordType: "BloodBag", details: `${bag.bagId} — ${donor.name} (${input.bloodType}, ${compInfo.label})`, success: true });
-    get().pushToast({ title: "Donation recorded", description: `${bag.bagId} added to inventory`, variant: "success" });
-    return bag;
-  },
-  discardBloodBag: (id, reason) => {
-    if (!get().can("blood_bank", "adjust")) return;
-    set((s) => ({ bloodBags: s.bloodBags.map((b) => b.id === id ? { ...b, status: "discarded", notes: reason } : b) }));
-    const b = get().bloodBags.find((x) => x.id === id);
-    get().logActivity({ action: "Discarded blood bag", category: "blood_bank", module: "blood_bank", targetRecordId: id, targetRecordType: "BloodBag", details: `${b?.bagId} discarded — ${reason}`, success: true });
-    get().pushToast({ title: "Bag discarded", description: b?.bagId, variant: "warning" });
-  },
-  createTransfusion: (input) => {
-    if (!get().can("blood_bank", "create")) {
-      get().pushToast({ title: "Access denied", variant: "danger" });
-      return null;
-    }
-    // Validate compatibility
-    const compatible = BLOOD_COMPATIBILITY_MAP[input.requiredBloodType];
-    if (!compatible?.includes(input.patientBloodType)) {
-      get().pushToast({ title: "Incompatible transfusion", description: `Donor ${input.requiredBloodType} → recipient ${input.patientBloodType} not allowed`, variant: "danger" });
-      get().logActivity({ action: "Transfusion blocked (incompatible)", category: "blood_bank", module: "blood_bank", details: `Attempted ${input.requiredBloodType} → ${input.patientBloodType}`, success: false });
-      return null;
-    }
-    // Validate bag availability
-    const bags = get().bloodBags.filter((b) => input.bagIds.includes(b.id));
-    if (bags.length !== input.bagIds.length) {
-      get().pushToast({ title: "Bag not found", variant: "danger" });
-      return null;
-    }
-    if (bags.some((b) => b.status !== "available")) {
-      get().pushToast({ title: "Bag not available", description: "One or more bags are not available.", variant: "danger" });
-      return null;
-    }
-    if (bags.some((b) => b.bloodType !== input.requiredBloodType)) {
-      get().pushToast({ title: "Blood type mismatch", description: "Selected bag does not match required type.", variant: "danger" });
-      return null;
-    }
-    txSeq++;
-    const patient = (get().realPatients ?? get().livePatients).find((p) => p.id === input.patientId);
-    const tx: BloodTransfusion = {
-      id: uid("tx"),
-      number: `TX-2026-${String(1001 + txSeq).padStart(4, "0")}`,
-      patientId: input.patientId,
-      patientName: patient?.name ?? "Unknown",
-      mrn: patient?.mrn ?? "N/A",
-      patientBloodType: input.patientBloodType,
-      requiredBloodType: input.requiredBloodType,
-      component: input.component,
-      units: input.units,
-      bagIds: input.bagIds,
-      orderedBy: input.orderedBy,
-      performedBy: input.performedBy,
-      crossMatchedBy: input.crossMatchedBy,
-      crossMatchResult: "compatible",
-      date: new Date().toISOString(),
-      status: "in_progress",
-      notes: input.notes,
-    };
-    set((s) => ({
-      bloodTransfusions: [tx, ...s.bloodTransfusions],
-      bloodBags: s.bloodBags.map((b) => input.bagIds.includes(b.id) ? { ...b, status: "transfused" } : b),
-    }));
-    get().logActivity({ action: "Created blood transfusion", category: "blood_bank", module: "blood_bank", targetRecordId: tx.id, targetRecordType: "Transfusion", details: `${tx.number} — ${tx.patientName} (${tx.units} units ${tx.requiredBloodType})`, success: true });
-    get().pushToast({ title: "Transfusion recorded", description: tx.number, variant: "success" });
-    return tx;
-  },
-  updateTransfusionStatus: (id, status, reactions) => {
-    set((s) => ({ bloodTransfusions: s.bloodTransfusions.map((t) => t.id === id ? { ...t, status, reactions: reactions ?? t.reactions } : t) }));
-    const t = get().bloodTransfusions.find((x) => x.id === id);
-    get().logActivity({ action: `Transfusion ${status}`, category: "blood_bank", module: "blood_bank", targetRecordId: id, targetRecordType: "Transfusion", details: `${t?.number} now ${status}${reactions ? ` — reactions: ${reactions}` : ""}`, success: true });
   },
 }));
 

@@ -6,6 +6,7 @@ import { isMfaSatisfied } from "@/lib/auth/mfa";
 import { getAuthContext } from "@/server/auth/session";
 import { hasPermission } from "@/server/auth/require-permission";
 import { getDashboardOverview } from "@/server/dashboard/overview";
+import { getCurrency, getTaxRate } from "@/server/hospital-settings";
 
 export const dynamic = "force-dynamic";
 
@@ -22,7 +23,11 @@ export default async function AppModulePage({
 
   const { slug } = await params;
   const initialPage = pageFromSlug(slug);
-  const dashboard = await getDashboardOverview();
+  const [dashboard, currency, taxRate] = await Promise.all([
+    getDashboardOverview(),
+    getCurrency(),
+    getTaxRate(),
+  ]);
 
   return (
     <HomeClient
@@ -33,6 +38,8 @@ export default async function AppModulePage({
         role: context.role,
         modules: [...context.modules],
         permissions: [...context.permissions],
+        currency,
+        taxRate,
       }}
       initialPage={initialPage}
       canReadPatients={hasPermission(context, "patients:read")}
