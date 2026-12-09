@@ -92,12 +92,17 @@ export interface PrintableReceipt {
   paymentMethod: string;
   items: { name: string; qty: number; price: number }[];
   total: number;
+  currency?: string;
+  taxRate?: number;
 }
 
 export function printReceipt(sale: PrintableReceipt) {
+  const currency = sale.currency || "AFN";
+  const taxRate = sale.taxRate ?? 0;
   const subtotal = sale.items.reduce((s, i) => s + i.price * i.qty, 0);
   const tax = sale.total - subtotal;
-  const body = `<table><thead><tr><th>Item</th><th class="text-right">Qty</th><th class="text-right">Price</th><th class="text-right">Total</th></tr></thead><tbody>${sale.items.map(i => `<tr><td>${i.name}</td><td class="text-right">${i.qty}</td><td class="text-right">$${i.price.toFixed(2)}</td><td class="text-right">$${(i.price * i.qty).toFixed(2)}</td></tr>`).join("")}</tbody></table><div class="total-section"><div class="row"><span>Subtotal</span><span>$${subtotal.toFixed(2)}</span></div><div class="row"><span>Tax (8%)</span><span>$${tax.toFixed(2)}</span></div><div class="row grand"><span>Total</span><span>$${sale.total.toFixed(2)}</span></div></div>`;
+  const formatCurrency = (amount: number) => `${currency} ${amount.toFixed(2)}`;
+  const body = `<table><thead><tr><th>Item</th><th class="text-right">Qty</th><th class="text-right">Price</th><th class="text-right">Total</th></tr></thead><tbody>${sale.items.map(i => `<tr><td>${i.name}</td><td class="text-right">${i.qty}</td><td class="text-right">${formatCurrency(i.price)}</td><td class="text-right">${formatCurrency(i.price * i.qty)}</td></tr>`).join("")}</tbody></table><div class="total-section"><div class="row"><span>Subtotal</span><span>${formatCurrency(subtotal)}</span></div><div class="row"><span>Tax (${Math.round(taxRate * 100)}%)</span><span>${formatCurrency(tax)}</span></div><div class="row grand"><span>Total</span><span>${formatCurrency(sale.total)}</span></div></div>`;
   printDoc({ title: `Receipt ${sale.invoice}`, docType: "Receipt", docNum: sale.invoice, patient: sale.customer, mrn: "N/A", date: sale.time, body });
 }
 

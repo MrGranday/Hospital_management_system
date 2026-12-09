@@ -162,7 +162,7 @@ function useAllPatients(): Patient[] {
 
 // === POS Modal ===
 function POSModal({ onClose }: { onClose: () => void }) {
-  const { closeModal, pushToast, logActivity, addSale, medicineStock } = useAppStore();
+  const { closeModal, pushToast, logActivity, addSale, medicineStock, currency, taxRate } = useAppStore();
   const [search, setSearch] = useState("");
   const [cart, setCart] = useState<Record<string, number>>({});
   const [customer, setCustomer] = useState("");
@@ -179,7 +179,7 @@ function POSModal({ onClose }: { onClose: () => void }) {
   }).filter(Boolean) as any[], [cart]);
 
   const subtotal = cartItems.reduce((s, i) => s + i.qty * i.price, 0);
-  const tax = subtotal * 0.08;
+  const tax = subtotal * taxRate;
   const total = subtotal + tax;
 
   const handleSubmit = () => {
@@ -197,7 +197,7 @@ function POSModal({ onClose }: { onClose: () => void }) {
     const saleRecord = addSale({ customer: cust, items: cartItems, subtotal, tax, total, paymentMethod: payment });
     logActivity({ action: "Completed pharmacy sale", category: "pharmacy", details: `${saleRecord.number} · ${cartItems.length} items · ${money(total)} via ${payment} — ${cust}` });
     pushToast({ title: "Sale Completed ✓", description: `${saleRecord.number} · ${money(total)} — invoice sent to Billing`, variant: "success" });
-    printReceipt({ invoice: saleRecord.number, customer: cust, time: saleRecord.time, paymentMethod: payment, items: cartItems.map((i: any) => ({ name: i.name, qty: i.qty, price: i.price })), total });
+    printReceipt({ invoice: saleRecord.number, customer: cust, time: saleRecord.time, paymentMethod: payment, items: cartItems.map((i: any) => ({ name: i.name, qty: i.qty, price: i.price })), total, currency, taxRate });
     closeModal();
   };
 
@@ -222,7 +222,7 @@ function POSModal({ onClose }: { onClose: () => void }) {
           <div><Label className="text-xs uppercase text-muted-foreground">Customer</Label><Input value={customer} onChange={(e) => setCustomer(e.target.value)} placeholder="Walk-in Customer" className="h-9 mt-1" /></div>
           <div><Label className="text-xs uppercase text-muted-foreground">Payment Method</Label><div className="grid grid-cols-3 gap-1.5 mt-1">{(["Cash", "Card", "Insurance"] as const).map((m) => { const Icon = m === "Cash" ? Banknote : m === "Card" ? CreditCard : Shield; return <button key={m} onClick={() => setPayment(m)} className={cn("flex flex-col items-center gap-1 p-2 rounded-lg border text-xs font-medium", payment === m ? "border-brand-400 bg-brand-50 text-brand-700" : "border-border")}><Icon className="h-4 w-4" />{m}</button>; })}</div></div>
           <div><Label className="text-xs uppercase text-muted-foreground">Cart ({cartItems.length})</Label><div className="mt-1 space-y-1.5 max-h-[200px] overflow-y-auto">{cartItems.length === 0 ? <div className="text-center py-8 text-xs text-muted-foreground"><ShoppingCart className="h-8 w-8 mx-auto mb-2 opacity-30" />Cart is empty</div> : cartItems.map((item) => (<div key={item.medicineId} className="flex items-center gap-2 p-2 rounded-lg bg-accent/40"><div className="flex-1 min-w-0"><p className="text-xs font-medium truncate">{item.name}</p><p className="text-[10px] text-muted-foreground">${item.price.toFixed(2)} × {item.qty}</p></div><div className="flex items-center gap-1"><button onClick={() => setCart((c) => { const n = { ...c }; const current = n[item.medicineId] ?? 0; if (current > 1) n[item.medicineId] = current - 1; else delete n[item.medicineId]; return n; })} className="w-6 h-6 rounded-md bg-card border flex items-center justify-center"><Minus className="h-3 w-3" /></button><span className="text-xs font-semibold w-6 text-center">{item.qty}</span><button onClick={() => setCart((c) => ({ ...c, [item.medicineId]: (c[item.medicineId] ?? 0) + 1 }))} className="w-6 h-6 rounded-md bg-card border flex items-center justify-center"><Plus className="h-3 w-3" /></button><button onClick={() => setCart((c) => { const n = { ...c }; delete n[item.medicineId]; return n; })} className="w-6 h-6 rounded-md text-rose-600 flex items-center justify-center"><Trash2 className="h-3 w-3" /></button></div></div>))}</div></div>
-          {cartItems.length > 0 && <div className="p-3 rounded-lg bg-accent/30 border space-y-1.5 text-xs"><div className="flex justify-between"><span className="text-muted-foreground">Subtotal</span><span className="font-semibold">{money(subtotal)}</span></div><div className="flex justify-between"><span className="text-muted-foreground">Tax (8%)</span><span className="font-semibold">{money(tax)}</span></div><div className="h-px bg-border" /><div className="flex justify-between"><span className="font-semibold">Total</span><span className="font-bold text-base">{money(total)}</span></div></div>}
+          {cartItems.length > 0 && <div className="p-3 rounded-lg bg-accent/30 border space-y-1.5 text-xs"><div className="flex justify-between"><span className="text-muted-foreground">Subtotal</span><span className="font-semibold">{money(subtotal)}</span></div><div className="flex justify-between"><span className="text-muted-foreground">Tax ({Math.round(taxRate * 100)}%)</span><span className="font-semibold">{money(tax)}</span></div><div className="h-px bg-border" /><div className="flex justify-between"><span className="font-semibold">Total</span><span className="font-bold text-base">{money(total)}</span></div></div>}
         </div>
       </div>
     </ModalShell>
@@ -231,7 +231,7 @@ function POSModal({ onClose }: { onClose: () => void }) {
 
 // === Return Modal ===
 function ReturnModal({ onClose }: { onClose: () => void }) {
-  const { closeModal, pushToast, logActivity, addReturn, refundSale, sales } = useAppStore();
+  const { closeModal, pushToast, logActivity, addReturn, refundSale, sales, currency, taxRate } = useAppStore();
   const [medicine, setMedicine] = useState("");
   const [qty, setQty] = useState("1");
   const [reason, setReason] = useState("Expired");
@@ -255,7 +255,7 @@ function ReturnModal({ onClose }: { onClose: () => void }) {
       addReturn({ saleNumber: sale.number, customer: sale.customer, amount: sale.total, reason });
       logActivity({ action: "Processed customer return", category: "pharmacy", details: `${sale.number} refunded — ${money(sale.total)}` });
       pushToast({ title: "Customer Return ✓", description: `${sale.number} refunded — ${money(sale.total)}`, variant: "success" });
-      printReceipt({ invoice: `REFUND-${sale.number}`, customer: sale.customer, time: new Date().toLocaleTimeString(), paymentMethod: sale.paymentMethod, items: sale.items.map((i: any) => ({ name: i.name, qty: -i.qty, price: i.price })), total: -sale.total });
+      printReceipt({ invoice: `REFUND-${sale.number}`, customer: sale.customer, time: new Date().toLocaleTimeString(), paymentMethod: sale.paymentMethod, items: sale.items.map((i: any) => ({ name: i.name, qty: -i.qty, price: i.price })), total: -sale.total, currency, taxRate });
     }
     closeModal();
   };
@@ -648,6 +648,8 @@ function NewInvoiceModal({ onClose }: { onClose: () => void }) {
     realPatients,
     setRealPatients,
     bumpBillingVersion,
+    currency,
+    taxRate,
   } = useAppStore();
   const context = modalContext as unknown as { patientId?: string } | undefined;
   const allPatients = useAllPatients();
@@ -656,7 +658,6 @@ function NewInvoiceModal({ onClose }: { onClose: () => void }) {
   const [description, setDescription] = useState("");
   const [quantity, setQuantity] = useState("1");
   const [unitPrice, setUnitPrice] = useState("");
-  const [tax, setTax] = useState("0");
   const [pending, setPending] = useState(false);
 
   useEffect(() => {
@@ -672,7 +673,7 @@ function NewInvoiceModal({ onClose }: { onClose: () => void }) {
     const priceMinor = Math.round((Number(unitPrice) || 0) * 100);
     return qty * priceMinor;
   }, [quantity, unitPrice]);
-  const taxMinor = useMemo(() => Math.round((Number(tax) || 0) * 100), [tax]);
+  const taxMinor = useMemo(() => Math.round(amountMinor * taxRate), [amountMinor, taxRate]);
   const totalMinor = amountMinor + taxMinor;
 
   const serviceTypes = [
@@ -709,7 +710,7 @@ function NewInvoiceModal({ onClose }: { onClose: () => void }) {
     setPending(true);
     const result = await createInvoiceForUi({
       patientId: patient,
-      currency: "AFN",
+      currency,
       taxMinor,
       status: "issued",
       lines: [{ description: description.trim(), quantity: qty, unitPriceMinor: priceMinor }],
@@ -726,11 +727,11 @@ function NewInvoiceModal({ onClose }: { onClose: () => void }) {
     logActivity({
       action: "Created invoice",
       category: "billing",
-      details: `${patientName} — ${serviceType} — ${formatMoney({ amountMinor: totalMinor, currency: "AFN" })}`,
+      details: `${patientName} — ${serviceType} — ${formatMoney({ amountMinor: totalMinor, currency })}`,
     });
     pushToast({
       title: "Invoice created",
-      description: `${patientName} — ${formatMoney({ amountMinor: totalMinor, currency: "AFN" })}`,
+      description: `${patientName} — ${formatMoney({ amountMinor: totalMinor, currency })}`,
       variant: "success",
     });
     closeModal();
@@ -765,13 +766,12 @@ function NewInvoiceModal({ onClose }: { onClose: () => void }) {
             <div className="grid grid-cols-2 gap-3">
               <div className="col-span-2"><Label className="text-xs uppercase text-muted-foreground">Description</Label><Input value={description} onChange={(e) => setDescription(e.target.value)} placeholder="e.g. Consultation fee" className="h-9 mt-1" /></div>
               <div><Label className="text-xs uppercase text-muted-foreground">Quantity</Label><Input type="number" min="1" value={quantity} onChange={(e) => setQuantity(e.target.value)} className="h-9 mt-1" /></div>
-              <div><Label className="text-xs uppercase text-muted-foreground">Unit Price (AFN)</Label><Input type="number" min="0" value={unitPrice} onChange={(e) => setUnitPrice(e.target.value)} className="h-9 mt-1" /></div>
-              <div className="col-span-2"><Label className="text-xs uppercase text-muted-foreground">Tax (AFN)</Label><Input type="number" min="0" value={tax} onChange={(e) => setTax(e.target.value)} className="h-9 mt-1" /></div>
+              <div><Label className="text-xs uppercase text-muted-foreground">Unit Price ({currency})</Label><Input type="number" min="0" value={unitPrice} onChange={(e) => setUnitPrice(e.target.value)} className="h-9 mt-1" /></div>
             </div>
             {totalMinor > 0 && (
               <div className="p-3 rounded-lg bg-brand-50 border border-brand-200 flex items-center justify-between">
                 <span className="text-sm text-brand-700">Total Amount:</span>
-                <span className="text-lg font-bold text-brand-700 tabular-nums">{formatMoney({ amountMinor: totalMinor, currency: "AFN" })}</span>
+                <span className="text-lg font-bold text-brand-700 tabular-nums">{formatMoney({ amountMinor: totalMinor, currency })}</span>
               </div>
             )}
           </>

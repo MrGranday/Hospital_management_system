@@ -17,6 +17,7 @@ import {
   requirePermission,
 } from "@/server/auth/require-permission";
 import { createSupabaseServerClient } from "@/server/supabase/server";
+import { getCurrency, getTaxRate } from "@/server/hospital-settings";
 
 const OVERDUE_DAYS = 30;
 
@@ -222,8 +223,8 @@ export async function listInvoicesForUi() {
 
 const createInputSchema = z.object({
   patientId: z.string().uuid("Select a valid patient."),
-  currency: z.string().trim().length(3, "Use a 3-letter currency code.").default("AFN"),
-  taxMinor: z.number().int().min(0, "Tax cannot be negative.").default(0),
+  currency: z.string().trim().length(3, "Use a 3-letter currency code.").optional(),
+  taxMinor: z.number().int().min(0, "Tax cannot be negative.").optional(),
   status: z.enum(["draft", "issued"]).default("issued"),
   lines: z
     .array(
@@ -258,17 +259,24 @@ export async function createInvoiceForUi(input: {
       return { ok: false as const, error: "No hospital is associated with this account." };
     }
 
+    // Use hospital settings for defaults if not provided
+    const [currency, taxRate] = await Promise.all([
+      parsed.data.currency ?? getCurrency(),
+      parsed.data.taxMinor ?? getTaxRate(),
+    ]);
+
     const supabase = await createSupabaseServerClient();
-    const { data, error } = await supabase.rpc("create_invoice", {
+    const { data, error } = await supabase.rpc("create_invoice_v2", {
       p_patient_id: parsed.data.patientId,
-      p_currency: parsed.data.currency,
-      p_tax_minor: parsed.data.taxMinor,
+      p_currency: currency,
+      p_tax_minor: taxRate,
       p_status: parsed.data.status,
       p_lines: parsed.data.lines.map((line) => ({
         description: line.description,
         quantity: line.quantity,
         unit_price_minor: line.unitPriceMinor,
       })),
+      p_discount_minor: 0,
     });
 
     if (error || !data) {

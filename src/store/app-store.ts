@@ -365,6 +365,10 @@ interface AppState {
   setSecurity: (partial: Partial<SecuritySettings>) => void;
   notifications: NotificationSettings;
   setNotifications: (partial: Partial<NotificationSettings>) => void;
+  currency: string;
+  taxRate: number;
+  setCurrency: (currency: string) => void;
+  setTaxRate: (taxRate: number) => void;
 
   // ===== Users (extended) =====
   users: SystemUserRecord[];
@@ -653,6 +657,10 @@ export const useAppStore = create<AppState>((set, get) => ({
     set((s) => ({ notifications: { ...s.notifications, ...partial } }));
     get().logActivity({ action: "Updated notification preferences", category: "settings", module: "settings", details: `Updated: ${Object.keys(partial).join(", ")}`, success: true });
   },
+  currency: "AFN",
+  taxRate: 0,
+  setCurrency: (currency) => set({ currency }),
+  setTaxRate: (taxRate) => set({ taxRate }),
 
   // ===== Users =====
   users: [],

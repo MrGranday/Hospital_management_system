@@ -128,6 +128,8 @@ export type HomeSession = {
   role: string;
   modules: string[];
   permissions: string[];
+  currency: string;
+  taxRate: number;
 };
 
 export default function HomeClient({
@@ -142,6 +144,8 @@ export default function HomeClient({
   dashboard: DashboardOverview | null;
 }) {
   const setSessionUser = useAppStore((state) => state.setSessionUser);
+  const setCurrency = useAppStore((state) => state.setCurrency);
+  const setTaxRate = useAppStore((state) => state.setTaxRate);
   const storePage = useAppStore((state) => state.currentPage);
   const pageInitialized = useAppStore((state) => state.pageInitialized);
   useRealPatients(canReadPatients);
@@ -154,7 +158,9 @@ export default function HomeClient({
       roleLabel: roleLabelFromKey(session.role),
       email: session.username ? toLoginUsername(session.username) : "",
     });
-  }, [session, setSessionUser]);
+    setCurrency(session.currency);
+    setTaxRate(session.taxRate);
+  }, [session, setSessionUser, setCurrency, setTaxRate]);
 
   useEffect(() => {
     const candidates: Array<{ page: PageKey; perm?: string; mod?: string }> = [
