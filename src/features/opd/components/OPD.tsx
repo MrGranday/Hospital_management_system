@@ -312,7 +312,7 @@ export default function OPD() {
               onCancel={(reason) => handleCancel(visit, reason)}
               onRecord={() => setVitalsVisit(visit)}
               onRx={() => openModal("newPrescription", { patientId: visit.patientId, visitId: visit.id })}
-              onLabs={() => openModal("newLabOrder", { patientId: visit.patientId })}
+              onLabs={() => openModal("newLabOrder", { patientId: visit.patientId, visitId: visit.id })}
               onNotes={() => openModal("newNote", { patientId: visit.patientId, visitId: visit.id })}
               onBill={() => setBillingVisit(visit)}
             />

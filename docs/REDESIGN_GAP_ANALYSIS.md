@@ -1,0 +1,443 @@
+# MediCore Redesign — Current-State Audit & Functional Blueprint
+
+Governing document: `MediCore_Master_Redesign_Blueprint (1).md` (the canonical brief).
+This document is the **Phase 0 deliverable** the blueprint asks for (§25 "Phase 0 — Current-state
+audit and functional blueprint"; §34 "Required design artifacts"). It does not invent scope:
+every section maps back to a blueprint section, and each gap is classified as the blueprint's
+§0.1 requires: *implemented & verified / implemented but incomplete / UI-only or mock / designed
+but not usable / missing / unknown*.
+
+Audited against `develop` @ `60af301` (working tree: `info.md` modified, blueprint untracked).
+Baseline verified this session: `tsc --noEmit` 0, `lint` 0, `vitest` 284 passing.
+
+> Blueprint §0.1: develop the current-state gap analysis **before** large architectural changes.
+> This document is that artifact. Phase 1 work starts only after the owner confirms the
+> ambiguous decisions in §36 (listed at the end).
+
+---
+
+## 1. Repository / working-tree assessment (Phase 0 item)
+
+- Stack matches §24.1: Next.js 16 App Router, React 19, TS strict, Tailwind v4 + shadcn/ui,
+  Supabase (Postgres, Auth, Storage, Realtime), Zustand 5, Zod, Vitest, Playwright, pgTAP.
+- No ground-up rewrite is justified (§0.2). The multi-tenant schema, RLS, provisioning,
+  module registry, billing, lab, pharmacy, inventory, inpatient, HR, and audit foundations
+  all exist.
+- Already implemented since the 7 Dec 2026 snapshot: Phases A–F of prior migration work
+  (permission additions, core engines, lab/radiology catalogues + specimens, stock requests,
+  controlled-drug register, billing/finance completion). Migrations run through
+  `20261210190000_phase_f1_*`.
+- Blood Bank is no longer registered or routed (feature folder absent, not in
+  `src/modules/registry.ts`, not in the sidebar) → satisfies §24.4.2 removal option.
+
+---
+
+## 2. Route inventory (Phase 0 item)
+
+### 2.1 Canonical SPA (`/app/[[...slug]]`)
+
+`src/app/app/[[...slug]]/page.tsx` renders `home-client.tsx`. Page keys
+(`src/store/app-store.ts`): `dashboard, patients, appointments, opd, emergency, ipd, emr,
+nursing, billing, cashier, services, pharmacy, lab, radiology, inventory, finance, hr, reports,
+purchases, suppliers, activity-log, roles, staff, settings`.
+This is the intended single route architecture (§24.2).
+
+### 2.2 Legacy server-rendered routes still present (duplicate surfaces)
+
+| Legacy route | Files |
+|---|---|
+| `/patients` | `page`, `new`, `[id]`, `[id]/edit`, `[id]/merge` |
+| `/appointments` | `page`, `new`, `[id]`, `[id]/edit` |
+| `/visits` | `page`, `new`, `[id]`, `[id]/edit` |
+| `/lab` | `page`, `new`, `[id]`, `[id]/edit` |
+| `/hr` | `page`, `staff`, `attendance`, `departments`, `leave-requests`, `shifts` |
+| `/purchasing` | `page`, `suppliers` |
+| `/staff` | `page`, `roles` |
+| `/audit` | `page` |
+| `/platform/*`, `/login`, `/mfa`, `/change-password` | platform + auth (intended, not duplicates) |
+
+Status: **UI-only duplication / maintenance risk** (§24.2, §24.6.1). These must become
+redirects before deletion (§25 Phase 1.8).
+
+---
+
+## 3. Module inventory (Phase 0 item)
+
+Registry: `src/modules/registry.ts` imports 9 `module.config.ts` files. All 9 declare
+`requires: []`; soft dependencies exist and are the real integration graph.
+
+| Module | Permissions | Nav | Widgets | Hard requires | Soft requires | Deferred |
+|---|---:|---:|---:|---|---|---|
+| reception | 17 | 5 | 4 | — | — | no |
+| opd | 16 | 8 | 3 | — | lab, radiology, pharmacy, finance | no |
+| lab | 12 | 6 | 4 | — | opd, finance | no |
+| radiology | 10 | 4 | 2 | — | opd, finance | no |
+| pharmacy | 13 | 9 | 5 | — | opd, finance, inventory | no |
+| inventory | 20 | 9 | 4 | — | finance, pharmacy | no |
+| finance | 25 | 9 | 6 | — | — | no |
+| hr | 16 | 7 | 4 | — | finance | no |
+| inpatient | 16 | 9 | 3 | — | opd, pharmacy, lab, finance | no |
+
+- Total granular permissions in configs: **145**.
+- Module dependency matrix: all hard `requires` empty; soft dependencies above. No module is
+  currently blocked when OPD is disabled — good for §3.3, but needs explicit verification tests.
+- Drift: page keys `emergency`, `nursing`, `ipd`, `emr`, `billing`, `cashier`, `services`,
+  `patients`, `appointments`, `visits`, `purchasing`, `reports`, `settings`, `users-roles`,
+  `dashboard`, `audit-log` exist as feature folders and routes but are not registered modules
+  (by design for core capabilities; `emergency`/`nursing` are unregistered department
+  workspaces). The registered module key is `inpatient` while the page key/loader is `ipd`.
+
+---
+
+## 4. Database entity/relationship review (Phase 0 item)
+
+Confirmed present (from migrations): `patients`, `visits`, `orders`, `order_status_history`,
+`services`, `walk_in_customers`, `specimens`, `lab_tests`, `imaging_exams`,
+`prescription_items`, `cash_shifts`, `notifications`, `stock_requests`,
+`controlled_drug_register`, `expense_categories`, `exchange_rates`, plus billing/invoice/
+payment, inventory/purchasing/GRN/returns, HR, audit, and platform tables.
+
+Names not found verbatim: `dispensation_items` (pharmacy dispensing exists under another
+name), `doctor_profiles` (provider identity lives elsewhere), `invoice_discounts` (discounts
+are handled by the F1 cashier migration). These are **naming/interface questions**, not proven
+missing functionality — verify against `docs/MODULE_SPECS.md` before adding tables (§0.4).
+
+Model status:
+- Patient → visit → encounter → order → charge → invoice → payment exists (§2.1).
+- Order ≠ sample is modelled via `orders` + `specimens` (§10.3): implemented.
+- Append-only requirements (finalized invoices, payments, stock movements): enforced by
+  triggers/RPCs in billing/inventory migrations — **must be re-verified per table** (§22).
+
+---
+
+## 5. Canonical permission inventory (Phase 0 item; blueprint §5.4)
+
+There are **three vocabularies in play**, and they do not agree:
+
+1. **DB `permissions` table** — seeded in `20261115090100_rbac.sql` with legacy two-part keys
+   (`patients:read`, `billing:collect`, `lab:create`, `emr:create`, `imaging:read`, …).
+   Later migrations add more legacy keys and a few granular ones.
+2. **Module registry** — 145 granular `<module>:<resource>:<action>` keys in
+   `src/features/*/module.config.ts` (used by the role editor, nav, widgets).
+3. **Runtime code** — server actions gate on legacy keys, with only two granular exceptions
+   (`opd:prescription:print`, `pharmacy:catalog:read`).
+
+Concrete drift (evidence):
+- `finance` nav/widgets require `finance:expense:create`, `finance:payment:create`,
+  `finance:invoice:read`, `finance:discount:apply`, … but `finance/*` server actions require
+  `finance:create`, `finance:read`, `finance:update`, `billing:collect`, `billing:approve`.
+- `lab/*` UI actions require `lab:create`, `lab:read`, `lab:update`, `lab:verify`, while the
+  module config defines `lab:order:create`, `lab:result:create`, `lab:result:verify`,
+  `lab:catalog:manage`, …
+- Navigation mixes both (`patients:read` legacy next to `reception:patient:read` granular).
+
+`20261207000000_phase_a_permission_unification.sql` did **not** unify the vocabularies; it
+added five legacy-named keys (`purchasing:approve`, `inpatient:task:create`,
+`billing:release_unpaid`, `billing:discount`, `billing:collect`) and granted them to roles.
+So a user can be granted a granular permission in the role editor that the server never
+checks, and can be authorized server-side by a legacy key the editor never displays.
+
+Status: **critical gap**, matches blueprint §5.4 and §24.4.1/§24.4.6. This is Phase 1, item 1.
+
+---
+
+## 6. Role-template matrix (Phase 0 item)
+
+Base templates (`20261115090100_rbac.sql`), later renamed/consolidated by
+`20261130160000_consolidate_general_roles.sql` (e.g. `accountant` → "Finance Manager"):
+
+| Role key | Base grants | Permission style |
+|---|---:|---|
+| super_admin | 3 | legacy (`hospitals:*`) |
+| hospital_admin | 22 | legacy + granular via provisioning |
+| doctor | 20 | legacy |
+| nurse | 11 | legacy |
+| receptionist | 11 | legacy |
+| cashier | 8 | legacy |
+| pharmacist | 10 | legacy |
+| lab_technician | 6 | legacy |
+| radiology_technician | 5 | legacy |
+| inventory_manager | 12 | legacy |
+| accountant / Finance Manager | 12 | legacy |
+| hr_manager | 6 | legacy |
+| auditor | 19 | legacy |
+
+Gaps vs blueprint §5:
+- Templates are broad enough, but their grants are legacy keys, so the role editor (granular
+  catalogue) cannot faithfully show or edit them.
+- Scope (§5.5) is not modelled as a separate dimension in the matrix; only hospital tenancy.
+- Template versioning/snapshot semantics (§5.6) to prevent silent permission changes are not
+  evidenced.
+- `purchasing:approve` was missing and is now seeded (Phase A), but still uses a legacy-shaped
+  key rather than `inventory:po:approve`.
+
+---
+
+## 7. Module dependency matrix (Phase 0 item)
+
+Hard dependencies: **none** (`requires: []` on all 9 modules).
+Soft dependencies: see §3 table. Blueprint §3.3 wants standalone pharmacy/lab/finance to work
+with the shared patient/order/billing foundation even without OPD. Current design supports
+this in principle; **missing verification** = standalone walk-in flows are not covered by tests.
+
+---
+
+## 8. End-to-end workflow maps (Phase 0 item)
+
+Classification uses the blueprint's six states.
+
+### 8.1 Outpatient journey (§8, §25 Phase 2)
+
+| Step | Status | Evidence / gap |
+|---|---|---|
+| Find/register patient | Implemented | `Patients.tsx`, `NewPatientModal`, `patients:read/create` |
+| Book appointment / walk-in visit | Implemented | `NewAppointmentModal`, visits UI-actions |
+| Check-in + queue | Implemented | OPD queue, `updateVisitStatusForUi` |
+| Triage/vitals | Implemented | `recordVitalsAction`, vitals dialog |
+| Consultation | Implemented | OPD/EMR components |
+| Diagnosis/note/prescription | Partial | note+prescription wired; diagnosis/problem/allergy CRUD incomplete (§9.3) |
+| Lab/radiology order | Partial | lab works, but **OPD lab order drops `visitId`** (see §8.2) |
+| Lab/radiology fulfilment + verify | Implemented but incomplete | lab entry/verify wired; `in_progress`/`cancelled` transitions unverified (§24.6.2) |
+| Doctor reviews results | Partial | lab result viewer + acknowledge action exist; pending-results queue unverified |
+| Pharmacy dispense | Implemented but incomplete | dispensing/sale paths exist; partial-dispense/clearance visibility unverified (§12.1) |
+| Central cashier payment | Implemented | `CollectPaymentModal` → `recordPaymentForUi`; hardcoded currency bug (§8.4) |
+| Visit closure / follow-up | Implemented | `finalizeVisitForUi` with follow-up appointment |
+| Walk-in lab/pharmacy without fake Rx | Partial | walk-in tables exist (`walk_in_customers`); UI path unverified |
+
+### 8.2 Lab visit linkage defect (Phase 0 evidence)
+
+- `OPD.tsx:315` opens `openModal("newLabOrder", { patientId: visit.patientId })`.
+- `NewLabOrderModal` never reads `visitId`; `createLabOrderForUi` accepts `visitId`
+  (`lab/ui-actions.ts:337-343`, RPC param `p_visit_id` at line 366).
+- Result: doctor-ordered lab work loses encounter linkage, violating §8/§10.1 step 1 and
+  §29 acceptance criteria. **Bug confirmed, small fix.**
+
+### 8.3 Billing/cashier (§13) — implemented but verify
+Invoices/payments/voids/refunds/credit notes/deposits/cash shifts exist. Gaps to verify:
+finance/invoice access must not depend on `billing:read` (§13.6, §24.5.9); insurance option in
+the live payment modal despite no insurance module (§18, §24.6.10).
+
+### 8.4 Localization defect
+`NewInvoiceModal` footer hardcodes `currency: "AFN"` while the rest of the modal uses the
+session `currency` (§4): the UI prints one currency and creates the invoice in another.
+
+### 8.5 Emergency / IPD / nursing (§16)
+- Real actions exist (`createEmergencyCaseAction`, `admitEmergencyCaseAction`,
+  `recordInpatientVitalsAction`, nursing task create/complete).
+- UI present (`Emergency.tsx`, `IPD.tsx`, `Nursing.tsx`) and uses snapshot actions, not Zustand.
+- §24.4.4 "emergency admission not linked to formal IPD": `admitEmergencyCaseAction` now exists;
+  **verify it creates the real bed/admission and does not leave two "admitted" states.**
+- §24.6.4 nursing task transitions must be server-enforced — verify.
+
+---
+
+## 9. Mock / dead / partial feature inventory (Phase 0 item)
+
+### 9.1 Dead modals in `src/components/shared/ModalHost.tsx` — removed
+Originally bound in the host but never opened anywhere in `src` (verified by grepping
+`openModal(`): `pos`, `return`, `newPurchaseOrder`, `receiveGoods`, `newPurchaseReturn`,
+`newSupplier`, `restock`, `adjustStock`, `newExpense`, `admitPatient`, `newStaff`.
+
+Only 8 modal keys are opened: `newPatient`, `newAppointment`, `newInvoice`, `collectPayment`,
+`newLabOrder`, `viewLabResult`, `newPrescription`, `newNote`.
+
+The dead modals are the only consumers of mock store actions (`addSale`, `refundSale`,
+`receiveGoods`, `restockMedicine`, `adjustMedicineStock`, `addExpense`, `admitPatient`,
+`addStaff`) and of empty mock constants `MEDICINES`, `DOCTORS`, `SUPPLIERS`. Matches
+§24.4.3 and §24.6.7.
+
+### 9.2 Dead client-store slices (`src/store/app-store.ts`)
+Unused mock slices: `hospital/setHospital`, `security/setSecurity`, `notifications`,
+`users/*`, `liveLabOrders/addLabOrder/updateLabOrderStatus`, `livePrescriptions`,
+`liveInvoices/payInvoice/cancelInvoice`, `liveAppointments`, `liveStaff`, `liveNotes`,
+`liveExpenses`, `liveBeds/admitPatient/dischargeBed`, `suppliers/*`. Violates §1.1.9
+("real data, not mock success") if left as production surface.
+
+### 9.3 Other dead / placeholder
+- `src/_legacy/mock-data/data.ts` (1187 lines): no imports → dead.
+- `as any` remains in `ModalHost` shell/footer/Toast props and store → violates §32.9.
+- Insurance: no module; DB enums still include it for historical rows.
+- Services feature exists but §24.6.10 called it a placeholder — verify it is catalogue-backed.
+
+---
+
+## 10. Data integrity & integration gap list (Phase 0 item)
+
+- Finalized invoices, payments, and stock movements must be append-only (§22). Triggers/RPCs
+  exist in billing/inventory migrations; **re-verify each table** and test reversal paths.
+- Idempotency for payment/order/GRN retries (§22, §1.1.9): RPCs should reject duplicates;
+  verify and add tests.
+- Audit events for PHI/money/stock/user/permission writes (§AGENTS §3.8): triggered in DB;
+  verify coverage for the newly added finance/inventory functions.
+- Inventory ↔ billing ↔ pharmacy reconciliation (§23): sale→invoice→payment→stock movement must
+  not double-count; verify with a seeded tenant.
+- Statistics must not be derived from paginated subsets (§6.1, §21): audit dashboard queries.
+- Patient sex/gender/status mapping (§6.1): NewPatientModal maps to male/female; verify DB enum
+  and list/detail display are consistent.
+
+---
+
+## 11. Prioritized backlog (Phase 0 output) — mapped to blueprint phases
+
+Each row: blueprint gap → status → target phase → acceptance.
+
+| # | Gap (blueprint ref) | Status | Phase | Acceptance |
+|---|---|---|---|---|
+| P1-1 | Permission vocabulary split (§5.4, §24.4.1) | critical | 1.1 | one canonical registry; server/nav/RLS agree; tests for grant/deny |
+| P1-2 | Nav gates ≠ server permissions (§24.4.6) | critical | 1.2 | nav keys ⊆ enforced keys |
+| P1-3 | Patient identity/search quality (§6) | verify | 1.3 | MRN/name/phone search, no dupes, sex/status correct |
+| P1-4 | Visit/encounter linkage (§8, §10.1) | partial | 1.4 | orders carry `visitId`; OPD lab fixed |
+| P1-5 | Shared order/charge model (§19, §23) | partial | 1.5 | order→charge→invoice chain testable |
+| P1-6 | Shared billing/cashier (§13) | partial | 1.6 | collect from cashier & reception; currency from tenant |
+| P1-7 | Service catalogue (§19) | partial | 1.7 | one catalogue, no duplicated prices |
+| P1-8 | Route architecture (§24.2/24.6.1) | drift | 1.8 | legacy routes redirect; one canonical shell |
+| P1-9 | Workflow/audit conventions (§22) | verify | 1.9 | audit trigger coverage test |
+| P2-1 | Outpatient journey end-to-end (§25) | partial | 2 | 12-step journey passes E2E |
+| P2-2 | Walk-in lab/pharmacy (§10.2/12.2) | partial | 2 | no fake Rx; charge→cashier→fulfil |
+| P2-3 | Dead modals/mock store (§24.4.3) | mock | 2 (cleanup gate) | no mock production surface |
+| P2-4 | OPD lab `visitId` (§24.5.4) | defect | 2 (first slice) | order linked to visit |
+| P2-5 | Hardcoded currency / insurance (§4/§18) | defect | 2 (first slice) | tenant currency everywhere |
+| P3-1 | Inventory search/filter/batches (§14, §24.5.8) | verify | 3 | searchable, batch/expiry, movements |
+| P3-2 | Purchasing approval + dead surfaces (§14.2, §24.5.1/2) | partial | 3 | one surface; `po.approve` enforced |
+| P4-1 | Emergency→IPD admission linkage (§16.1, §24.4.4) | partial | 4 | one admission record |
+| P4-2 | Nursing state enforcement (§16.3, §24.6.4) | verify | 4 | server rejects invalid transitions |
+| P5-1 | Finance/invoice decoupling (§13.6, §24.5.9) | verify | 5 | finance read without billing UI perm |
+| P5-2 | EMR diagnosis/problem/allergy CRUD (§9.3, §24.5.6) | partial | 5 | full CRUD + signed-note rules |
+| P5-3 | Confidential notes (§9.3, §24.5.7) | verify | 5 | separate access control |
+| P5-4 | Accounting honesty (§13.6) | non-goal until scoped | 5 | no "full accounting" claims |
+| P6-1 | Archive schedule (§24.4.5) | unknown | 6 | scheduled worker verified |
+| P6-2 | Appointment week view/day summary (§7, §24.5.3) | verify | 6 | correct day scope |
+| P6-3 | Dashboard charts real data (§21, §24.6.9) | verify | 6 | charts react to real data |
+| P6-4 | Labs in_progress/cancelled UI (§24.6.2) | partial | 6 | all valid transitions reachable |
+| P6-5 | Radiology print/attachments (§11, §24.6.3) | partial | 6 | real report output, no fake toast |
+
+Unregistered-but-routed workspaces `emergency`/`nursing` and the `inpatient` vs `ipd` naming
+drift are tracked under Phase 1.8/Phase 4, not as separate work.
+
+---
+
+## 12. Implementation plan (blueprint Part XI order)
+
+### Phase 1 — Shared foundations (§25 Phase 1)
+
+**1.1 Canonical permission registry and migration.** — compatibility layer done; callsite flip pending.
+- [x] Create `src/lib/permissions/catalog.ts` with `LEGACY_PERMISSION_MAP`,
+  `permissionSatisfied` and `anyPermissionSatisfied`; wire it into `require-permission.ts`,
+  `module-permission.ts`, `AppShell`, `home-client` and the audit-log actions. A legacy grant now
+  satisfies canonical checks; a 1:1 canonical grant satisfies legacy checks; coarse legacy keys
+  do not widen in reverse.
+- [x] Add `reception:visit:read`/`reception:visit:update` to the reception module config (its nav
+  referenced an undeclared key) and a consistency test that every nav/widget permission is
+  declared by its module.
+- [x] Add a source guard test that every permission literal passed to `requirePermission`,
+  `hasPermission`, `getActor`, `requireAnyPermission` and nav/module `permission:` is either a
+  declared canonical key, a mapped legacy key, or a core platform key. It found and fixed three
+  undeclared canonical keys: `reception:visit:read`, `reception:visit:update`,
+  `inpatient:task:create` and `inpatient:emergency:read`.
+- [x] Add `supabase/migrations/20261210190100_phase1_permission_compatibility.sql`: seeds the two
+  missing canonical keys and grants canonical equivalents derived from existing legacy grants
+  (additive; legacy rows kept). Not yet applied to a live database.
+- [ ] Replace every `requirePermission("legacy")` in server actions with the canonical key.
+  Deferred until the ambiguous mappings (`finance:*`, `billing:approve`, `purchases:read`) are
+  confirmed; the runtime matcher makes this safe to do module by module.
+- [ ] Grant/deny tests per role and verify the migration against a seeded tenant.
+
+**1.2 Permission + scope consistency.** Make nav/prefetch use the same keys as actions. Add
+server-enforced scope (department/ward/provider/queue) as a separate dimension (§5.5).
+
+**1.3 Patient identity/search.** MRN/name/phone autocomplete, no giant dropdowns, correct
+sex/status mapping, no stats from paginated subsets.
+
+**1.4 Visit/encounter linkage.** Every clinical order carries `visitId`/`encounterId`; fix OPD
+lab order; add a DB test that lab order → visit is non-null when created from a visit.
+
+**1.5 Shared order/charge model.** Ensure invoice lines reference service/order IDs, not only
+free text.
+
+**1.6 Shared billing/cashier.** Cashier usable from its own workspace and reception; tenant
+currency/tax everywhere; remove insurance until the module exists.
+
+**1.7 Service catalogue.** One catalogue for consult/lab/imaging/procedure/pharmacy pricing.
+
+**1.8 Route architecture.** After parity checks, redirect legacy `/patients`, `/appointments`,
+`/visits`, `/lab`, `/hr`, `/purchasing`, `/staff`, `/audit` (+ subpaths) to `/app/...`, preserving
+detail IDs; then delete legacy pages.
+
+**1.9 Workflow/audit conventions.** Document state machines; confirm audit triggers.
+
+### Phase 2 — Outpatient end-to-end journey (§25 Phase 2)
+
+Deliver and test the 12-step journey in §8.1, plus walk-in lab/pharmacy without fake
+prescriptions. Bundle the mock cleanup (§9) here as a gate: no production-facing mock state.
+
+**First implementation slice (safe, verifiable, no migrations) — completed this change set:**
+1. [x] Remove the 11 dead modals + `activeModal` branches + `MEDICINES/DOCTORS/SUPPLIERS`/`money`.
+2. [x] Fix OPD lab `visitId` forwarding (OPD → modal → action).
+3. [x] Replace hardcoded `"AFN"` with session `currency`; drop the insurance option from the live
+   payment modal.
+4. [x] Delete `src/_legacy/mock-data/data.ts`.
+5. [x] Verify `tsc` 0, `lint` 0, `test` 292 passing (includes the Phase 1.1 permission catalog).
+
+### Phase 3 — Inventory & procurement (§25 Phase 3; §14)
+Searchable catalogue, batches/expiry, movements, pharmacy reconciliation, PO lifecycle,
+approval permission (`inventory:po:approve`), GRN, returns, supplier ledger where scoped.
+
+### Phase 4 — Emergency & inpatient coherence (§25 Phase 4; §16)
+Emergency→admission as one transaction; wards/beds; admission/transfer/discharge; nursing
+workflows; medication administration if scoped; inpatient billing/settlement.
+
+### Phase 5 — HR, finance depth, advanced modules (§25 Phase 5)
+HR lifecycle; finance/invoice decoupling; accounting only if scoped; Blood Bank only with
+validated requirements; insurance/institutional payers; advanced reports/integrations.
+
+### Phase 6 — Operational hardening (§25 Phase 6)
+Archive schedule + restore; observability/alerts; load tests; backup/restore drills;
+browser-authenticated QA; tenant-isolation tests; DR/runbooks; data-migration plans.
+
+---
+
+## 13. Acceptance criteria (blueprint Part XII)
+
+Global (§27), plus the blueprint's examples:
+- Patient registration/routing (§28): search returns existing patient, no duplicate; walk-in
+  creates visit/queue; receptionist cannot sign clinical notes; patient/visit audited.
+- Lab (§29): order shows patient/visit/provider/tests/priority; collection separate from order;
+  result entry vs verification; walk-in without fake Rx; charge visible to cashier; verified
+  result linked to patient **and visit**; invalid transitions rejected server-side.
+- Pharmacy/cashier (§30): signed Rx in queue; real stock/batches; partial dispense; shared
+  invoice; cashier collects from cashier or reception; pharmacy sees clearance; stock movements
+  reconcile without double counting.
+- Roles/permissions (§31): template selection/restriction; unique logins; no silent permission
+  change; only permitted nav; direct server call rejected; RLS blocks bypass; scope enforced.
+
+---
+
+## 14. Decisions that need owner confirmation before Phase 1 (blueprint §36)
+
+1. Visit created at booking or at check-in?
+2. Invoice unification: per visit, per service, per patient account, or configurable?
+3. Which services require prepayment vs credit/exemption (incl. emergency policy)?
+4. Which medicine categories are OTC in the deployment country?
+5. Can one person hold multiple roles; how are effective permissions combined?
+6. Multiple branches under one tenant in the first release?
+7. Is pharmacy stock a view of shared inventory or a distinct reconciled domain?
+8. Which note types need extra confidentiality?
+9. Which lab result types need a second verifier?
+10. Is Blood Bank in the first commercial release?
+11. Are insurance/claims/institutional billing near-term?
+12. Is a full general ledger/accounting module in scope?
+13. Which integrations (SMS, email, payments, PACS/DICOM, lab devices) are funded?
+14. Country-specific privacy/retention/prescribing/billing rules?
+
+Do not invent answers to these (§0.4, §32.18).
+
+---
+
+## 15. Risks / non-goals
+
+- **Permission rename lockout risk** → transitional map + additive migration granting both
+  vocabularies; ship and verify against a seeded tenant before removing legacy keys.
+- **Route deletion breaks bookmarks** → redirects first, delete after a release.
+- **Non-goals:** microservices (§0.2); Phase G mobile/integrations; Blood Bank, insurance,
+  accounting until scoped (§25 Phase 5); cosmetic redesigns before workflow completeness (§26).
+- **Rule:** do not commit, do not run production migrations, do not edit `info.md` (§32).

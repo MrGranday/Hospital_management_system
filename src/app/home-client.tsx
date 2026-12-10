@@ -6,6 +6,7 @@ import { useEffect } from "react";
 import { AppShell } from "@/components/shared/AppShell";
 import { ModuleSkeleton } from "@/components/shared/module-skeleton";
 import { moduleLoaders, prefetchPermittedTabsIdle } from "@/lib/prefetch/module-prefetch";
+import { permissionSatisfied } from "@/lib/permissions/catalog";
 import { toLoginUsername } from "@/lib/auth/identifier";
 import { useAppStore, type PageKey } from "@/store/app-store";
 import { useRealPatients } from "@/features/patients/use-real-patients";
@@ -178,7 +179,7 @@ export default function HomeClient({
     const permitted = candidates
       .filter(
         (c) =>
-          (!c.perm || session.permissions.includes(c.perm)) &&
+          (!c.perm || permissionSatisfied(session.permissions, c.perm)) &&
           (!c.mod || session.modules.includes(c.mod)),
       )
       .map((c) => c.page);
@@ -193,9 +194,9 @@ export default function HomeClient({
         page={currentPage}
         dashboard={dashboard}
         currentUserId={session.id}
-        canManageRoles={session.permissions.includes("roles:manage")}
-        canCreateStaff={session.permissions.includes("users:create")}
-        canManageStaff={session.permissions.includes("users:manage")}
+        canManageRoles={permissionSatisfied(session.permissions, "roles:manage")}
+        canCreateStaff={permissionSatisfied(session.permissions, "users:create")}
+        canManageStaff={permissionSatisfied(session.permissions, "users:manage")}
       />
     </AppShell>
   );

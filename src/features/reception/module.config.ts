@@ -34,6 +34,8 @@ export default defineModule({
     { key: "reception:queue:read", label: "Read queue" },
     { key: "reception:queue:manage", label: "Manage queue" },
     { key: "reception:visit:create", label: "Create visits" },
+    { key: "reception:visit:read", label: "Read visits" },
+    { key: "reception:visit:update", label: "Update visits" },
     { key: "reception:dashboard:read", label: "Read reception dashboard" },
   ],
   dashboardWidgets: [
