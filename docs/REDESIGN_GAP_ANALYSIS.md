@@ -344,6 +344,12 @@ drift are tracked under Phase 1.8/Phase 4, not as separate work.
 
 **1.2 Permission + scope consistency.** Make nav/prefetch use the same keys as actions. Add
 server-enforced scope (department/ward/provider/queue) as a separate dimension (§5.5).
+- [x] SPA sidebar `NAV_GROUPS` now uses canonical keys (`reception:*`, `opd:*`, `inpatient:*`,
+  `finance:*`, `pharmacy:*`, `lab:*`, `radiology:*`, `inventory:*`, `hr:*`) instead of legacy
+  keys; prefetch already runs only over the permission-filtered page list.
+- [ ] Flip server actions from legacy keys to canonical keys module by module, starting with
+  reception; add per-role grant/deny tests.
+- [ ] Server-enforced scope (department/ward/provider/queue).
 
 **1.3 Patient identity/search.** MRN/name/phone autocomplete, no giant dropdowns, correct
 sex/status mapping, no stats from paginated subsets.
