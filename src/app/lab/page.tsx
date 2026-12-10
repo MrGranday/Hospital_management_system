@@ -30,7 +30,7 @@ export default async function LabOrdersPage({
 
   const hospitalId = context.hospitalId;
 
-  if (!hasPermission(context, "lab:read")) {
+  if (!hasPermission(context, "lab:order:read")) {
     return (
       <div className="rounded-lg border border-border bg-card p-6">
         <h1 className="text-lg font-semibold">Laboratory</h1>
@@ -59,8 +59,8 @@ export default async function LabOrdersPage({
   if (error) throw new Error(error.message);
 
   const orders = data ?? [];
-  const canCreate = hasPermission(context, "lab:create");
-  const canUpdate = hasPermission(context, "lab:update");
+  const canCreate = hasPermission(context, "lab:order:create");
+  const canUpdate = hasPermission(context, "lab:result:create");
 
   // Fetch patient names
   const patientIds = [...new Set(orders.map((o) => o.patient_id))];

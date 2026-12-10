@@ -351,8 +351,12 @@ server-enforced scope (department/ward/provider/queue) as a separate dimension (
   (`reception:patient:*`, `reception:appointment:*`, `reception:visit:create`,
   `opd:visit:read/update/complete`, `opd:vitals:create/update`), plus global search and patient
   document routes.
-- [ ] Flip the remaining modules' server actions (billing/finance, lab, radiology, pharmacy,
-  inventory/purchasing, HR, inpatient/nursing) and then remove the compatibility map.
+- [x] Flip the lab and radiology server actions, UI actions, layouts and pages from legacy keys
+  to canonical keys (`lab:order:*`, `lab:sample:*`, `lab:result:*`, `lab:catalog:*`,
+  `radiology:order:*`, `radiology:exam:*`, `radiology:report:*`, `radiology:attachment:*`).
+- [ ] Flip the remaining modules' server actions (billing/finance, pharmacy, inventory/purchasing,
+  HR, inpatient/nursing, EMR) and then remove the compatibility map. The finance/billing and
+  `purchases:*`/`purchasing:*` mappings still need an owner decision before flipping.
 - [ ] Align RLS policies with canonical keys. Roles currently keep their legacy grants, so RLS
   still passes; a role granted *only* canonical keys would be denied until RLS is updated.
 - [ ] Server-enforced scope (department/ward/provider/queue).

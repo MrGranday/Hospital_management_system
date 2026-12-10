@@ -106,7 +106,7 @@ export async function getReportSnapshotAction(): Promise<ReportSnapshotResult> {
     const hospitalId = context.hospitalId;
     const supabase = await createSupabaseServerClient();
 
-    const canClinical = hasPermission(context, "patients:read");
+    const canClinical = hasPermission(context, "reception:patient:read");
     const canOperational =
       hasPermission(context, "inpatient:admission:read") ||
       hasPermission(context, "inpatient:dashboard:read") ||
@@ -115,8 +115,8 @@ export async function getReportSnapshotAction(): Promise<ReportSnapshotResult> {
     const canBilling = hasPermission(context, "billing:read");
     const canFinance = hasPermission(context, "finance:read");
     const canWorkforce = hasPermission(context, "hr:read");
-    const canLab = hasPermission(context, "lab:read");
-    const canImaging = hasPermission(context, "imaging:read");
+    const canLab = hasPermission(context, "lab:order:read");
+    const canImaging = hasPermission(context, "radiology:order:read");
 
     const capabilities: ReportCapabilities = {
       canClinical,

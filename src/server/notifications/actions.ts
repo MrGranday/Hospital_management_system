@@ -174,7 +174,7 @@ export async function getNotificationFeedAction(): Promise<NotificationFeedResul
     const currency = (hospitalResult.data?.currency ?? "AFN").trim() || "AFN";
     const notifications: NotificationFeedItem[] = [];
 
-    if (preferences.lowStockWarnings && hasPermission(context, "inventory:read")) {
+    if (preferences.lowStockWarnings && hasPermission(context, "inventory:item:read")) {
       const batchItem = new Map(
         (batchesResult.data ?? []).map((batch) => [batch.id, batch.item_id]),
       );
@@ -219,7 +219,7 @@ export async function getNotificationFeedAction(): Promise<NotificationFeedResul
       }
     }
 
-    if (preferences.labResultsReady && hasPermission(context, "lab:read")) {
+    if (preferences.labResultsReady && hasPermission(context, "lab:order:read")) {
       const ready = labResult.data ?? [];
       if (ready.length > 0) {
         notifications.push({
@@ -233,7 +233,7 @@ export async function getNotificationFeedAction(): Promise<NotificationFeedResul
       }
     }
 
-    if (preferences.newAppointments && hasPermission(context, "appointments:read")) {
+    if (preferences.newAppointments && hasPermission(context, "reception:appointment:read")) {
       const recent = appointmentsResult.data ?? [];
       if (recent.length > 0) {
         notifications.push({
@@ -247,7 +247,7 @@ export async function getNotificationFeedAction(): Promise<NotificationFeedResul
       }
     }
 
-    if (preferences.paymentReceipts && hasPermission(context, "billing:read")) {
+    if (preferences.paymentReceipts && hasPermission(context, "finance:invoice:read")) {
       const recent = paymentsResult.data ?? [];
       if (recent.length > 0) {
         const total = recent.reduce((sum, row) => sum + Number(row.amount_minor), 0);
@@ -262,7 +262,7 @@ export async function getNotificationFeedAction(): Promise<NotificationFeedResul
       }
     }
 
-    if (preferences.staffScheduleChanges && hasPermission(context, "hr:read")) {
+    if (preferences.staffScheduleChanges && hasPermission(context, "hr:staff:read")) {
       const changes = shiftsResult.data ?? [];
       if (changes.length > 0) {
         notifications.push({

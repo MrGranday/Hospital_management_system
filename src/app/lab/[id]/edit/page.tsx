@@ -18,7 +18,7 @@ export default async function EditLabOrderPage({
   if (!context) redirect("/login");
   if (!context.hospitalId) redirect("/");
 
-  if (!hasPermission(context, "lab:update")) {
+  if (!hasPermission(context, "lab:result:create")) {
     return (
       <div className="rounded-lg border border-border bg-card p-6">
         <h1 className="text-lg font-semibold">Edit lab order</h1>

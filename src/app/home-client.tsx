@@ -165,16 +165,16 @@ export default function HomeClient({
 
   useEffect(() => {
     const candidates: Array<{ page: PageKey; perm?: string; mod?: string }> = [
-      { page: "patients", perm: "patients:read", mod: "reception" },
-      { page: "appointments", perm: "appointments:read", mod: "reception" },
-      { page: "opd", perm: "visits:read", mod: "opd" },
-      { page: "lab", perm: "lab:read", mod: "lab" },
-      { page: "billing", perm: "billing:read", mod: "finance" },
-      { page: "cashier", perm: "billing:collect", mod: "finance" },
-      { page: "services", perm: "billing:read", mod: "finance" },
-      { page: "pharmacy", perm: "pharmacy:read", mod: "pharmacy" },
-      { page: "finance", perm: "finance:read", mod: "finance" },
-      { page: "hr", perm: "hr:read", mod: "hr" },
+      { page: "patients", perm: "reception:patient:read", mod: "reception" },
+      { page: "appointments", perm: "reception:appointment:read", mod: "reception" },
+      { page: "opd", perm: "opd:visit:read", mod: "opd" },
+      { page: "lab", perm: "lab:order:read", mod: "lab" },
+      { page: "billing", perm: "finance:invoice:read", mod: "finance" },
+      { page: "cashier", perm: "finance:payment:create", mod: "finance" },
+      { page: "services", perm: "finance:invoice:read", mod: "finance" },
+      { page: "pharmacy", perm: "pharmacy:prescription:read", mod: "pharmacy" },
+      { page: "finance", perm: "finance:report:read", mod: "finance" },
+      { page: "hr", perm: "hr:staff:read", mod: "hr" },
     ];
     const permitted = candidates
       .filter(

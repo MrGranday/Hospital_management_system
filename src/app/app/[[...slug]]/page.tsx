@@ -42,7 +42,7 @@ export default async function AppModulePage({
         taxRate,
       }}
       initialPage={initialPage}
-      canReadPatients={hasPermission(context, "patients:read")}
+      canReadPatients={hasPermission(context, "reception:patient:read")}
       dashboard={dashboard}
     />
   );
