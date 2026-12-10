@@ -67,6 +67,7 @@ import type {
 import { EXPENSE_PAYMENT_METHODS } from "@/features/finance/schema";
 import { formatMoney, minorUnitsPerMajor, moneyFromMajor } from "@/lib/money";
 import { exportToCsv, printDoc } from "@/lib/print";
+import { FinanceCompletionPanel } from "./FinanceCompletionPanel";
 import { makeDocNumber } from "@/lib/ids";
 import { useAppStore } from "@/store/app-store";
 
@@ -74,6 +75,7 @@ const TABS = [
   { key: "overview", label: "Overview" },
   { key: "expenses", label: "Expenses" },
   { key: "reports", label: "Reports" },
+  { key: "cash-ops", label: "Shifts, Credit & Rates" },
 ] as const;
 type TabKey = (typeof TABS)[number]["key"];
 
@@ -679,6 +681,10 @@ export default function Finance() {
                 </motion.div>
               ))}
             </div>
+          ) : null}
+
+          {activeTab === "cash-ops" ? (
+            <FinanceCompletionPanel currency={currency} />
           ) : null}
         </div>
       </Card>

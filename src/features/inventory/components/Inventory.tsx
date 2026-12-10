@@ -68,6 +68,7 @@ import {
   recordInventoryMovementAction,
   updateInventorySupplierAction,
 } from "@/features/inventory/workflow-actions";
+import { StockRequestsAndCountsPanel } from "./StockRequestsAndCountsPanel";
 import { formatMoney, minorUnitsPerMajor, moneyFromMajor } from "@/lib/money";
 import { useAppStore } from "@/store/app-store";
 
@@ -78,6 +79,7 @@ const TABS = [
   { key: "orders", label: "Purchase Orders", icon: ShoppingCart },
   { key: "receipts", label: "Receipts", icon: ClipboardList },
   { key: "returns", label: "Returns", icon: RotateCcw },
+  { key: "requests", label: "Requests & Counts", icon: ClipboardList },
 ] as const;
 
 type TabKey = (typeof TABS)[number]["key"];
@@ -238,6 +240,7 @@ export default function Inventory() {
     orders: orders.length,
     receipts: receipts.length,
     returns: returns.length,
+    requests: 0,
   };
 
   return (
@@ -377,6 +380,15 @@ export default function Inventory() {
               );
             }}
           />
+        ) : null}
+
+        {tab === "requests" ? (
+          <div className="p-5">
+            <StockRequestsAndCountsPanel
+              items={items}
+              canAdjust={Boolean(capabilities.canMoveStock)}
+            />
+          </div>
         ) : null}
       </Card>
 

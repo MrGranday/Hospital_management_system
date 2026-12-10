@@ -243,6 +243,121 @@ export default function Dashboard({ data }: { data: DashboardOverview | null }) 
         </Card>
       )}
 
+      {(() => {
+        const taskQueues: Array<{
+          label: string;
+          count: number | string;
+          page: PageKey;
+          urgent?: boolean;
+          actionLabel: string;
+        }> = [];
+        if (data.reception && data.reception.queueLength > 0) {
+          taskQueues.push({
+            label: "Patients in reception / check-in queue",
+            count: data.reception.queueLength,
+            page: "appointments",
+            actionLabel: "Open Queue",
+          });
+        }
+        if (data.opd && data.opd.waitingNow > 0) {
+          taskQueues.push({
+            label: "OPD patients waiting for consultation",
+            count: data.opd.waitingNow,
+            page: "opd",
+            urgent: data.opd.waitingNow >= 5,
+            actionLabel: "Start Consultations",
+          });
+        }
+        if (data.lab && (data.lab.pending > 0 || data.lab.criticalAlerts > 0)) {
+          taskQueues.push({
+            label:
+              data.lab.criticalAlerts > 0
+                ? `Lab worklist (${data.lab.criticalAlerts} critical alerts)`
+                : "Lab orders pending specimen / result",
+            count: data.lab.pending + data.lab.inProgress,
+            page: "lab",
+            urgent: data.lab.criticalAlerts > 0,
+            actionLabel: "Open Lab",
+          });
+        }
+        if (data.radiology && (data.radiology.pending > 0 || data.radiology.statPending > 0)) {
+          taskQueues.push({
+            label:
+              data.radiology.statPending > 0
+                ? `Radiology worklist (${data.radiology.statPending} STAT)`
+                : "Imaging studies awaiting scan / report",
+            count: data.radiology.pending + data.radiology.inProgress,
+            page: "radiology",
+            urgent: data.radiology.statPending > 0,
+            actionLabel: "Open Radiology",
+          });
+        }
+        if (data.pharmacy && data.pharmacy.prescriptionsWaiting > 0) {
+          taskQueues.push({
+            label: "Signed prescriptions waiting in pharmacy",
+            count: data.pharmacy.prescriptionsWaiting,
+            page: "pharmacy",
+            actionLabel: "Open Pharmacy",
+          });
+        }
+        if (data.inventory && (data.inventory.outOfStockItems > 0 || data.inventory.openPurchaseOrders > 0)) {
+          taskQueues.push({
+            label: "Inventory items out of stock / open POs",
+            count: `${data.inventory.outOfStockItems} / ${data.inventory.openPurchaseOrders}`,
+            page: "inventory",
+            urgent: data.inventory.outOfStockItems > 0,
+            actionLabel: "Open Inventory",
+          });
+        }
+        if (data.finance && data.finance.outstandingTotalMinor > 0) {
+          taskQueues.push({
+            label: "Outstanding unpaid bills at cashier",
+            count: money(data.finance.outstandingTotalMinor),
+            page: "cashier",
+            actionLabel: "Open Cashier",
+          });
+        }
+        if (taskQueues.length === 0) return null;
+        return (
+          <Card className="rounded-xl border-border/60 p-5 shadow-soft">
+            <div className="mb-3 flex items-center justify-between">
+              <div>
+                <h2 className="text-sm font-semibold text-foreground">Role Task Queue</h2>
+                <p className="text-xs text-muted-foreground">
+                  Actionable work items across your permitted modules
+                </p>
+              </div>
+            </div>
+            <div className="divide-y divide-border/60">
+              {taskQueues.map((q) => (
+                <div key={q.label} className="flex items-center justify-between gap-3 py-2.5">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <span
+                      className={`inline-flex min-w-[2.25rem] items-center justify-center rounded-md px-2 py-0.5 text-xs font-bold tabular-nums ${
+                        q.urgent
+                          ? "bg-rose-50 text-rose-700"
+                          : "bg-brand-50 text-brand-700"
+                      }`}
+                    >
+                      {q.count}
+                    </span>
+                    <span className="truncate text-sm text-foreground">{q.label}</span>
+                  </div>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="h-7 shrink-0 text-xs"
+                    onClick={() => setPage(q.page)}
+                  >
+                    {q.actionLabel} <ArrowRight className="ml-1 h-3 w-3" />
+                  </Button>
+                </div>
+              ))}
+            </div>
+          </Card>
+        );
+      })()}
+
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         {data.reception ? (
           <ModuleCard
