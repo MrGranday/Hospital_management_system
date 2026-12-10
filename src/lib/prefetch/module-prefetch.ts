@@ -21,7 +21,6 @@ export const moduleLoaders = {
   finance: () => import("@/features/finance/components/Finance"),
   hr: () => import("@/features/hr/components/HR"),
   reports: () => import("@/features/reports/components/Reports"),
-  "blood-bank": () => import("@/features/blood-bank/components/BloodBank"),
   "activity-log": () => import("@/features/audit-log/components/ActivityLog"),
   roles: () => import("@/features/users-roles/components/Roles"),
   staff: () => import("@/features/users-roles/components/StaffAccounts"),

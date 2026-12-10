@@ -261,14 +261,14 @@ isOneToOne: false
                   ]
                 },"credit_notes": {
                   Row: {
-                    "amount_minor": number,"created_at": string,"created_by": string | null,"currency": string,"hospital_id": string,"id": string,"invoice_id": string,"reason": string
+                    "amount_minor": number,"approved_at": string | null,"approved_by": string | null,"created_at": string,"created_by": string | null,"credit_note_no": string | null,"currency": string,"hospital_id": string,"id": string,"invoice_id": string,"reason": string,"status": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "amount_minor": number,"created_at"?: string,"created_by"?: string | null,"currency"?: string,"hospital_id": string,"id"?: string,"invoice_id": string,"reason": string
+                    "amount_minor": number,"approved_at"?: string | null,"approved_by"?: string | null,"created_at"?: string,"created_by"?: string | null,"credit_note_no"?: string | null,"currency"?: string,"hospital_id": string,"id"?: string,"invoice_id": string,"reason": string,"status"?: string
                   }
                   Update: {
-                    "amount_minor"?: number,"created_at"?: string,"created_by"?: string | null,"currency"?: string,"hospital_id"?: string,"id"?: string,"invoice_id"?: string,"reason"?: string
+                    "amount_minor"?: number,"approved_at"?: string | null,"approved_by"?: string | null,"created_at"?: string,"created_by"?: string | null,"credit_note_no"?: string | null,"currency"?: string,"hospital_id"?: string,"id"?: string,"invoice_id"?: string,"reason"?: string,"status"?: string
                   }
                   Relationships: [
                     {
@@ -2046,6 +2046,144 @@ isOneToOne: false
     }
                   ]
                 }
+            ,"stock_requests": {
+              Row: {
+                id: string; hospital_id: string; request_no: string; department: string;
+                destination_location_id: string | null; requested_by: string; status: string;
+                reviewed_by: string | null; reviewed_at: string | null; reject_reason: string | null;
+                notes: string | null; created_at: string; updated_at: string;
+              };
+              Insert: {
+                id?: string; hospital_id: string; request_no: string; department: string;
+                destination_location_id?: string | null; requested_by?: string; status?: string;
+                reviewed_by?: string | null; reviewed_at?: string | null; reject_reason?: string | null;
+                notes?: string | null; created_at?: string; updated_at?: string;
+              };
+              Update: {
+                status?: string; reviewed_by?: string | null; reviewed_at?: string | null;
+                reject_reason?: string | null; notes?: string | null; updated_at?: string;
+              };
+              Relationships: [];
+            }
+            ,"stock_request_lines": {
+              Row: {
+                id: string; hospital_id: string; request_id: string; item_id: string;
+                requested_qty: number; issued_qty: number; notes: string | null; created_at: string;
+              };
+              Insert: {
+                id?: string; hospital_id: string; request_id: string; item_id: string;
+                requested_qty: number; issued_qty?: number; notes?: string | null; created_at?: string;
+              };
+              Update: { issued_qty?: number; notes?: string | null };
+              Relationships: [];
+            }
+            ,"stock_counts": {
+              Row: {
+                id: string; hospital_id: string; count_no: string; location_id: string | null;
+                status: string; counted_by: string; completed_at: string | null;
+                notes: string | null; created_at: string;
+              };
+              Insert: {
+                id?: string; hospital_id: string; count_no: string; location_id?: string | null;
+                status?: string; counted_by?: string; completed_at?: string | null;
+                notes?: string | null; created_at?: string;
+              };
+              Update: { status?: string; completed_at?: string | null; notes?: string | null };
+              Relationships: [];
+            }
+            ,"stock_count_lines": {
+              Row: {
+                id: string; hospital_id: string; count_id: string; item_id: string;
+                system_qty: number; counted_qty: number; variance_qty: number;
+                reason: string | null; created_at: string;
+              };
+              Insert: {
+                id?: string; hospital_id: string; count_id: string; item_id: string;
+                system_qty: number; counted_qty: number; reason?: string | null; created_at?: string;
+              };
+              Update: { counted_qty?: number; reason?: string | null };
+              Relationships: [];
+            }
+            ,"patient_deposits": {
+              Row: {
+                id: string; hospital_id: string; patient_id: string; deposit_no: string;
+                amount_minor: number; applied_minor: number; refunded_minor: number;
+                currency: string; payment_method: string; status: string;
+                received_by: string; notes: string | null; created_at: string;
+              };
+              Insert: {
+                id?: string; hospital_id: string; patient_id: string; deposit_no: string;
+                amount_minor: number; applied_minor?: number; refunded_minor?: number;
+                currency?: string; payment_method?: string; status?: string;
+                received_by?: string; notes?: string | null; created_at?: string;
+              };
+              Update: { applied_minor?: number; refunded_minor?: number; status?: string; notes?: string | null };
+              Relationships: [];
+            }
+            ,"cash_shifts": {
+              Row: {
+                id: string; hospital_id: string; shift_no: string; cashier_id: string;
+                status: string; opening_float_minor: number; expected_cash_minor: number;
+                counted_cash_minor: number | null; variance_minor: number | null;
+                currency: string; opened_at: string; closed_at: string | null;
+                reviewed_by: string | null; reviewed_at: string | null; notes: string | null;
+              };
+              Insert: {
+                id?: string; hospital_id: string; shift_no: string; cashier_id?: string;
+                status?: string; opening_float_minor?: number; expected_cash_minor?: number;
+                counted_cash_minor?: number | null; variance_minor?: number | null;
+                currency?: string; opened_at?: string; closed_at?: string | null;
+                reviewed_by?: string | null; reviewed_at?: string | null; notes?: string | null;
+              };
+              Update: {
+                status?: string; expected_cash_minor?: number; counted_cash_minor?: number | null;
+                variance_minor?: number | null; closed_at?: string | null;
+                reviewed_by?: string | null; reviewed_at?: string | null; notes?: string | null;
+              };
+              Relationships: [];
+            }
+            ,"exchange_rates": {
+              Row: {
+                id: string; hospital_id: string; base_currency: string; quote_currency: string;
+                rate_numerator: number; rate_denominator: number; effective_date: string;
+                is_active: boolean; created_by: string | null; created_at: string;
+              };
+              Insert: {
+                id?: string; hospital_id: string; base_currency: string; quote_currency: string;
+                rate_numerator: number; rate_denominator?: number; effective_date?: string;
+                is_active?: boolean; created_by?: string | null; created_at?: string;
+              };
+              Update: { is_active?: boolean };
+              Relationships: [];
+            }
+            ,"expense_categories": {
+              Row: {
+                id: string; hospital_id: string; name: string;
+                approval_threshold_minor: number; is_active: boolean; created_at: string;
+              };
+              Insert: {
+                id?: string; hospital_id: string; name: string;
+                approval_threshold_minor?: number; is_active?: boolean; created_at?: string;
+              };
+              Update: { approval_threshold_minor?: number; is_active?: boolean };
+              Relationships: [];
+            }
+            ,"supplier_payments": {
+              Row: {
+                id: string; hospital_id: string; supplier_id: string; payment_no: string;
+                amount_minor: number; currency: string; payment_method: string;
+                reference_no: string | null; paid_by: string; paid_at: string;
+                notes: string | null; created_at: string;
+              };
+              Insert: {
+                id?: string; hospital_id: string; supplier_id: string; payment_no: string;
+                amount_minor: number; currency?: string; payment_method?: string;
+                reference_no?: string | null; paid_by?: string; paid_at?: string;
+                notes?: string | null; created_at?: string;
+              };
+              Update: never;
+              Relationships: [];
+            }
           }
           Views: {
             [_ in never]: never

@@ -17,8 +17,6 @@ export const PAGE_PATHS: Record<PageKey, string> = {
   lab: `${APP_BASE}/lab`,
   radiology: `${APP_BASE}/radiology`,
   inventory: `${APP_BASE}/inventory`,
-  "blood-bank": `${APP_BASE}/blood-bank`,
-  insurance: `${APP_BASE}/insurance`,
   finance: `${APP_BASE}/finance`,
   hr: `${APP_BASE}/hr`,
   reports: `${APP_BASE}/reports`,
