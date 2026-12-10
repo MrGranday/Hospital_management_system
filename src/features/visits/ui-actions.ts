@@ -87,7 +87,7 @@ function toVitals(row: OpdQueueRow): OpdVitals | undefined {
 
 export async function listOpdQueueForUi() {
   try {
-    const context = await requirePermission("visits:read");
+    const context = await requirePermission("opd:visit:read");
     if (!context.hospitalId) {
       return { ok: false as const, error: "No hospital is associated with this account." };
     }
@@ -139,7 +139,7 @@ export async function updateVisitStatusForUi(input: {
   }
 
   try {
-    const context = await requirePermission("visits:update");
+    const context = await requirePermission("opd:visit:update");
     if (!context.hospitalId) {
       return { ok: false as const, error: "No hospital is associated with this account." };
     }
@@ -212,7 +212,7 @@ export async function cancelVisitForUi(input: { visitId: string; reason: string 
   }
 
   try {
-    await requirePermission("visits:update");
+    await requirePermission("opd:visit:update");
     const supabase = await createSupabaseServerClient();
     const { data, error } = await supabase.rpc("cancel_visit", {
       p_visit_id: parsed.data.visitId,
@@ -241,7 +241,7 @@ export async function finalizeVisitForUi(input: {
   }
 
   try {
-    await requirePermission("visits:update");
+    await requirePermission("opd:visit:complete");
     const supabase = await createSupabaseServerClient();
     const { data, error } = await supabase.rpc("finalize_visit", {
       p_visit_id: parsed.data.visitId,

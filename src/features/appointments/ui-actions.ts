@@ -53,7 +53,7 @@ function durationMinutes(startsAt: string, endsAt: string): number {
 
 export async function listAppointmentsForUi() {
   try {
-    const context = await requirePermission("appointments:read");
+    const context = await requirePermission("reception:appointment:read");
     if (!context.hospitalId) {
       return { ok: false as const, error: "No hospital is associated with this account." };
     }
@@ -101,7 +101,7 @@ export async function listAppointmentsForUi() {
 
 export async function listProvidersForUi() {
   try {
-    const context = await requirePermission("appointments:read");
+    const context = await requirePermission("reception:appointment:read");
     if (!context.hospitalId) {
       return { ok: false as const, error: "No hospital is associated with this account." };
     }
@@ -136,7 +136,7 @@ export async function createAppointmentForUi(input: {
   notes: string;
 }) {
   try {
-    const context = await requirePermission("appointments:create");
+    const context = await requirePermission("reception:appointment:create");
     if (!context.hospitalId) {
       return { ok: false as const, error: "No hospital is associated with this account." };
     }
@@ -195,7 +195,7 @@ export async function checkInAppointmentForUi(appointmentId: string) {
   }
 
   try {
-    await requirePermission("visits:create");
+    await requirePermission("reception:visit:create");
     const supabase = await createSupabaseServerClient();
     const { data, error } = await supabase.rpc("check_in_appointment", {
       p_appointment_id: parsed.data,
@@ -225,7 +225,7 @@ export async function setAppointmentStatusForUi(input: {
   }
 
   try {
-    await requirePermission("appointments:update");
+    await requirePermission("reception:appointment:update");
     const supabase = await createSupabaseServerClient();
     const { data, error } = await supabase.rpc("set_appointment_status", {
       p_appointment_id: parsed.data.appointmentId,

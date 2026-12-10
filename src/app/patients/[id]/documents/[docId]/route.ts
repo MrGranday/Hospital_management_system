@@ -10,7 +10,7 @@ export async function GET(
 ) {
   const context = await getAuthContext();
   if (!context) return new NextResponse("Unauthorized", { status: 401 });
-  if (!context.hospitalId || !hasPermission(context, "patients:read")) {
+  if (!context.hospitalId || !hasPermission(context, "reception:patient:read")) {
     return new NextResponse("Forbidden", { status: 403 });
   }
 

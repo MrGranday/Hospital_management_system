@@ -36,11 +36,14 @@ with permission_map (legacy_key, canonical_key) as (
 
     -- Visits / OPD / EMR
     ('visits:create', 'reception:visit:create'),
+    ('visits:create', 'opd:vitals:create'),
     ('visits:read', 'opd:visit:read'),
     ('visits:read', 'reception:visit:read'),
     ('visits:update', 'opd:visit:update'),
     ('visits:update', 'opd:visit:complete'),
     ('visits:update', 'reception:visit:update'),
+    ('visits:update', 'opd:vitals:create'),
+    ('visits:update', 'opd:vitals:update'),
     ('emr:read', 'opd:visit:read'),
     ('emr:create', 'opd:note:create'),
     ('emr:create', 'opd:diagnosis:create'),

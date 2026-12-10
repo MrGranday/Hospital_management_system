@@ -31,7 +31,7 @@ export async function createPatientAction(
   _previous: PatientFormState,
   formData: FormData,
 ): Promise<PatientFormState> {
-  const actor = await getActor("patients:create");
+  const actor = await getActor("reception:patient:create");
   if (!actor) return { error: NOT_AUTHORIZED };
 
   const parsed = patientCreateSchema.safeParse({
@@ -72,7 +72,7 @@ export async function updatePatientAction(
   _previous: PatientFormState,
   formData: FormData,
 ): Promise<PatientFormState> {
-  const actor = await getActor("patients:update");
+  const actor = await getActor("reception:patient:update");
   if (!actor) return { error: NOT_AUTHORIZED };
 
   const parsed = patientUpdateSchema.safeParse({
@@ -127,7 +127,7 @@ export async function archivePatientAction(
   _previous: ArchivePatientState,
   formData: FormData,
 ): Promise<ArchivePatientState> {
-  const actor = await getActor("patients:archive");
+  const actor = await getActor("reception:patient:archive");
   if (!actor) return { error: NOT_AUTHORIZED };
 
   const parsed = patientIdSchema.safeParse(formData.get("id"));
@@ -148,7 +148,7 @@ export async function mergePatientAction(
   _previous: MergePatientState,
   formData: FormData,
 ): Promise<MergePatientState> {
-  const actor = await getActor("patients:merge");
+  const actor = await getActor("reception:patient:merge");
   if (!actor) return { error: NOT_AUTHORIZED };
 
   const parsed = patientMergeSchema.safeParse({
@@ -195,7 +195,7 @@ export async function uploadPatientDocumentAction(
   _previous: DocumentState,
   formData: FormData,
 ): Promise<DocumentState> {
-  const actor = await getActor("patients:update");
+  const actor = await getActor("reception:patient:update");
   if (!actor) return { error: NOT_AUTHORIZED };
 
   const parsed = patientDocumentUploadSchema.safeParse({
@@ -248,7 +248,7 @@ export async function deletePatientDocumentAction(
   _previous: DocumentState,
   formData: FormData,
 ): Promise<DocumentState> {
-  const actor = await getActor("patients:update");
+  const actor = await getActor("reception:patient:update");
   if (!actor) return { error: NOT_AUTHORIZED };
 
   const parsed = patientDocumentIdSchema.safeParse({

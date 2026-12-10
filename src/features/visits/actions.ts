@@ -38,7 +38,7 @@ export async function createVisitAction(
   _previous: VisitFormState,
   formData: FormData,
 ): Promise<VisitFormState> {
-  const actor = await getActor("visits:create");
+  const actor = await getActor("reception:visit:create");
   if (!actor) return { error: NOT_AUTHORIZED };
 
   const parsed = visitCreateSchema.safeParse({
@@ -71,7 +71,7 @@ export async function updateVisitAction(
   _previous: VisitFormState,
   formData: FormData,
 ): Promise<VisitFormState> {
-  const actor = await getActor("visits:update");
+  const actor = await getActor("opd:visit:update");
   if (!actor) return { error: NOT_AUTHORIZED };
 
   const parsed = visitUpdateSchema.safeParse({
@@ -126,7 +126,7 @@ export async function updateVisitStatusAction(
   _previous: UpdateVisitStatusState,
   formData: FormData,
 ): Promise<UpdateVisitStatusState> {
-  const actor = await getActor("visits:update");
+  const actor = await getActor("opd:visit:update");
   if (!actor) return { error: NOT_AUTHORIZED };
 
   const parsed = visitStatusSchema.safeParse({
@@ -171,7 +171,7 @@ export async function cancelVisitAction(
   _previous: CancelVisitState,
   formData: FormData,
 ): Promise<CancelVisitState> {
-  const actor = await getActor("visits:update");
+  const actor = await getActor("opd:visit:update");
   if (!actor) return { error: NOT_AUTHORIZED };
 
   const parsed = visitStatusSchema.safeParse({
@@ -210,7 +210,7 @@ export async function archiveVisitAction(
   _previous: ArchiveVisitState,
   formData: FormData,
 ): Promise<ArchiveVisitState> {
-  const actor = await getActor("visits:update");
+  const actor = await getActor("opd:visit:update");
   if (!actor) return { error: NOT_AUTHORIZED };
 
   const parsed = visitIdSchema.safeParse(formData.get("id"));
@@ -238,7 +238,7 @@ export async function recordVitalsAction(
   _previous: RecordVitalsState,
   formData: FormData,
 ): Promise<RecordVitalsState> {
-  const actor = await getActorWithAnyPermission(["visits:create", "visits:update"]);
+  const actor = await getActorWithAnyPermission(["opd:vitals:create", "opd:vitals:update"]);
   if (!actor) return { error: NOT_AUTHORIZED };
 
   const asNumber = (value: FormDataEntryValue | null): number | undefined => {

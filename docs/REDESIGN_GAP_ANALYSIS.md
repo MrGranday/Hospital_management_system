@@ -347,8 +347,14 @@ server-enforced scope (department/ward/provider/queue) as a separate dimension (
 - [x] SPA sidebar `NAV_GROUPS` now uses canonical keys (`reception:*`, `opd:*`, `inpatient:*`,
   `finance:*`, `pharmacy:*`, `lab:*`, `radiology:*`, `inventory:*`, `hr:*`) instead of legacy
   keys; prefetch already runs only over the permission-filtered page list.
-- [ ] Flip server actions from legacy keys to canonical keys module by module, starting with
-  reception; add per-role grant/deny tests.
+- [x] Flip the reception/visits server actions from legacy keys to canonical keys
+  (`reception:patient:*`, `reception:appointment:*`, `reception:visit:create`,
+  `opd:visit:read/update/complete`, `opd:vitals:create/update`), plus global search and patient
+  document routes.
+- [ ] Flip the remaining modules' server actions (billing/finance, lab, radiology, pharmacy,
+  inventory/purchasing, HR, inpatient/nursing) and then remove the compatibility map.
+- [ ] Align RLS policies with canonical keys. Roles currently keep their legacy grants, so RLS
+  still passes; a role granted *only* canonical keys would be denied until RLS is updated.
 - [ ] Server-enforced scope (department/ward/provider/queue).
 
 **1.3 Patient identity/search.** MRN/name/phone autocomplete, no giant dropdowns, correct
