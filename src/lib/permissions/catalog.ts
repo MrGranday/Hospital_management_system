@@ -32,9 +32,15 @@ export const LEGACY_PERMISSION_MAP = {
   "appointments:update": ["reception:appointment:update"],
 
   // Visits / OPD / EMR
-  "visits:create": ["reception:visit:create"],
+  "visits:create": ["reception:visit:create", "opd:vitals:create"],
   "visits:read": ["opd:visit:read", "reception:visit:read"],
-  "visits:update": ["opd:visit:update", "opd:visit:complete", "reception:visit:update"],
+  "visits:update": [
+    "opd:visit:update",
+    "opd:visit:complete",
+    "reception:visit:update",
+    "opd:vitals:create",
+    "opd:vitals:update",
+  ],
   "emr:read": ["opd:visit:read"],
   "emr:create": [
     "opd:note:create",

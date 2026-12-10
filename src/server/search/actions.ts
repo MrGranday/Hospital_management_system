@@ -15,7 +15,7 @@ import {
 import { createSupabaseServerClient } from "@/server/supabase/server";
 
 export async function searchPatientsAction(rawQuery: string): Promise<EntityOption[]> {
-  const context = await requirePermission("patients:read");
+  const context = await requirePermission("reception:patient:read");
   if (!context.hospitalId) return [];
 
   const rate = checkRateLimit(`search:patients:${context.userId}`, {
@@ -52,7 +52,7 @@ export async function searchPatientsAction(rawQuery: string): Promise<EntityOpti
 }
 
 export async function searchSuppliersAction(rawQuery: string): Promise<EntityOption[]> {
-  const context = await requirePermission("suppliers:read");
+  const context = await requirePermission("inventory:supplier:read");
   if (!context.hospitalId) return [];
 
   const rate = checkRateLimit(`search:suppliers:${context.userId}`, {
