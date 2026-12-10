@@ -2,6 +2,7 @@
 
 import { getAuthContext } from "@/server/auth/session";
 import { createSupabaseServerClient } from "@/server/supabase/server";
+import { permissionSatisfied } from "@/lib/permissions/catalog";
 import type { ActivityCategory, ActivityEntry } from "@/store/app-store";
 
 const ACTIVITY_LIMIT = 100;
@@ -151,7 +152,7 @@ function roleLabel(role: string | null): string {
 export async function getActivityLogAction(): Promise<ActivityLogResult> {
   const context = await getAuthContext();
   if (!context?.hospitalId) return { error: "You are not signed in to a hospital." };
-  if (!context.permissions.includes("audit:read")) {
+  if (!permissionSatisfied(context.permissions, "audit:read")) {
     return { error: "You do not have permission to view the activity log." };
   }
 
@@ -169,7 +170,7 @@ export async function getActivityLogAction(): Promise<ActivityLogResult> {
   ];
   const actorNames = new Map<string, string>();
 
-  if (actorIds.length > 0 && context.permissions.includes("users:read")) {
+  if (actorIds.length > 0 && permissionSatisfied(context.permissions, "users:read")) {
     const { data: profiles } = await supabase
       .from("profiles")
       .select("user_id, full_name")

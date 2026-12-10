@@ -1,5 +1,6 @@
 import "server-only";
 
+import { permissionSatisfied } from "@/lib/permissions/catalog";
 import { getAuthContext } from "@/server/auth/session";
 import { createSupabaseServerClient } from "@/server/supabase/server";
 
@@ -58,7 +59,7 @@ export async function requireModulePermission(
     throw new Error("Authentication required");
   }
 
-  if (!context.permissions.includes(permission)) {
+  if (!permissionSatisfied(context.permissions, permission)) {
     throw new ModulePermissionError(moduleKey, permission);
   }
 
@@ -70,5 +71,5 @@ export function hasModulePermission(
   moduleKey: string,
   permission: string
 ): boolean {
-  return context.permissions.includes(permission);
+  return permissionSatisfied(context.permissions, permission);
 }

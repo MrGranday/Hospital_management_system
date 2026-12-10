@@ -30,4 +30,19 @@ describe("Permission catalog & module independence consistency", () => {
       expect(mod.requires).toEqual([]);
     }
   });
+
+  it("declares every permission referenced by module nav and dashboard widgets", () => {
+    for (const mod of getModules()) {
+      const declared = new Set(mod.permissions.map((perm) => perm.key));
+      for (const item of mod.nav) {
+        expect(declared.has(item.permission), `${mod.key} nav "${item.label}" -> ${item.permission}`).toBe(true);
+      }
+      for (const widget of mod.dashboardWidgets) {
+        expect(
+          declared.has(widget.permission),
+          `${mod.key} widget "${widget.key}" -> ${widget.permission}`
+        ).toBe(true);
+      }
+    }
+  });
 });

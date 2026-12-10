@@ -47,6 +47,7 @@ import {
 } from "lucide-react";
 import { useAppStore, type PageKey } from "@/store/app-store";
 import { pageFromPath, pagePath } from "@/lib/app-routes";
+import { permissionSatisfied } from "@/lib/permissions/catalog";
 import { ROLE_LABELS } from "@/lib/rbac";
 import type { NotificationFeedItem } from "@/lib/notifications";
 import { getNotificationFeedAction } from "@/server/notifications/actions";
@@ -325,7 +326,7 @@ function canAccessNavItem(
   enabledModules: string[],
 ): boolean {
   return (
-    (!item.permission || permissions.includes(item.permission)) &&
+    (!item.permission || permissionSatisfied(permissions, item.permission)) &&
     (!item.requiredModule || enabledModules.includes(item.requiredModule))
   );
 }
@@ -661,7 +662,7 @@ function TopBar({
         {/* Theme toggle */}
         <ThemeToggle />
 
-        {permissions.includes("appointments:read") ? (
+        {permissionSatisfied(permissions, "appointments:read") ? (
           <button
             onClick={() => setPage("appointments")}
             className="hidden sm:flex p-2 rounded-lg hover:bg-accent text-muted-foreground transition-colors"
