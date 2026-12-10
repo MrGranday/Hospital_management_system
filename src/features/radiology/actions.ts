@@ -43,7 +43,7 @@ function revalidateRadiology() {
 
 export async function getRadiologySnapshotAction(): Promise<RadiologySnapshotResult> {
   try {
-    const context = await requirePermission("imaging:read");
+    const context = await requirePermission("radiology:order:read");
     if (!context.hospitalId) {
       return { ok: false, error: "No hospital is associated with this account." };
     }
@@ -93,12 +93,12 @@ export async function getRadiologySnapshotAction(): Promise<RadiologySnapshotRes
         inProgress: orders.filter((order) => order.status === "in_progress").length,
         completed: orders.filter((order) => order.status === "completed").length,
       },
-      canCreate: hasPermission(context, "imaging:create"),
-      canUpdate: hasPermission(context, "imaging:update"),
-      canVerify: hasPermission(context, "imaging:print"),
-      canPrint: hasPermission(context, "imaging:print"),
-      canUpload: hasPermission(context, "imaging:update"),
-      canManageCatalog: hasPermission(context, "imaging:create"),
+      canCreate: hasPermission(context, "radiology:order:create"),
+      canUpdate: hasPermission(context, "radiology:report:create"),
+      canVerify: hasPermission(context, "radiology:report:sign"),
+      canPrint: hasPermission(context, "radiology:report:print"),
+      canUpload: hasPermission(context, "radiology:attachment:upload"),
+      canManageCatalog: hasPermission(context, "radiology:catalog:manage"),
     };
   } catch {
     return { ok: false, error: NOT_AUTHORIZED };
@@ -109,7 +109,7 @@ export async function listRadiologyPatientsAction(): Promise<
   { ok: true; patients: RadiologyPatient[] } | { ok: false; error: string }
 > {
   try {
-    const context = await requirePermission("imaging:read");
+    const context = await requirePermission("radiology:order:read");
     if (!context.hospitalId) {
       return { ok: false, error: "No hospital is associated with this account." };
     }
@@ -145,7 +145,7 @@ export async function listImagingExamsAction(input?: {
   { ok: true; exams: ImagingExamUi[]; canManage: boolean } | { ok: false; error: string }
 > {
   try {
-    const context = await requirePermission("imaging:read");
+    const context = await requirePermission("radiology:order:read");
     if (!context.hospitalId) {
       return { ok: false, error: "No hospital is associated with this account." };
     }
@@ -171,7 +171,7 @@ export async function listImagingExamsAction(input?: {
         currency: row.currency,
         isActive: row.is_active,
       })),
-      canManage: hasPermission(context, "imaging:create"),
+      canManage: hasPermission(context, "radiology:catalog:manage"),
     };
   } catch {
     return { ok: false, error: "You do not have permission to view the exam catalog." };
@@ -187,7 +187,7 @@ export async function createImagingExamAction(input: unknown): Promise<
   }
 
   try {
-    await requirePermission("imaging:create");
+    await requirePermission("radiology:catalog:manage");
     const supabase = await createSupabaseServerClient();
     const { data, error } = await supabase.rpc("create_imaging_exam", {
       p_code: parsed.data.code,
@@ -225,7 +225,7 @@ export async function updateImagingExamAction(input: {
   isActive: boolean;
 }): Promise<ActionResult> {
   try {
-    await requirePermission("imaging:update");
+    await requirePermission("radiology:catalog:manage");
     const supabase = await createSupabaseServerClient();
     const { data, error } = await supabase.rpc("update_imaging_exam", {
       p_exam_id: input.examId,
@@ -252,7 +252,7 @@ export async function createRadiologyOrderAction(input: unknown): Promise<
   { ok: true; orderId: string } | { ok: false; error: string }
 > {
   try {
-    const context = await requirePermission("imaging:create");
+    const context = await requirePermission("radiology:order:create");
     if (!context.hospitalId) {
       return { ok: false, error: "No hospital is associated with this account." };
     }
@@ -291,7 +291,7 @@ export async function startRadiologyStudyAction(
   }
 
   try {
-    await requirePermission("imaging:update");
+    await requirePermission("radiology:exam:perform");
     const supabase = await createSupabaseServerClient();
     const { data, error } = await supabase.rpc("start_radiology_study", {
       p_order_id: parsed.data.orderId,
@@ -328,7 +328,9 @@ export async function saveRadiologyReportAction(input: unknown): Promise<
   }
 
   try {
-    await requirePermission(parsed.data.finalize ? "imaging:print" : "imaging:update");
+    await requirePermission(
+      parsed.data.finalize ? "radiology:report:sign" : "radiology:report:create",
+    );
     const supabase = await createSupabaseServerClient();
     const { data, error } = await supabase.rpc("save_radiology_report", {
       p_order_id: parsed.data.orderId,
@@ -357,7 +359,7 @@ export async function saveRadiologyReportAction(input: unknown): Promise<
 
 export async function updateRadiologyOrderAction(input: unknown): Promise<ActionResult> {
   try {
-    const context = await requirePermission("imaging:update");
+    const context = await requirePermission("radiology:exam:perform");
     if (!context.hospitalId) {
       return { ok: false, error: "No hospital is associated with this account." };
     }
@@ -411,7 +413,7 @@ export async function uploadRadiologyAttachmentAction(
   formData: FormData,
 ): Promise<ActionResult> {
   try {
-    const context = await requirePermission("imaging:update");
+    const context = await requirePermission("radiology:attachment:upload");
     if (!context.hospitalId) {
       return { ok: false, error: "No hospital is associated with this account." };
     }
@@ -472,7 +474,7 @@ export async function listRadiologyAttachmentsAction(
   orderId: string,
 ): Promise<{ ok: true; attachments: RadiologyAttachmentUi[] } | { ok: false; error: string }> {
   try {
-    const context = await requirePermission("imaging:read");
+    const context = await requirePermission("radiology:order:read");
     if (!context.hospitalId) {
       return { ok: false, error: "No hospital is associated with this account." };
     }
@@ -505,7 +507,7 @@ export async function listRadiologyAttachmentsAction(
 
 export async function deleteRadiologyAttachmentAction(attachmentId: string): Promise<ActionResult> {
   try {
-    const context = await requirePermission("imaging:update");
+    const context = await requirePermission("radiology:attachment:upload");
     if (!context.hospitalId) {
       return { ok: false, error: "No hospital is associated with this account." };
     }

@@ -31,7 +31,7 @@ export async function createLabOrderAction(
   _previous: LabFormState,
   formData: FormData,
 ): Promise<LabFormState> {
-  const actor = await getActor("lab:create");
+  const actor = await getActor("lab:order:create");
   if (!actor) return { error: NOT_AUTHORIZED };
 
   const parsed = labOrderCreateSchema.safeParse({
@@ -65,7 +65,7 @@ export async function updateLabOrderAction(
   _previous: LabFormState,
   formData: FormData,
 ): Promise<LabFormState> {
-  const actor = await getActor("lab:update");
+  const actor = await getActor("lab:result:create");
   if (!actor) return { error: NOT_AUTHORIZED };
 
   const parsed = labOrderUpdateSchema.safeParse({
@@ -121,7 +121,7 @@ export async function createLabOrderItemAction(
   _previous: LabFormState,
   formData: FormData,
 ): Promise<LabFormState> {
-  const actor = await getActor("lab:create");
+  const actor = await getActor("lab:order:create");
   if (!actor) return { error: NOT_AUTHORIZED };
 
   const parsed = labOrderItemCreateSchema.safeParse({
@@ -154,7 +154,7 @@ export async function createLabResultAction(
   _previous: LabFormState,
   formData: FormData,
 ): Promise<LabFormState> {
-  const actor = await getActor("lab:create");
+  const actor = await getActor("lab:result:create");
   if (!actor) return { error: NOT_AUTHORIZED };
 
   const parsed = labResultCreateSchema.safeParse({
@@ -191,7 +191,7 @@ export async function verifyLabResultAction(
   _previous: LabFormState,
   formData: FormData,
 ): Promise<LabFormState> {
-  const actor = await getActor("lab:verify");
+  const actor = await getActor("lab:result:verify");
   if (!actor) return { error: NOT_AUTHORIZED };
 
   const resultId = formData.get("resultId");

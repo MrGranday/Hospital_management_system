@@ -13,7 +13,7 @@ export default async function NewLabOrderPage() {
   if (!context) redirect("/login");
   if (!context.hospitalId) redirect("/");
 
-  if (!hasPermission(context, "lab:create")) {
+  if (!hasPermission(context, "lab:order:create")) {
     return (
       <div className="rounded-lg border border-border bg-card p-6">
         <h1 className="text-lg font-semibold">New lab order</h1>

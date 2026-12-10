@@ -57,7 +57,7 @@ function asFlag(value: string | null): LabFlag | null {
 
 export async function listLabOrdersForUi() {
   try {
-    const context = await requirePermission("lab:read");
+    const context = await requirePermission("lab:order:read");
     if (!context.hospitalId) {
       return { ok: false as const, error: "No hospital is associated with this account." };
     }
@@ -169,9 +169,9 @@ export async function listLabOrdersForUi() {
     return {
       ok: true as const,
       orders,
-      canCreate: hasPermission(context, "lab:create"),
-      canUpdate: hasPermission(context, "lab:update"),
-      canVerify: hasPermission(context, "lab:verify"),
+      canCreate: hasPermission(context, "lab:order:create"),
+      canUpdate: hasPermission(context, "lab:result:create"),
+      canVerify: hasPermission(context, "lab:result:verify"),
     };
   } catch {
     return { ok: false as const, error: "You do not have permission to view lab orders." };
@@ -180,7 +180,7 @@ export async function listLabOrdersForUi() {
 
 export async function listLabProvidersForUi() {
   try {
-    const context = await requirePermission("lab:read");
+    const context = await requirePermission("lab:order:read");
     if (!context.hospitalId) {
       return { ok: false as const, error: "No hospital is associated with this account." };
     }
@@ -203,7 +203,7 @@ export async function listLabProvidersForUi() {
 
 export async function listLabTestsForUi(input?: { query?: string; includeInactive?: boolean }) {
   try {
-    const context = await requirePermission("lab:read");
+    const context = await requirePermission("lab:catalog:read");
     if (!context.hospitalId) {
       return { ok: false as const, error: "No hospital is associated with this account." };
     }
@@ -235,7 +235,7 @@ export async function listLabTestsForUi(input?: { query?: string; includeInactiv
       isActive: row.is_active,
     }));
 
-    return { ok: true as const, tests, canManage: hasPermission(context, "lab:create") };
+    return { ok: true as const, tests, canManage: hasPermission(context, "lab:catalog:manage") };
   } catch {
     return { ok: false as const, error: "You do not have permission to view the test catalog." };
   }
@@ -290,7 +290,7 @@ export async function createLabTestForUi(input: {
   }
 
   try {
-    await requirePermission("lab:create");
+    await requirePermission("lab:catalog:manage");
     const supabase = await createSupabaseServerClient();
     const { data, error } = await supabase.rpc("create_lab_test", {
       p_code: parsed.data.code,
@@ -351,7 +351,7 @@ export async function createLabOrderForUi(input: {
   }
 
   try {
-    const context = await requirePermission("lab:create");
+    const context = await requirePermission("lab:order:create");
     if (!context.hospitalId) {
       return { ok: false as const, error: "No hospital is associated with this account." };
     }
@@ -396,7 +396,7 @@ export async function updateLabOrderStatusForUi(input: {
   }
 
   try {
-    const context = await requirePermission("lab:update");
+    const context = await requirePermission("lab:result:create");
     if (!context.hospitalId) {
       return { ok: false as const, error: "No hospital is associated with this account." };
     }
@@ -458,7 +458,7 @@ export async function collectLabSpecimenForUi(input: {
   }
 
   try {
-    await requirePermission("lab:update");
+    await requirePermission("lab:sample:collect");
     const supabase = await createSupabaseServerClient();
     const { data, error } = await supabase.rpc("collect_lab_specimen", {
       p_order_id: parsed.data.orderId,
@@ -496,7 +496,7 @@ export async function receiveLabSpecimenForUi(input: { specimenId: string }) {
   }
 
   try {
-    await requirePermission("lab:update");
+    await requirePermission("lab:sample:collect");
     const supabase = await createSupabaseServerClient();
     const { data, error } = await supabase.rpc("receive_lab_specimen", {
       p_specimen_id: parsed.data.specimenId,
@@ -527,7 +527,7 @@ export async function rejectLabSpecimenForUi(input: { specimenId: string; reason
   }
 
   try {
-    await requirePermission("lab:update");
+    await requirePermission("lab:sample:reject");
     const supabase = await createSupabaseServerClient();
     const { data, error } = await supabase.rpc("reject_lab_specimen", {
       p_specimen_id: parsed.data.specimenId,
@@ -583,7 +583,7 @@ export async function saveLabResultsForUi(input: {
   }
 
   try {
-    const context = await requirePermission("lab:create");
+    const context = await requirePermission("lab:result:create");
     if (!context.hospitalId) {
       return { ok: false as const, error: "No hospital is associated with this account." };
     }
@@ -654,7 +654,7 @@ export async function verifyLabOrderForUi(input: { orderId: string }) {
   }
 
   try {
-    await requirePermission("lab:verify");
+    await requirePermission("lab:result:verify");
     const supabase = await createSupabaseServerClient();
     const { data, error } = await supabase.rpc("verify_lab_order_with_policy", {
       p_order_id: parsed.data.orderId,
@@ -682,7 +682,7 @@ export async function verifyLabOrderForUi(input: { orderId: string }) {
 
 export async function listLabResultsInboxForUi() {
   try {
-    const context = await requirePermission("lab:read");
+    const context = await requirePermission("lab:order:read");
     if (!context.hospitalId) {
       return { ok: false as const, error: "No hospital is associated with this account." };
     }
@@ -723,7 +723,7 @@ export async function acknowledgeLabResultForUi(input: { itemId: string }) {
   }
 
   try {
-    await requirePermission("lab:read");
+    await requirePermission("lab:order:read");
     const supabase = await createSupabaseServerClient();
     const { data, error } = await supabase.rpc("acknowledge_lab_item", {
       p_item_id: parsed.data.itemId,

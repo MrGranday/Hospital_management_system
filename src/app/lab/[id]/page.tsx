@@ -26,7 +26,7 @@ export default async function LabOrderDetailPage({
 
   const hospitalId = context.hospitalId;
 
-  if (!hasPermission(context, "lab:read")) {
+  if (!hasPermission(context, "lab:order:read")) {
     return (
       <div className="rounded-lg border border-border bg-card p-6">
         <h1 className="text-lg font-semibold">Lab order</h1>
@@ -82,8 +82,8 @@ export default async function LabOrderDetailPage({
     latestResultByItem.set(item.id, itemResults?.[itemResults.length - 1]);
   });
 
-  const canUpdate = hasPermission(context, "lab:update");
-  const canVerify = hasPermission(context, "lab:verify");
+  const canUpdate = hasPermission(context, "lab:result:create");
+  const canVerify = hasPermission(context, "lab:result:verify");
 
   return (
     <div className="space-y-6">

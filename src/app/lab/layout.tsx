@@ -15,8 +15,8 @@ export default async function LabLayout({
   if (!context) redirect("/login");
   if (!context.hospitalId) redirect("/");
 
-  const canRead = hasPermission(context, "lab:read");
-  const canCreate = hasPermission(context, "lab:create");
+  const canRead = hasPermission(context, "lab:order:read");
+  const canCreate = hasPermission(context, "lab:order:create");
 
   if (!canRead && !canCreate) {
     return (
