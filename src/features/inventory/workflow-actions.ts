@@ -62,7 +62,7 @@ export async function getInventorySnapshotAction(): Promise<InventorySnapshotRes
       "inventory:read",
       "purchasing:read",
       "purchases:read",
-      "suppliers:read",
+      "inventory:supplier:read",
     ]);
     if (!context.hospitalId) {
       return { ok: false, error: "No hospital is associated with this account." };
@@ -74,7 +74,7 @@ export async function getInventorySnapshotAction(): Promise<InventorySnapshotRes
     const canReadPurchasing =
       hasPermission(context, "purchasing:read") ||
       hasPermission(context, "purchases:read") ||
-      hasPermission(context, "suppliers:read") ||
+      hasPermission(context, "inventory:supplier:read") ||
       context.role === "hospital_admin";
 
     const supabase = await createSupabaseServerClient();
@@ -426,10 +426,10 @@ export async function getInventorySnapshotAction(): Promise<InventorySnapshotRes
           ).length,
         },
         capabilities: {
-          canManageItems: hasPermission(context, "inventory:create"),
+          canManageItems: hasPermission(context, "inventory:item:manage"),
           canMoveStock:
             hasPermission(context, "inventory:update") ||
-            hasPermission(context, "inventory:adjust"),
+            hasPermission(context, "inventory:stock:adjust"),
           canReadPurchasing,
           canManagePurchasing:
             hasPermission(context, "purchasing:create") ||

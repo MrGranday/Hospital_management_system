@@ -367,9 +367,14 @@ server-enforced scope (department/ward/provider/queue) as a separate dimension (
   `opd:visit:read`).
 - [x] Flip the legacy `/patients`, `/appointments` and `/visits` route gates (pages, layouts,
   detail/edit/new routes) and the patient/appointment UI actions to canonical keys.
-- [ ] Flip the remaining modules' server actions (billing/finance, inventory/purchasing,
-  inpatient/nursing), then remove the compatibility map. The finance/billing and
-  `purchases:*`/`purchasing:*` mappings still need an owner decision before flipping.
+- [x] Conservative 1:1 flips for finance/inventory: `billing:read`/invoice creation,
+  `billing:collect`, `billing:discount`, invoice void, `finance:create` (expenses),
+  `finance:export`, `inventory:create` (items), `inventory:adjust`, `suppliers:read`, and the
+  reports billing capability.
+- [ ] Finish the remaining coarse keys when the owner resolves their mappings: `billing:update`,
+  `billing:print`, `finance:read`/`finance:update`, `inventory:read`/`inventory:update`,
+  `purchases:*`, `purchasing:*`, and the two billing `visits:update` calls. Then remove the
+  compatibility map and align RLS policies.
 - [ ] Align RLS policies with canonical keys. Roles currently keep their legacy grants, so RLS
   still passes; a role granted *only* canonical keys would be denied until RLS is updated.
 - [ ] Server-enforced scope (department/ward/provider/queue).

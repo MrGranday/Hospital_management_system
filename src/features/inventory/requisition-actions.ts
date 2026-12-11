@@ -178,7 +178,7 @@ export async function createStockRequestAction(input: unknown) {
 
 export async function decideStockRequestAction(input: unknown) {
   try {
-    const context = await requirePermission("inventory:adjust");
+    const context = await requirePermission("inventory:stock:adjust");
     if (!context.hospitalId) {
       return { ok: false as const, error: "No hospital associated with account." };
     }
@@ -217,7 +217,7 @@ export async function decideStockRequestAction(input: unknown) {
 
 export async function createStockCountAction(input: unknown) {
   try {
-    const context = await requirePermission("inventory:adjust");
+    const context = await requirePermission("inventory:stock:adjust");
     if (!context.hospitalId) {
       return { ok: false as const, error: "No hospital associated with account." };
     }

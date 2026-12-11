@@ -62,7 +62,7 @@ export async function getFinanceSnapshotAction(): Promise<FinanceSnapshotResult>
     }
 
     const hospitalId = context.hospitalId;
-    const canReadInvoices = hasPermission(context, "billing:read");
+    const canReadInvoices = hasPermission(context, "finance:invoice:read");
     const supabase = await createSupabaseServerClient();
 
     const now = new Date();
@@ -248,10 +248,10 @@ export async function getFinanceSnapshotAction(): Promise<FinanceSnapshotResult>
           unpaidInvoiceCount: invoices.filter((invoice) => invoice.balanceMinor > 0).length,
         },
         capabilities: {
-          canCreateExpense: hasPermission(context, "finance:create"),
-          canPayExpense: hasPermission(context, "finance:update"),
           canReadInvoices,
-          canExport: hasPermission(context, "finance:export"),
+          canCreateExpense: hasPermission(context, "finance:expense:create"),
+          canPayExpense: hasPermission(context, "finance:update"),
+          canExport: hasPermission(context, "finance:report:export"),
         },
       },
     };
@@ -262,7 +262,7 @@ export async function getFinanceSnapshotAction(): Promise<FinanceSnapshotResult>
 
 export async function createExpenseAction(input: unknown): Promise<ActionResult> {
   try {
-    await requirePermission("finance:create");
+    await requirePermission("finance:expense:create");
     const parsed = expenseCreateSchema.safeParse(input);
     if (!parsed.success) {
       return { ok: false, error: parsed.error.issues[0]?.message ?? "Check the expense details." };

@@ -165,7 +165,7 @@ export async function createCreditNoteAction(input: unknown) {
 
 export async function decideCreditNoteAction(input: unknown) {
   try {
-    const context = await requirePermission("billing:approve");
+    const context = await requirePermission("finance:discount:approve");
     if (!context.hospitalId) return { ok: false as const, error: "No hospital associated." };
     const parsed = creditNoteDecisionSchema.safeParse(input);
     if (!parsed.success) return { ok: false as const, error: "Invalid decision." };
@@ -203,7 +203,7 @@ export async function decideCreditNoteAction(input: unknown) {
 
 export async function createPatientDepositAction(input: unknown) {
   try {
-    const context = await requirePermission("billing:collect");
+    const context = await requirePermission("finance:payment:create");
     if (!context.hospitalId) return { ok: false as const, error: "No hospital associated." };
     const parsed = patientDepositCreateSchema.safeParse(input);
     if (!parsed.success) {
@@ -230,7 +230,7 @@ export async function createPatientDepositAction(input: unknown) {
 
 export async function openCashShiftAction(input: unknown) {
   try {
-    const context = await requirePermission("billing:collect");
+    const context = await requirePermission("finance:payment:create");
     if (!context.hospitalId) return { ok: false as const, error: "No hospital associated." };
     const parsed = openShiftSchema.safeParse(input);
     if (!parsed.success) return { ok: false as const, error: "Invalid opening float." };
@@ -255,7 +255,7 @@ export async function openCashShiftAction(input: unknown) {
 
 export async function closeCashShiftAction(input: unknown) {
   try {
-    const context = await requirePermission("billing:collect");
+    const context = await requirePermission("finance:payment:create");
     if (!context.hospitalId) return { ok: false as const, error: "No hospital associated." };
     const parsed = closeShiftSchema.safeParse(input);
     if (!parsed.success) return { ok: false as const, error: "Invalid shift close payload." };

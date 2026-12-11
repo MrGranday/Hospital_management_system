@@ -123,7 +123,7 @@ export async function createInvoiceAction(
   _previous: BillingFormState,
   formData: FormData,
 ): Promise<BillingFormState> {
-  const actor = await getActor("billing:create");
+  const actor = await getActor("finance:invoice:create");
   if (!actor) return { error: NOT_AUTHORIZED };
 
   const parsed = invoiceCreateSchema.safeParse({
@@ -231,7 +231,7 @@ export async function voidInvoiceAction(
   _previous: BillingFormState,
   formData: FormData,
 ): Promise<BillingFormState> {
-  const actor = await getActor("billing:update");
+  const actor = await getActor("finance:invoice:void");
   if (!actor) return { error: NOT_AUTHORIZED };
 
   const invoiceId = formData.get("id");
@@ -274,7 +274,7 @@ export async function createInvoiceLineAction(
   _previous: BillingFormState,
   formData: FormData,
 ): Promise<BillingFormState> {
-  const actor = await getActor("billing:create");
+  const actor = await getActor("finance:invoice:create");
   if (!actor) return { error: NOT_AUTHORIZED };
 
   const parsed = invoiceLineCreateSchema.safeParse({
@@ -311,7 +311,7 @@ export async function createPaymentAction(
   _previous: BillingFormState,
   formData: FormData,
 ): Promise<BillingFormState> {
-  const actor = await getActor("billing:create");
+  const actor = await getActor("finance:payment:create");
   if (!actor) return { error: NOT_AUTHORIZED };
 
   const parsed = paymentCreateSchema.safeParse({
