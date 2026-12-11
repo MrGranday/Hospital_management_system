@@ -37,14 +37,14 @@ function asNullable(value: string | null | undefined): string | null {
 
 export async function getPharmacySnapshotAction(): Promise<PharmacySnapshotResult> {
   try {
-    const context = await requirePermission("pharmacy:read");
+    const context = await requirePermission("pharmacy:prescription:read");
     if (!context.hospitalId) {
       return { ok: false, error: "No hospital is associated with this account." };
     }
 
     const supabase = await createSupabaseServerClient();
     const canReadSuppliers =
-      hasPermission(context, "purchasing:read") || hasPermission(context, "suppliers:read");
+      hasPermission(context, "purchasing:read") || hasPermission(context, "inventory:supplier:read");
 
     const [
       inventoryResult,
@@ -188,12 +188,12 @@ export async function getPharmacySnapshotAction(): Promise<PharmacySnapshotResul
         salesTodayMinor: todaySales.reduce((sum, sale) => sum + sale.totalMinor, 0),
         transactionsToday: todaySales.length,
       },
-      canCreateItem: hasPermission(context, "pharmacy:create"),
-      canReceiveStock: hasPermission(context, "pharmacy:create"),
-      canDispense: hasPermission(context, "pharmacy:create"),
-      canSell: hasPermission(context, "pharmacy:create"),
+      canCreateItem: hasPermission(context, "pharmacy:catalog:manage"),
+      canReceiveStock: hasPermission(context, "pharmacy:stock:adjust"),
+      canDispense: hasPermission(context, "pharmacy:dispense:create"),
+      canSell: hasPermission(context, "pharmacy:sale:create"),
       canReadSuppliers,
-      canReleaseUnpaid: hasPermission(context, "billing:release_unpaid"),
+      canReleaseUnpaid: hasPermission(context, "finance:waiver:apply"),
     };
   } catch {
     return { ok: false, error: NOT_AUTHORIZED };
@@ -204,7 +204,7 @@ export async function listPharmacyPatientsAction(): Promise<
   { ok: true; patients: PharmacyPatient[] } | { ok: false; error: string }
 > {
   try {
-    const context = await requirePermission("patients:read");
+    const context = await requirePermission("reception:patient:read");
     if (!context.hospitalId) {
       return { ok: false, error: "No hospital is associated with this account." };
     }
@@ -235,7 +235,7 @@ export async function listPharmacyPatientsAction(): Promise<
 
 export async function createPharmacyItemAction(input: unknown): Promise<ActionResult> {
   try {
-    await requirePermission("pharmacy:create");
+    await requirePermission("pharmacy:catalog:manage");
 
     const parsed = pharmacyItemCreateSchema.safeParse(input);
     if (!parsed.success) {
@@ -267,7 +267,7 @@ export async function createPharmacyItemAction(input: unknown): Promise<ActionRe
 
 export async function receivePharmacyStockAction(input: unknown): Promise<ActionResult> {
   try {
-    await requirePermission("pharmacy:create");
+    await requirePermission("pharmacy:stock:adjust");
 
     const parsed = pharmacyStockReceiveSchema.safeParse(input);
     if (!parsed.success) {
@@ -297,7 +297,7 @@ export async function receivePharmacyStockAction(input: unknown): Promise<Action
 
 export async function preparePrescriptionAction(input: unknown): Promise<ActionResult> {
   try {
-    await requirePermission("pharmacy:create");
+    await requirePermission("pharmacy:dispense:create");
 
     const parsed = pharmacyPrepareSchema.safeParse(input);
     if (!parsed.success) {
@@ -320,7 +320,7 @@ export async function preparePrescriptionAction(input: unknown): Promise<ActionR
 
 export async function dispensePrescriptionItemAction(input: unknown): Promise<ActionResult> {
   try {
-    await requirePermission("pharmacy:create");
+    await requirePermission("pharmacy:dispense:create");
 
     const parsed = pharmacyDispenseSchema.safeParse(input);
     if (!parsed.success) {
@@ -348,7 +348,7 @@ export async function dispensePrescriptionItemAction(input: unknown): Promise<Ac
 
 export async function createPharmacySaleAction(input: unknown): Promise<ActionResult> {
   try {
-    await requirePermission("pharmacy:create");
+    await requirePermission("pharmacy:sale:create");
 
     const parsed = pharmacySaleSchema.safeParse(input);
     if (!parsed.success) {

@@ -36,7 +36,7 @@ export async function createStockLocationAction(
   _previous: PharmacyFormState,
   formData: FormData,
 ): Promise<PharmacyFormState> {
-  const actor = await getActor("inventory:create");
+  const actor = await getActor("inventory:item:manage");
   if (!actor) return { error: NOT_AUTHORIZED };
 
   const parsed = stockLocationCreateSchema.safeParse({
@@ -66,7 +66,7 @@ export async function updateStockLocationAction(
   _previous: PharmacyFormState,
   formData: FormData,
 ): Promise<PharmacyFormState> {
-  const actor = await getActor("inventory:update");
+  const actor = await getActor("inventory:item:manage");
   if (!actor) return { error: NOT_AUTHORIZED };
 
   const parsed = stockLocationUpdateSchema.safeParse({
@@ -110,7 +110,7 @@ export async function createItemAction(
   _previous: PharmacyFormState,
   formData: FormData,
 ): Promise<PharmacyFormState> {
-  const actor = await getActor("inventory:create");
+  const actor = await getActor("inventory:item:manage");
   if (!actor) return { error: NOT_AUTHORIZED };
 
   const parsed = itemCreateSchema.safeParse({
@@ -150,7 +150,7 @@ export async function updateItemAction(
   _previous: PharmacyFormState,
   formData: FormData,
 ): Promise<PharmacyFormState> {
-  const actor = await getActor("inventory:update");
+  const actor = await getActor("inventory:item:manage");
   if (!actor) return { error: NOT_AUTHORIZED };
 
   const parsed = itemUpdateSchema.safeParse({
@@ -203,7 +203,7 @@ export async function createItemBatchAction(
   _previous: PharmacyFormState,
   formData: FormData,
 ): Promise<PharmacyFormState> {
-  const actor = await getActor("inventory:create");
+  const actor = await getActor("inventory:item:manage");
   if (!actor) return { error: NOT_AUTHORIZED };
 
   const parsed = itemBatchCreateSchema.safeParse({
@@ -240,7 +240,7 @@ export async function updateItemBatchAction(
   _previous: PharmacyFormState,
   formData: FormData,
 ): Promise<PharmacyFormState> {
-  const actor = await getActor("inventory:update");
+  const actor = await getActor("inventory:item:manage");
   if (!actor) return { error: NOT_AUTHORIZED };
 
   const parsed = itemBatchUpdateSchema.safeParse({
@@ -334,7 +334,7 @@ export async function createDispensationAction(
   _previous: PharmacyFormState,
   formData: FormData,
 ): Promise<PharmacyFormState> {
-  const actor = await getActor("pharmacy:create");
+  const actor = await getActor("pharmacy:dispense:create");
   if (!actor) return { error: NOT_AUTHORIZED };
 
   const parsed = dispensationCreateSchema.safeParse({
@@ -369,7 +369,7 @@ export async function createStockAdjustmentAction(
   _previous: PharmacyFormState,
   formData: FormData,
 ): Promise<PharmacyFormState> {
-  const actor = await getActor("inventory:create");
+  const actor = await getActor("inventory:stock:adjust");
   if (!actor) return { error: NOT_AUTHORIZED };
 
   const parsed = stockAdjustmentCreateSchema.safeParse({
