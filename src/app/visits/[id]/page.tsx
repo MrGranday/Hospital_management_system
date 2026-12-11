@@ -24,7 +24,7 @@ export default async function VisitDetailPage({
   if (!context) redirect("/login");
   if (!context.hospitalId) redirect("/");
 
-  if (!hasPermission(context, "visits:read")) {
+  if (!hasPermission(context, "reception:visit:read")) {
     return (
       <div className="rounded-lg border border-border bg-card p-6">
         <h1 className="text-lg font-semibold">Visit</h1>
@@ -64,7 +64,7 @@ export default async function VisitDetailPage({
     .eq("hospital_id", context.hospitalId)
     .maybeSingle();
 
-  const canUpdate = hasPermission(context, "visits:update");
+  const canUpdate = hasPermission(context, "reception:visit:update");
 
   return (
     <div className="space-y-6">

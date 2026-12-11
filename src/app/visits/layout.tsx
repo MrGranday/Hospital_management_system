@@ -15,8 +15,8 @@ export default async function VisitsLayout({
   if (!context) redirect("/login");
   if (!context.hospitalId) redirect("/");
 
-  const canRead = hasPermission(context, "visits:read");
-  const canCreate = hasPermission(context, "visits:create");
+  const canRead = hasPermission(context, "reception:visit:read");
+  const canCreate = hasPermission(context, "reception:visit:create");
 
   if (!canRead && !canCreate) {
     return (

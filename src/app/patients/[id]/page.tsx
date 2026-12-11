@@ -44,7 +44,7 @@ export default async function PatientDetailPage({
   if (!context) redirect("/login");
   if (!context.hospitalId) redirect("/");
 
-  if (!hasPermission(context, "patients:read")) {
+  if (!hasPermission(context, "reception:patient:read")) {
     return (
       <div className="rounded-lg border border-border bg-card p-6">
         <h1 className="text-lg font-semibold">Patient record</h1>
@@ -82,9 +82,9 @@ export default async function PatientDetailPage({
     .eq("hospital_id", context.hospitalId)
     .order("created_at", { ascending: false });
 
-  const canUpdate = hasPermission(context, "patients:update");
-  const canArchive = hasPermission(context, "patients:archive");
-  const canMerge = hasPermission(context, "patients:merge");
+  const canUpdate = hasPermission(context, "reception:patient:update");
+  const canArchive = hasPermission(context, "reception:patient:archive");
+  const canMerge = hasPermission(context, "reception:patient:merge");
 
   return (
     <div className="space-y-6">

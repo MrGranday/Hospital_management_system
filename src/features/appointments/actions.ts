@@ -29,7 +29,7 @@ export async function createAppointmentAction(
   _previous: AppointmentFormState,
   formData: FormData,
 ): Promise<AppointmentFormState> {
-  const actor = await getActor("appointments:create");
+  const actor = await getActor("reception:appointment:create");
   if (!actor) return { error: NOT_AUTHORIZED };
 
   const parsed = appointmentCreateSchema.safeParse({
@@ -69,7 +69,7 @@ export async function updateAppointmentAction(
   _previous: AppointmentFormState,
   formData: FormData,
 ): Promise<AppointmentFormState> {
-  const actor = await getActor("appointments:update");
+  const actor = await getActor("reception:appointment:update");
   if (!actor) return { error: NOT_AUTHORIZED };
 
   const parsed = appointmentUpdateSchema.safeParse({
@@ -124,7 +124,7 @@ export async function updateAppointmentStatusAction(
   _previous: UpdateAppointmentStatusState,
   formData: FormData,
 ): Promise<UpdateAppointmentStatusState> {
-  const actor = await getActor("appointments:update");
+  const actor = await getActor("reception:appointment:update");
   if (!actor) return { error: NOT_AUTHORIZED };
 
   const parsed = appointmentStatusSchema.safeParse({
@@ -163,7 +163,7 @@ export async function cancelAppointmentAction(
   _previous: CancelAppointmentState,
   formData: FormData,
 ): Promise<CancelAppointmentState> {
-  const actor = await getActor("appointments:update");
+  const actor = await getActor("reception:appointment:update");
   if (!actor) return { error: NOT_AUTHORIZED };
 
   const parsed = appointmentStatusSchema.safeParse({
@@ -202,7 +202,7 @@ export async function archiveAppointmentAction(
   _previous: ArchiveAppointmentState,
   formData: FormData,
 ): Promise<ArchiveAppointmentState> {
-  const actor = await getActor("appointments:update");
+  const actor = await getActor("reception:appointment:update");
   if (!actor) return { error: NOT_AUTHORIZED };
 
   const parsed = appointmentIdSchema.safeParse(formData.get("id"));

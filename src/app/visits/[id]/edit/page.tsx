@@ -18,7 +18,7 @@ export default async function EditVisitPage({
   if (!context) redirect("/login");
   if (!context.hospitalId) redirect("/");
 
-  if (!hasPermission(context, "visits:update")) {
+  if (!hasPermission(context, "reception:visit:update")) {
     return (
       <div className="rounded-lg border border-border bg-card p-6">
         <h1 className="text-lg font-semibold">Edit visit</h1>

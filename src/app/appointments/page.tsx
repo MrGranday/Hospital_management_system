@@ -34,7 +34,7 @@ export default async function AppointmentsPage({
   if (!context) redirect("/login");
   if (!context.hospitalId) redirect("/");
 
-  if (!hasPermission(context, "appointments:read")) {
+  if (!hasPermission(context, "reception:appointment:read")) {
     return (
       <div className="rounded-lg border border-border bg-card p-6">
         <h1 className="text-lg font-semibold">Appointments</h1>
@@ -68,8 +68,8 @@ export default async function AppointmentsPage({
   const appointments = data ?? [];
   const total = appointments[0]?.total_count ?? 0;
   const totalPages = Math.max(1, Math.ceil(total / APPOINTMENT_PAGE_SIZE));
-  const canUpdate = hasPermission(context, "appointments:update");
-  const canCreate = hasPermission(context, "appointments:create");
+  const canUpdate = hasPermission(context, "reception:appointment:update");
+  const canCreate = hasPermission(context, "reception:appointment:create");
 
   return (
     <div className="space-y-6">
