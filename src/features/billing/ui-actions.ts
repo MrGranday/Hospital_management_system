@@ -138,7 +138,7 @@ function rpcError(message: string): string {
 
 export async function listInvoicesForUi() {
   try {
-    const context = await requirePermission("billing:read");
+    const context = await requirePermission("finance:invoice:read");
     if (!context.hospitalId) {
       return { ok: false as const, error: "No hospital is associated with this account." };
     }
@@ -213,7 +213,7 @@ export async function listInvoicesForUi() {
     return {
       ok: true as const,
       invoices,
-      canCreate: hasPermission(context, "billing:create"),
+      canCreate: hasPermission(context, "finance:invoice:create"),
       canUpdate: hasPermission(context, "billing:update"),
       canPrint: hasPermission(context, "billing:print"),
     };
@@ -255,7 +255,7 @@ export async function createInvoiceForUi(input: {
   }
 
   try {
-    const context = await requirePermission("billing:create");
+    const context = await requirePermission("finance:invoice:create");
     if (!context.hospitalId) {
       return { ok: false as const, error: "No hospital is associated with this account." };
     }
@@ -312,7 +312,7 @@ export async function recordPaymentForUi(input: {
   }
 
   try {
-    const context = await requirePermission("billing:create");
+    const context = await requirePermission("finance:payment:create");
     if (!context.hospitalId) {
       return { ok: false as const, error: "No hospital is associated with this account." };
     }
@@ -528,7 +528,7 @@ const chargeInvoiceSchema = z.object({
 
 export async function listServicesForUi(input?: { query?: string; includeInactive?: boolean }) {
   try {
-    const context = await requirePermission("billing:read");
+    const context = await requirePermission("finance:invoice:read");
     if (!context.hospitalId) {
       return { ok: false as const, error: "No hospital is associated with this account." };
     }
@@ -683,7 +683,7 @@ export async function listCashierInvoicesForUi(input?: { query?: string; limit?:
   }
 
   try {
-    const context = await requirePermission("billing:read");
+    const context = await requirePermission("finance:invoice:read");
     if (!context.hospitalId) {
       return { ok: false as const, error: "No hospital is associated with this account." };
     }
@@ -718,8 +718,8 @@ export async function listCashierInvoicesForUi(input?: { query?: string; limit?:
     return {
       ok: true as const,
       invoices,
-      canCollect: hasPermission(context, "billing:collect"),
-      canDiscount: hasPermission(context, "billing:discount"),
+      canCollect: hasPermission(context, "finance:payment:create"),
+      canDiscount: hasPermission(context, "finance:discount:apply"),
       canPrint: hasPermission(context, "billing:print"),
     };
   } catch {
@@ -734,7 +734,7 @@ export async function getCashierInvoiceForUi(invoiceId: string) {
   }
 
   try {
-    const context = await requirePermission("billing:read");
+    const context = await requirePermission("finance:invoice:read");
     if (!context.hospitalId) {
       return { ok: false as const, error: "No hospital is associated with this account." };
     }
@@ -805,8 +805,8 @@ export async function getCashierInvoiceForUi(invoiceId: string) {
     return {
       ok: true as const,
       detail,
-      canCollect: hasPermission(context, "billing:collect"),
-      canDiscount: hasPermission(context, "billing:discount"),
+      canCollect: hasPermission(context, "finance:payment:create"),
+      canDiscount: hasPermission(context, "finance:discount:apply"),
       canPrint: hasPermission(context, "billing:print"),
     };
   } catch {
@@ -825,7 +825,7 @@ export async function applyInvoiceDiscountForUi(input: {
   }
 
   try {
-    await requirePermission("billing:discount");
+    await requirePermission("finance:discount:apply");
     const supabase = await createSupabaseServerClient();
     const { data, error } = await supabase.rpc("apply_invoice_discount", {
       p_invoice_id: parsed.data.invoiceId,
@@ -860,7 +860,7 @@ export async function recordSplitPaymentForUi(input: {
   }
 
   try {
-    await requirePermission("billing:collect");
+    await requirePermission("finance:payment:create");
     const supabase = await createSupabaseServerClient();
     const { data, error } = await supabase.rpc("record_split_payment", {
       p_invoice_id: parsed.data.invoiceId,
@@ -929,7 +929,7 @@ export async function createWalkInCustomerForUi(input: {
 
 export async function searchWalkInCustomersForUi(query?: string) {
   try {
-    const context = await requirePermission("billing:read");
+    const context = await requirePermission("finance:invoice:read");
     if (!context.hospitalId) {
       return { ok: false as const, error: "No hospital is associated with this account." };
     }
@@ -976,7 +976,7 @@ export async function createWalkInInvoiceForUi(input: {
   }
 
   try {
-    await requirePermission("billing:create");
+    await requirePermission("finance:invoice:create");
     const supabase = await createSupabaseServerClient();
     const { data, error } = await supabase.rpc("create_walk_in_invoice", {
       p_customer_id: parsed.data.customerId,
@@ -1018,7 +1018,7 @@ export async function createInvoiceFromChargesForUi(input: {
   }
 
   try {
-    await requirePermission("billing:create");
+    await requirePermission("finance:invoice:create");
     const supabase = await createSupabaseServerClient();
     const { data, error } = await supabase.rpc("create_invoice_from_charges", {
       p_patient_id: parsed.data.patientId,
@@ -1154,7 +1154,7 @@ export async function listPendingChargesForUi(input: { patientId: string; visitI
 
 export async function listServicePriceHistoryForUi(input: { serviceId: string }) {
   try {
-    const context = await requirePermission("billing:read");
+    const context = await requirePermission("finance:invoice:read");
     if (!context.hospitalId) {
       return { ok: false as const, error: "No hospital is associated with this account." };
     }

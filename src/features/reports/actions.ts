@@ -112,7 +112,7 @@ export async function getReportSnapshotAction(): Promise<ReportSnapshotResult> {
       hasPermission(context, "inpatient:dashboard:read") ||
       hasPermission(context, "inpatient:ward:manage") ||
       hasPermission(context, "inpatient:emergency:read");
-    const canBilling = hasPermission(context, "billing:read");
+    const canBilling = hasPermission(context, "finance:invoice:read");
     const canFinance = hasPermission(context, "finance:read");
     const canWorkforce = hasPermission(context, "hr:staff:read");
     const canLab = hasPermission(context, "lab:order:read");
