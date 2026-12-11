@@ -357,7 +357,12 @@ server-enforced scope (department/ward/provider/queue) as a separate dimension (
 - [x] Flip the HR server actions, workflow actions, layouts and pages from legacy keys to
   canonical keys (`hr:staff:*`, `hr:department:manage`, `hr:shift:manage`,
   `hr:attendance:*`, `hr:leave:*`).
-- [ ] Flip the remaining modules' server actions (billing/finance, pharmacy, inventory/purchasing,
+- [x] Flip the pharmacy server actions and workflow actions to canonical keys
+  (`pharmacy:prescription:read`, `pharmacy:catalog:manage`, `pharmacy:dispense:create`,
+  `pharmacy:sale:create`, `pharmacy:stock:adjust`, `inventory:item:manage`,
+  `inventory:stock:adjust`, `finance:waiver:apply`). The generic stock-movement action and
+  `purchasing:read` stay on legacy keys pending the purchasing decision.
+- [ ] Flip the remaining modules' server actions (billing/finance, inventory/purchasing,
   inpatient/nursing, EMR) and then remove the compatibility map. The finance/billing and
   `purchases:*`/`purchasing:*` mappings still need an owner decision before flipping.
 - [ ] Align RLS policies with canonical keys. Roles currently keep their legacy grants, so RLS
