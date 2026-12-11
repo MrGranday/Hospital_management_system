@@ -41,7 +41,7 @@ export async function createClinicalNoteAction(
   _previous: EmrFormState,
   formData: FormData,
 ): Promise<EmrFormState> {
-  const actor = await getActor("emr:create");
+  const actor = await getActor("opd:note:create");
   if (!actor) return { error: NOT_AUTHORIZED };
 
   const parsed = clinicalNoteCreateSchema.safeParse({
@@ -77,7 +77,7 @@ export async function updateClinicalNoteAction(
   _previous: EmrFormState,
   formData: FormData,
 ): Promise<EmrFormState> {
-  const actor = await getActor("emr:update");
+  const actor = await getActor("opd:note:addendum");
   if (!actor) return { error: NOT_AUTHORIZED };
 
   const parsed = clinicalNoteUpdateSchema.safeParse({
@@ -125,7 +125,7 @@ export async function createDiagnosisAction(
   _previous: EmrFormState,
   formData: FormData,
 ): Promise<EmrFormState> {
-  const actor = await getActor("emr:create");
+  const actor = await getActor("opd:diagnosis:create");
   if (!actor) return { error: NOT_AUTHORIZED };
 
   const parsed = diagnosisCreateSchema.safeParse({
@@ -163,7 +163,7 @@ export async function updateDiagnosisAction(
   _previous: EmrFormState,
   formData: FormData,
 ): Promise<EmrFormState> {
-  const actor = await getActor("emr:update");
+  const actor = await getActor("opd:diagnosis:create");
   if (!actor) return { error: NOT_AUTHORIZED };
 
   const parsed = diagnosisUpdateSchema.safeParse({
@@ -212,7 +212,7 @@ export async function createAllergyAction(
   _previous: EmrFormState,
   formData: FormData,
 ): Promise<EmrFormState> {
-  const actor = await getActor("emr:create");
+  const actor = await getActor("reception:allergy:create");
   if (!actor) return { error: NOT_AUTHORIZED };
 
   const parsed = allergyCreateSchema.safeParse({
@@ -247,7 +247,7 @@ export async function updateAllergyAction(
   _previous: EmrFormState,
   formData: FormData,
 ): Promise<EmrFormState> {
-  const actor = await getActor("emr:update");
+  const actor = await getActor("reception:allergy:update");
   if (!actor) return { error: NOT_AUTHORIZED };
 
   const parsed = allergyUpdateSchema.safeParse({
@@ -294,7 +294,7 @@ export async function createProblemAction(
   _previous: EmrFormState,
   formData: FormData,
 ): Promise<EmrFormState> {
-  const actor = await getActor("emr:create");
+  const actor = await getActor("opd:diagnosis:create");
   if (!actor) return { error: NOT_AUTHORIZED };
 
   const parsed = problemCreateSchema.safeParse({
@@ -331,7 +331,7 @@ export async function updateProblemAction(
   _previous: EmrFormState,
   formData: FormData,
 ): Promise<EmrFormState> {
-  const actor = await getActor("emr:update");
+  const actor = await getActor("opd:diagnosis:create");
   if (!actor) return { error: NOT_AUTHORIZED };
 
   const parsed = problemUpdateSchema.safeParse({
@@ -380,7 +380,7 @@ export async function createPrescriptionAction(
   _previous: EmrFormState,
   formData: FormData,
 ): Promise<EmrFormState> {
-  const actor = await getActor("emr:create");
+  const actor = await getActor("opd:prescription:create");
   if (!actor) return { error: NOT_AUTHORIZED };
 
   const parsed = prescriptionCreateSchema.safeParse({
@@ -416,7 +416,7 @@ export async function updatePrescriptionAction(
   _previous: EmrFormState,
   formData: FormData,
 ): Promise<EmrFormState> {
-  const actor = await getActor("emr:update");
+  const actor = await getActor("opd:prescription:issue");
   if (!actor) return { error: NOT_AUTHORIZED };
 
   const parsed = prescriptionUpdateSchema.safeParse({
@@ -463,7 +463,7 @@ export async function createPrescriptionItemAction(
   _previous: EmrFormState,
   formData: FormData,
 ): Promise<EmrFormState> {
-  const actor = await getActor("emr:create");
+  const actor = await getActor("opd:prescription:create");
   if (!actor) return { error: NOT_AUTHORIZED };
 
   const parsed = prescriptionItemCreateSchema.safeParse({
@@ -503,7 +503,7 @@ export async function updatePrescriptionItemAction(
   _previous: EmrFormState,
   formData: FormData,
 ): Promise<EmrFormState> {
-  const actor = await getActor("emr:update");
+  const actor = await getActor("opd:prescription:issue");
   if (!actor) return { error: NOT_AUTHORIZED };
 
   const parsed = prescriptionItemUpdateSchema.safeParse({
@@ -560,7 +560,7 @@ const emrNoteInputSchema = z.object({
 export type EmrNoteResult = { ok: true } | { ok: false; error: string };
 
 export async function createEmrNoteAction(input: unknown): Promise<EmrNoteResult> {
-  const actor = await getActor("emr:create");
+  const actor = await getActor("opd:note:create");
   if (!actor) return { ok: false, error: NOT_AUTHORIZED };
 
   const parsed = emrNoteInputSchema.safeParse(input);
