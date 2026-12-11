@@ -18,7 +18,7 @@ export default async function AttendancePage({
 
   const hospitalId = context.hospitalId;
 
-  if (!hasPermission(context, "hr:read")) {
+  if (!hasPermission(context, "hr:attendance:read")) {
     return (
       <div className="rounded-lg border border-border bg-card p-6">
         <h1 className="text-lg font-semibold">Attendance</h1>

@@ -37,7 +37,7 @@ export async function createDepartmentAction(
   _previous: HrFormState,
   formData: FormData,
 ): Promise<HrFormState> {
-  const actor = await getActor("hr:create");
+  const actor = await getActor("hr:department:manage");
   if (!actor) return { error: NOT_AUTHORIZED };
 
   const parsed = departmentCreateSchema.safeParse({
@@ -68,7 +68,7 @@ export async function updateDepartmentAction(
   _previous: HrFormState,
   formData: FormData,
 ): Promise<HrFormState> {
-  const actor = await getActor("hr:update");
+  const actor = await getActor("hr:department:manage");
   if (!actor) return { error: NOT_AUTHORIZED };
 
   const parsed = departmentUpdateSchema.safeParse({
@@ -112,7 +112,7 @@ export async function createStaffAction(
   _previous: HrFormState,
   formData: FormData,
 ): Promise<HrFormState> {
-  const actor = await getActor("hr:create");
+  const actor = await getActor("hr:staff:create");
   if (!actor) return { error: NOT_AUTHORIZED };
 
   const parsed = staffCreateSchema.safeParse({
@@ -157,7 +157,7 @@ export async function updateStaffAction(
   _previous: HrFormState,
   formData: FormData,
 ): Promise<HrFormState> {
-  const actor = await getActor("hr:update");
+  const actor = await getActor("hr:staff:update");
   if (!actor) return { error: NOT_AUTHORIZED };
 
   const parsed = staffUpdateSchema.safeParse({
@@ -213,7 +213,7 @@ export async function createShiftAction(
   _previous: HrFormState,
   formData: FormData,
 ): Promise<HrFormState> {
-  const actor = await getActor("hr:create");
+  const actor = await getActor("hr:shift:manage");
   if (!actor) return { error: NOT_AUTHORIZED };
 
   const parsed = shiftCreateSchema.safeParse({
@@ -252,7 +252,7 @@ export async function updateShiftAction(
   _previous: HrFormState,
   formData: FormData,
 ): Promise<HrFormState> {
-  const actor = await getActor("hr:update");
+  const actor = await getActor("hr:shift:manage");
   if (!actor) return { error: NOT_AUTHORIZED };
 
   const parsed = shiftUpdateSchema.safeParse({
@@ -304,7 +304,7 @@ export async function createAttendanceAction(
   _previous: HrFormState,
   formData: FormData,
 ): Promise<HrFormState> {
-  const actor = await getActor("hr:create");
+  const actor = await getActor("hr:attendance:record");
   if (!actor) return { error: NOT_AUTHORIZED };
 
   const parsed = attendanceCreateSchema.safeParse({
@@ -343,7 +343,7 @@ export async function updateAttendanceAction(
   _previous: HrFormState,
   formData: FormData,
 ): Promise<HrFormState> {
-  const actor = await getActor("hr:update");
+  const actor = await getActor("hr:attendance:record");
   if (!actor) return { error: NOT_AUTHORIZED };
 
   const parsed = attendanceUpdateSchema.safeParse({
@@ -395,7 +395,7 @@ export async function createLeaveRequestAction(
   _previous: HrFormState,
   formData: FormData,
 ): Promise<HrFormState> {
-  const actor = await getActor("hr:create");
+  const actor = await getActor("hr:leave:request");
   if (!actor) return { error: NOT_AUTHORIZED };
 
   const parsed = leaveRequestCreateSchema.safeParse({
@@ -433,7 +433,7 @@ export async function updateLeaveRequestAction(
   _previous: HrFormState,
   formData: FormData,
 ): Promise<HrFormState> {
-  const actor = await getActor("hr:update");
+  const actor = await getActor("hr:leave:approve");
   if (!actor) return { error: NOT_AUTHORIZED };
 
   const parsed = leaveRequestUpdateSchema.safeParse({

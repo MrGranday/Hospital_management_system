@@ -15,8 +15,8 @@ export default async function HrLayout({
   if (!context) redirect("/login");
   if (!context.hospitalId) redirect("/");
 
-  const canRead = hasPermission(context, "hr:read");
-  const canCreate = hasPermission(context, "hr:create");
+  const canRead = hasPermission(context, "hr:staff:read");
+  const canCreate = hasPermission(context, "hr:staff:create");
 
   if (!canRead && !canCreate) {
     return (
