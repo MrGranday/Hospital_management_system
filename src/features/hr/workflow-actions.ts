@@ -51,7 +51,7 @@ function attendanceBucket(status: string): "present" | "absent" | "leave" {
 
 export async function getHrSnapshotAction(): Promise<HrSnapshotResult> {
   try {
-    const context = await requirePermission("hr:read");
+    const context = await requirePermission("hr:staff:read");
     if (!context.hospitalId) {
       return { ok: false, error: "No hospital is associated with this account." };
     }
@@ -282,8 +282,8 @@ export async function getHrSnapshotAction(): Promise<HrSnapshotResult> {
         },
         capabilities: {
           canRead: true,
-          canCreate: hasPermission(context, "hr:create"),
-          canUpdate: hasPermission(context, "hr:update"),
+          canCreate: hasPermission(context, "hr:staff:create"),
+          canUpdate: hasPermission(context, "hr:staff:update"),
         } satisfies HrCapabilities,
       },
     };
@@ -294,7 +294,7 @@ export async function getHrSnapshotAction(): Promise<HrSnapshotResult> {
 
 export async function createDepartmentAction(input: unknown): Promise<ActionResult> {
   try {
-    const context = await requirePermission("hr:create");
+    const context = await requirePermission("hr:department:manage");
     if (!context.hospitalId) return { ok: false, error: "No hospital is associated with this account." };
     const parsed = departmentCreateSchema.safeParse(input);
     if (!parsed.success) {
@@ -318,7 +318,7 @@ export async function createDepartmentAction(input: unknown): Promise<ActionResu
 
 export async function createStaffAction(input: unknown): Promise<ActionResult> {
   try {
-    const context = await requirePermission("hr:create");
+    const context = await requirePermission("hr:staff:create");
     if (!context.hospitalId) return { ok: false, error: "No hospital is associated with this account." };
     const parsed = staffCreateSchema.safeParse(input);
     if (!parsed.success) {
@@ -349,7 +349,7 @@ export async function createStaffAction(input: unknown): Promise<ActionResult> {
 
 export async function createShiftAction(input: unknown): Promise<ActionResult> {
   try {
-    const context = await requirePermission("hr:create");
+    const context = await requirePermission("hr:shift:manage");
     if (!context.hospitalId) return { ok: false, error: "No hospital is associated with this account." };
     const parsed = shiftCreateSchema.safeParse(input);
     if (!parsed.success) {
@@ -377,7 +377,7 @@ export async function createShiftAction(input: unknown): Promise<ActionResult> {
 
 export async function createAttendanceAction(input: unknown): Promise<ActionResult> {
   try {
-    const context = await requirePermission("hr:create");
+    const context = await requirePermission("hr:attendance:record");
     if (!context.hospitalId) return { ok: false, error: "No hospital is associated with this account." };
     const parsed = attendanceCreateSchema.safeParse(input);
     if (!parsed.success) {
@@ -405,7 +405,7 @@ export async function createAttendanceAction(input: unknown): Promise<ActionResu
 
 export async function createLeaveRequestAction(input: unknown): Promise<ActionResult> {
   try {
-    const context = await requirePermission("hr:create");
+    const context = await requirePermission("hr:leave:request");
     if (!context.hospitalId) return { ok: false, error: "No hospital is associated with this account." };
     const parsed = leaveRequestCreateSchema.safeParse(input);
     if (!parsed.success) {
@@ -437,7 +437,7 @@ export async function decideLeaveRequestAction(
   rejectionReason?: string,
 ): Promise<ActionResult> {
   try {
-    const context = await requirePermission("hr:update");
+    const context = await requirePermission("hr:leave:approve");
     const supabase = await createSupabaseServerClient();
     const { error } = await supabase
       .from("leave_requests")
