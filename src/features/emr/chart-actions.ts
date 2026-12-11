@@ -24,7 +24,7 @@ export async function getPatientChartAction(patientId: unknown): Promise<Patient
   if (!parsedId.success) return { ok: false, error: "Select a valid patient." };
 
   try {
-    const context = await requirePermission("emr:read");
+    const context = await requirePermission("opd:visit:read");
     if (!context.hospitalId) return { ok: false, error: "You do not have access to this chart." };
 
     const supabase = await createSupabaseServerClient();

@@ -58,7 +58,7 @@ export type CreatePrescriptionUiInput = z.input<typeof createPrescriptionUiSchem
 
 export async function listPrescriptionMedicationsForUi() {
   try {
-    await requirePermission("emr:read");
+    await requirePermission("opd:visit:read");
 
     const supabase = await createSupabaseServerClient();
     const { data, error } = await supabase.rpc("list_prescription_medications", { p_limit: 500 });
@@ -92,7 +92,7 @@ export async function listPatientAllergiesForUi(input: { patientId: string }) {
   }
 
   try {
-    const context = await requirePermission("emr:read");
+    const context = await requirePermission("opd:visit:read");
     if (!context.hospitalId) {
       return { ok: false as const, error: "No hospital is associated with this account." };
     }
@@ -151,7 +151,7 @@ export async function getPrescriptionPrintDataAction(input: {
   }
 
   try {
-    const context = await requirePermission("emr:read");
+    const context = await requirePermission("opd:visit:read");
     if (!context.hospitalId) {
       return { ok: false, error: "No hospital is associated with this account." };
     }
@@ -277,7 +277,7 @@ export async function getPrescriptionPrintDataAction(input: {
 
 export async function createPrescriptionForUi(input: CreatePrescriptionUiInput) {
   try {
-    const context = await requirePermission("prescriptions:create");
+    const context = await requirePermission("opd:prescription:create");
     if (!context.hospitalId) {
       return { ok: false as const, error: "No hospital is associated with this account." };
     }
