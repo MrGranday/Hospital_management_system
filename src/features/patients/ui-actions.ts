@@ -59,7 +59,7 @@ export async function listPatientsPageForUi(input?: {
   limit?: number;
 }) {
   try {
-    const context = await requirePermission("patients:read");
+    const context = await requirePermission("reception:patient:read");
     if (!context.hospitalId) {
       return { ok: false as const, error: "No hospital is associated with this account." };
     }
@@ -144,7 +144,7 @@ export async function createPatientForUi(input: {
   notes: string;
 }) {
   try {
-    const context = await requirePermission("patients:create");
+    const context = await requirePermission("reception:patient:create");
     if (!context.hospitalId) {
       return { ok: false as const, error: "No hospital is associated with this account." };
     }

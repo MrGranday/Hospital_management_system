@@ -13,7 +13,7 @@ export default async function NewVisitPage() {
   if (!context) redirect("/login");
   if (!context.hospitalId) redirect("/");
 
-  if (!hasPermission(context, "visits:create")) {
+  if (!hasPermission(context, "reception:visit:create")) {
     return (
       <div className="rounded-lg border border-border bg-card p-6">
         <h1 className="text-lg font-semibold">New visit</h1>

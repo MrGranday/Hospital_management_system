@@ -33,7 +33,7 @@ export default async function VisitsPage({
   if (!context) redirect("/login");
   if (!context.hospitalId) redirect("/");
 
-  if (!hasPermission(context, "visits:read")) {
+  if (!hasPermission(context, "reception:visit:read")) {
     return (
       <div className="rounded-lg border border-border bg-card p-6">
         <h1 className="text-lg font-semibold">Visits / OPD</h1>
@@ -65,8 +65,8 @@ export default async function VisitsPage({
   const visits = data ?? [];
   const total = visits[0]?.total_count ?? 0;
   const totalPages = Math.max(1, Math.ceil(total / VISIT_PAGE_SIZE));
-  const canCreate = hasPermission(context, "visits:create");
-  const canUpdate = hasPermission(context, "visits:update");
+  const canCreate = hasPermission(context, "reception:visit:create");
+  const canUpdate = hasPermission(context, "reception:visit:update");
 
   return (
     <div className="space-y-6">

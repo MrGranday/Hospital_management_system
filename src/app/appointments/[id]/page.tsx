@@ -27,7 +27,7 @@ export default async function AppointmentDetailPage({
   if (!context) redirect("/login");
   if (!context.hospitalId) redirect("/");
 
-  if (!hasPermission(context, "appointments:read")) {
+  if (!hasPermission(context, "reception:appointment:read")) {
     return (
       <div className="rounded-lg border border-border bg-card p-6">
         <h1 className="text-lg font-semibold">Appointment</h1>
@@ -68,7 +68,7 @@ export default async function AppointmentDetailPage({
     .eq("hospital_id", context.hospitalId)
     .maybeSingle();
 
-  const canUpdate = hasPermission(context, "appointments:update");
+  const canUpdate = hasPermission(context, "reception:appointment:update");
 
   return (
     <div className="space-y-6">

@@ -36,7 +36,7 @@ export default async function PatientsPage({
   if (!context) redirect("/login");
   if (!context.hospitalId) redirect("/");
 
-  if (!hasPermission(context, "patients:read")) {
+  if (!hasPermission(context, "reception:patient:read")) {
     return (
       <div className="rounded-lg border border-border bg-card p-6">
         <h1 className="text-lg font-semibold">Patients</h1>
@@ -66,7 +66,7 @@ export default async function PatientsPage({
   const patients = data ?? [];
   const total = patients[0]?.total_count ?? 0;
   const totalPages = Math.max(1, Math.ceil(total / PATIENT_PAGE_SIZE));
-  const canCreate = hasPermission(context, "patients:create");
+  const canCreate = hasPermission(context, "reception:patient:create");
 
   return (
     <div className="space-y-6">

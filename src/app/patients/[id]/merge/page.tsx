@@ -35,7 +35,7 @@ export default async function MergePatientPage({
   if (!context) redirect("/login");
   if (!context.hospitalId) redirect("/");
 
-  if (!hasPermission(context, "patients:merge") || !hasPermission(context, "patients:read")) {
+  if (!hasPermission(context, "reception:patient:merge") || !hasPermission(context, "reception:patient:read")) {
     return (
       <div className="rounded-lg border border-border bg-card p-6">
         <h1 className="text-lg font-semibold">Merge patients</h1>

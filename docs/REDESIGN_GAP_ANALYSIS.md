@@ -365,10 +365,11 @@ server-enforced scope (department/ward/provider/queue) as a separate dimension (
 - [x] Flip the EMR actions, chart actions and UI actions to canonical keys
   (`opd:note:*`, `opd:diagnosis:create`, `opd:prescription:*`, `reception:allergy:*`,
   `opd:visit:read`).
+- [x] Flip the legacy `/patients`, `/appointments` and `/visits` route gates (pages, layouts,
+  detail/edit/new routes) and the patient/appointment UI actions to canonical keys.
 - [ ] Flip the remaining modules' server actions (billing/finance, inventory/purchasing,
-  inpatient/nursing) and the legacy `/appointments`, `/patients` and `/visits` route gates, then
-  remove the compatibility map. The finance/billing and `purchases:*`/`purchasing:*` mappings
-  still need an owner decision before flipping.
+  inpatient/nursing), then remove the compatibility map. The finance/billing and
+  `purchases:*`/`purchasing:*` mappings still need an owner decision before flipping.
 - [ ] Align RLS policies with canonical keys. Roles currently keep their legacy grants, so RLS
   still passes; a role granted *only* canonical keys would be denied until RLS is updated.
 - [ ] Server-enforced scope (department/ward/provider/queue).
