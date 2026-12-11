@@ -377,9 +377,14 @@ server-enforced scope (department/ward/provider/queue) as a separate dimension (
   and supplier management now use their resource-specific canonical keys. A new migration
   (`20261211090000_phase1_remaining_permission_grants.sql`) grants the additional canonical
   equivalents derived from legacy grants and seeds stock-request creation for raising roles.
-- [ ] Align RLS policies with canonical keys. Roles currently keep their legacy grants, so RLS
-  still passes; a role granted *only* canonical keys would be denied until RLS is updated.
-  After that, remove the compatibility map and DB bridge.
+- [x] Make RLS permission resolution accept canonical keys
+  (`20261211100000_phase1_rls_permission_bridge.sql`). Existing policy predicates and
+  `SECURITY DEFINER` functions keep their legacy names, but `private.has_permission` now resolves
+  a canonical requirement through `private.permission_equivalents` and only treats a legacy
+  requirement as satisfied when the role holds *every* canonical target. Scoped JWT sessions
+  (super admin, support) are unchanged. Roles can therefore run on canonical-only grants.
+- [ ] Rewrite coarse policy predicates to canonical keys, then remove the compatibility map,
+  `permission_equivalents` and legacy grants.
 - [ ] Server-enforced scope (department/ward/provider/queue).
 
 **1.3 Patient identity/search.** MRN/name/phone autocomplete, no giant dropdowns, correct
