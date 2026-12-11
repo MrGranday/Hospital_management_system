@@ -56,7 +56,7 @@ export type StockCountRow = {
 
 export async function listStockRequestsAndCountsAction() {
   try {
-    const context = await requirePermission("inventory:read");
+    const context = await requirePermission("inventory:item:read");
     if (!context.hospitalId) {
       return { ok: false as const, error: "No hospital associated with account." };
     }
@@ -130,7 +130,7 @@ export async function listStockRequestsAndCountsAction() {
 
 export async function createStockRequestAction(input: unknown) {
   try {
-    const context = await requirePermission("inventory:read");
+    const context = await requirePermission("inventory:requisition:create");
     if (!context.hospitalId) {
       return { ok: false as const, error: "No hospital associated with account." };
     }

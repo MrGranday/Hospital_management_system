@@ -68,7 +68,7 @@ const purchaseOrderUiInputSchema = z.object({
 
 export async function listSuppliersForUi() {
   try {
-    const context = await requirePermission("purchasing:read");
+    const context = await requirePermission("inventory:supplier:read");
     if (!context.hospitalId) {
       return { ok: false as const, error: "No hospital is associated with this account." };
     }
@@ -110,7 +110,7 @@ export async function listSuppliersForUi() {
 
 export async function listPurchaseOrderItemsForUi() {
   try {
-    const context = await requirePermission("purchasing:read");
+    const context = await requirePermission("inventory:item:read");
     if (!context.hospitalId) {
       return { ok: false as const, error: "No hospital is associated with this account." };
     }
@@ -144,7 +144,7 @@ export async function listPurchaseOrderItemsForUi() {
 
 export async function listPurchaseOrdersForUi() {
   try {
-    const context = await requirePermission("purchasing:read");
+    const context = await requirePermission("inventory:item:read");
     if (!context.hospitalId) {
       return { ok: false as const, error: "No hospital is associated with this account." };
     }
@@ -216,7 +216,7 @@ export async function createSupplierForUi(input: {
   paymentTerms?: string;
 }) {
   try {
-    const context = await requirePermission("purchasing:create");
+    const context = await requirePermission("inventory:supplier:manage");
     if (!context.hospitalId) {
       return { ok: false as const, error: "No hospital is associated with this account." };
     }
@@ -267,7 +267,7 @@ export async function updateSupplierForUi(
   },
 ) {
   try {
-    const context = await requirePermission("purchasing:update");
+    const context = await requirePermission("inventory:supplier:manage");
     if (!context.hospitalId) {
       return { ok: false as const, error: "No hospital is associated with this account." };
     }
@@ -310,7 +310,7 @@ export async function updateSupplierForUi(
 
 export async function createPurchaseOrderForUi(input: unknown) {
   try {
-    const context = await requirePermission("purchasing:create");
+    const context = await requirePermission("inventory:po:create");
     if (!context.hospitalId) {
       return { ok: false as const, error: "No hospital is associated with this account." };
     }
@@ -348,7 +348,7 @@ export async function createPurchaseOrderForUi(input: unknown) {
 
 export async function approvePurchaseOrderForUi(id: string) {
   try {
-    const context = await requirePermission("purchasing:approve");
+    const context = await requirePermission("inventory:po:approve");
     if (!context.hospitalId) {
       return { ok: false as const, error: "No hospital is associated with this account." };
     }
@@ -375,7 +375,7 @@ export async function approvePurchaseOrderForUi(id: string) {
 
 export async function cancelPurchaseOrderForUi(id: string) {
   try {
-    const context = await requirePermission("purchasing:update");
+    const context = await requirePermission("inventory:po:cancel");
     if (!context.hospitalId) {
       return { ok: false as const, error: "No hospital is associated with this account." };
     }

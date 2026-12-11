@@ -40,6 +40,8 @@ export const LEGACY_PERMISSION_MAP = {
     "reception:visit:update",
     "opd:vitals:create",
     "opd:vitals:update",
+    "finance:invoice:create",
+    "finance:invoice:read",
   ],
   "emr:read": ["opd:visit:read"],
   "emr:create": [
@@ -92,16 +94,34 @@ export const LEGACY_PERMISSION_MAP = {
   // Billing / finance
   "billing:read": ["finance:invoice:read"],
   "billing:create": ["finance:invoice:create"],
-  "billing:update": ["finance:invoice:void", "finance:price:manage"],
+  "billing:update": [
+    "finance:invoice:void",
+    "finance:invoice:issue",
+    "finance:price:manage",
+  ],
   "billing:void": ["finance:invoice:void"],
   "billing:approve": ["finance:discount:approve"],
-  "billing:collect": ["finance:payment:create"],
+  "billing:collect": [
+    "finance:payment:create",
+    "finance:deposit:create",
+    "finance:session:open",
+    "finance:session:close",
+  ],
   "billing:discount": ["finance:discount:apply"],
   "billing:print": ["finance:invoice:print", "finance:payment:print"],
   "billing:export": ["finance:report:export"],
   "billing:release_unpaid": ["finance:waiver:apply"],
-  "finance:read": ["finance:report:read", "finance:dashboard:read"],
-  "finance:create": ["finance:expense:create"],
+  "finance:read": [
+    "finance:report:read",
+    "finance:dashboard:read",
+    "finance:payable:read",
+  ],
+  "finance:create": [
+    "finance:expense:create",
+    "finance:invoice:void",
+    "finance:price:manage",
+    "finance:payable:pay",
+  ],
   "finance:update": ["finance:expense:approve"],
   "finance:export": ["finance:report:export"],
 
@@ -149,7 +169,12 @@ export const LEGACY_PERMISSION_MAP = {
     "inventory:supplier:read",
     "inventory:dashboard:read",
   ],
-  "purchases:create": ["inventory:po:create", "inventory:requisition:create"],
+  "purchases:create": [
+    "inventory:po:create",
+    "inventory:requisition:create",
+    "inventory:grn:create",
+    "inventory:return:create",
+  ],
   "purchases:update": [
     "inventory:grn:create",
     "inventory:return:create",
@@ -159,6 +184,7 @@ export const LEGACY_PERMISSION_MAP = {
     "inventory:po:approve",
     "inventory:return:approve",
     "inventory:requisition:approve",
+    "inventory:po:cancel",
   ],
   "purchases:print": ["inventory:po:print"],
   "purchasing:read": [
@@ -166,11 +192,17 @@ export const LEGACY_PERMISSION_MAP = {
     "inventory:supplier:read",
     "inventory:dashboard:read",
   ],
-  "purchasing:create": ["inventory:po:create", "inventory:requisition:create"],
+  "purchasing:create": [
+    "inventory:po:create",
+    "inventory:requisition:create",
+    "inventory:grn:create",
+    "inventory:return:create",
+  ],
   "purchasing:update": [
     "inventory:grn:create",
     "inventory:return:create",
     "inventory:requisition:issue",
+    "inventory:po:cancel",
   ],
   "purchasing:approve": [
     "inventory:po:approve",

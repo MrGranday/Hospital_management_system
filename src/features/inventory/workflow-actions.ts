@@ -59,10 +59,9 @@ function text(value: string | null | undefined, fallback = ""): string {
 export async function getInventorySnapshotAction(): Promise<InventorySnapshotResult> {
   try {
     const context = await requireAnyPermission([
-      "inventory:read",
-      "purchasing:read",
-      "purchases:read",
+      "inventory:item:read",
       "inventory:supplier:read",
+      "inventory:dashboard:read",
     ]);
     if (!context.hospitalId) {
       return { ok: false, error: "No hospital is associated with this account." };
@@ -70,11 +69,13 @@ export async function getInventorySnapshotAction(): Promise<InventorySnapshotRes
 
     const hospitalId = context.hospitalId;
     const canReadInventory =
-      hasPermission(context, "inventory:read") || context.role === "hospital_admin";
+      hasPermission(context, "inventory:item:read") ||
+      hasPermission(context, "inventory:dashboard:read") ||
+      context.role === "hospital_admin";
     const canReadPurchasing =
-      hasPermission(context, "purchasing:read") ||
-      hasPermission(context, "purchases:read") ||
+      hasPermission(context, "inventory:item:read") ||
       hasPermission(context, "inventory:supplier:read") ||
+      hasPermission(context, "inventory:dashboard:read") ||
       context.role === "hospital_admin";
 
     const supabase = await createSupabaseServerClient();
@@ -428,16 +429,21 @@ export async function getInventorySnapshotAction(): Promise<InventorySnapshotRes
         capabilities: {
           canManageItems: hasPermission(context, "inventory:item:manage"),
           canMoveStock:
-            hasPermission(context, "inventory:update") ||
+            hasPermission(context, "inventory:stock:in") ||
+            hasPermission(context, "inventory:stock:out") ||
+            hasPermission(context, "inventory:stock:transfer") ||
             hasPermission(context, "inventory:stock:adjust"),
           canReadPurchasing,
           canManagePurchasing:
-            hasPermission(context, "purchasing:create") ||
-            hasPermission(context, "purchasing:update") ||
-            hasPermission(context, "purchases:create"),
+            hasPermission(context, "inventory:po:create") ||
+            hasPermission(context, "inventory:grn:create") ||
+            hasPermission(context, "inventory:return:create") ||
+            hasPermission(context, "inventory:requisition:create"),
           canApprovePurchasing:
-            hasPermission(context, "purchasing:update") ||
-            hasPermission(context, "purchases:approve"),
+            hasPermission(context, "inventory:po:approve") ||
+            hasPermission(context, "inventory:return:approve") ||
+            hasPermission(context, "inventory:requisition:approve") ||
+            hasPermission(context, "inventory:po:cancel"),
           canReadInventory,
         },
       },
@@ -449,7 +455,7 @@ export async function getInventorySnapshotAction(): Promise<InventorySnapshotRes
 
 export async function createInventoryItemAction(input: unknown): Promise<ActionResult> {
   try {
-    await requireAnyPermission(["inventory:create"]);
+    await requireAnyPermission(["inventory:item:manage"]);
     const parsed = inventoryItemCreateSchema.safeParse(input);
     if (!parsed.success) {
       return { ok: false, error: parsed.error.issues[0]?.message ?? "Check the item details." };
@@ -478,7 +484,7 @@ export async function createInventoryItemAction(input: unknown): Promise<ActionR
 
 export async function createStockLocationAction(input: unknown): Promise<ActionResult> {
   try {
-    const context = await requireAnyPermission(["inventory:create"]);
+    const context = await requireAnyPermission(["inventory:item:manage"]);
     if (!context.hospitalId) return { ok: false, error: "No hospital is associated with this account." };
     const parsed = stockLocationCreateSchema.safeParse(input);
     if (!parsed.success) {
@@ -501,7 +507,7 @@ export async function createStockLocationAction(input: unknown): Promise<ActionR
 
 export async function receiveInventoryStockAction(input: unknown): Promise<ActionResult> {
   try {
-    await requireAnyPermission(["inventory:create", "inventory:update"]);
+    await requireAnyPermission(["inventory:stock:in"]);
     const parsed = inventoryStockReceiveSchema.safeParse(input);
     if (!parsed.success) {
       return { ok: false, error: parsed.error.issues[0]?.message ?? "Check the receipt details." };
@@ -530,7 +536,11 @@ export async function receiveInventoryStockAction(input: unknown): Promise<Actio
 
 export async function recordInventoryMovementAction(input: unknown): Promise<ActionResult> {
   try {
-    await requireAnyPermission(["inventory:update", "inventory:adjust"]);
+    await requireAnyPermission([
+      "inventory:stock:in",
+      "inventory:stock:out",
+      "inventory:stock:adjust",
+    ]);
     const parsed = inventoryMovementSchema.safeParse(input);
     if (!parsed.success) {
       return { ok: false, error: parsed.error.issues[0]?.message ?? "Check the movement details." };
@@ -556,7 +566,7 @@ export async function recordInventoryMovementAction(input: unknown): Promise<Act
 
 export async function transferInventoryStockAction(input: unknown): Promise<ActionResult> {
   try {
-    await requireAnyPermission(["inventory:update", "inventory:adjust"]);
+    await requireAnyPermission(["inventory:stock:transfer"]);
     const parsed = inventoryTransferSchema.safeParse(input);
     if (!parsed.success) {
       return { ok: false, error: parsed.error.issues[0]?.message ?? "Check the transfer details." };
@@ -582,11 +592,7 @@ export async function transferInventoryStockAction(input: unknown): Promise<Acti
 
 export async function createInventorySupplierAction(input: unknown): Promise<ActionResult> {
   try {
-    const context = await requireAnyPermission([
-      "purchasing:create",
-      "purchases:create",
-      "suppliers:create",
-    ]);
+    const context = await requireAnyPermission(["inventory:supplier:manage"]);
     if (!context.hospitalId) return { ok: false, error: "No hospital is associated with this account." };
     const parsed = inventorySupplierCreateSchema.safeParse(input);
     if (!parsed.success) {
@@ -617,11 +623,7 @@ export async function createInventorySupplierAction(input: unknown): Promise<Act
 
 export async function updateInventorySupplierAction(input: unknown): Promise<ActionResult> {
   try {
-    const context = await requireAnyPermission([
-      "purchasing:update",
-      "purchases:approve",
-      "suppliers:update",
-    ]);
+    const context = await requireAnyPermission(["inventory:supplier:manage"]);
     if (!context.hospitalId) return { ok: false, error: "No hospital is associated with this account." };
     const parsed = inventorySupplierUpdateSchema.safeParse(input);
     if (!parsed.success) {
@@ -660,7 +662,7 @@ export async function updateInventorySupplierAction(input: unknown): Promise<Act
 
 export async function createPurchaseOrderAction(input: unknown): Promise<ActionResult> {
   try {
-    await requireAnyPermission(["purchasing:create", "purchases:create"]);
+    await requireAnyPermission(["inventory:po:create"]);
     const parsed = purchaseOrderCreateSchema.safeParse(input);
     if (!parsed.success) {
       return { ok: false, error: parsed.error.issues[0]?.message ?? "Check the purchase order details." };
@@ -690,7 +692,7 @@ export async function createPurchaseOrderAction(input: unknown): Promise<ActionR
 
 export async function approvePurchaseOrderAction(purchaseOrderId: string): Promise<ActionResult> {
   try {
-    await requireAnyPermission(["purchasing:update", "purchases:approve"]);
+    await requireAnyPermission(["inventory:po:approve"]);
     const supabase = await createSupabaseServerClient();
     const { error } = await supabase.rpc("approve_purchase_order", {
       p_purchase_order_id: purchaseOrderId,
@@ -708,7 +710,7 @@ export async function cancelPurchaseOrderAction(
   reason: string,
 ): Promise<ActionResult> {
   try {
-    await requireAnyPermission(["purchasing:update", "purchases:approve"]);
+    await requireAnyPermission(["inventory:po:cancel"]);
     const supabase = await createSupabaseServerClient();
     const { error } = await supabase.rpc("cancel_purchase_order", {
       p_purchase_order_id: purchaseOrderId,
@@ -724,7 +726,7 @@ export async function cancelPurchaseOrderAction(
 
 export async function receivePurchaseOrderAction(input: unknown): Promise<ActionResult> {
   try {
-    await requireAnyPermission(["purchasing:create", "purchasing:update", "purchases:create"]);
+    await requireAnyPermission(["inventory:grn:create"]);
     const parsed = purchaseReceiptSchema.safeParse(input);
     if (!parsed.success) {
       return { ok: false, error: parsed.error.issues[0]?.message ?? "Check the receipt details." };
@@ -756,7 +758,7 @@ export async function receivePurchaseOrderAction(input: unknown): Promise<Action
 
 export async function createPurchaseReturnAction(input: unknown): Promise<ActionResult> {
   try {
-    await requireAnyPermission(["purchasing:create", "purchasing:update", "purchases:create"]);
+    await requireAnyPermission(["inventory:return:create"]);
     const parsed = purchaseReturnCreateSchema.safeParse(input);
     if (!parsed.success) {
       return { ok: false, error: parsed.error.issues[0]?.message ?? "Check the return details." };
@@ -788,7 +790,7 @@ export async function createPurchaseReturnAction(input: unknown): Promise<Action
 
 export async function approvePurchaseReturnAction(purchaseReturnId: string): Promise<ActionResult> {
   try {
-    await requireAnyPermission(["purchasing:update", "purchases:approve"]);
+    await requireAnyPermission(["inventory:return:approve"]);
     const supabase = await createSupabaseServerClient();
     const { error } = await supabase.rpc("approve_purchase_return", {
       p_purchase_return_id: purchaseReturnId,
@@ -803,7 +805,7 @@ export async function approvePurchaseReturnAction(purchaseReturnId: string): Pro
 
 export async function completePurchaseReturnAction(purchaseReturnId: string): Promise<ActionResult> {
   try {
-    await requireAnyPermission(["purchasing:update", "purchases:approve"]);
+    await requireAnyPermission(["inventory:return:approve"]);
     const supabase = await createSupabaseServerClient();
     const { error } = await supabase.rpc("complete_purchase_return", {
       p_purchase_return_id: purchaseReturnId,

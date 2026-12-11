@@ -77,7 +77,7 @@ const supplierPaymentSchema = z
 
 export async function getFinanceCompletionSnapshotAction() {
   try {
-    const context = await requirePermission("finance:read");
+    const context = await requirePermission("finance:dashboard:read");
     if (!context.hospitalId) {
       return { ok: false as const, error: "No hospital associated with account." };
     }
@@ -139,7 +139,7 @@ export async function getFinanceCompletionSnapshotAction() {
 
 export async function createCreditNoteAction(input: unknown) {
   try {
-    const context = await requirePermission("finance:create");
+    const context = await requirePermission("finance:invoice:void");
     if (!context.hospitalId) return { ok: false as const, error: "No hospital associated." };
     const parsed = creditNoteCreateSchema.safeParse(input);
     if (!parsed.success) {
@@ -291,7 +291,7 @@ export async function closeCashShiftAction(input: unknown) {
 
 export async function createExchangeRateAction(input: unknown) {
   try {
-    const context = await requirePermission("finance:create");
+    const context = await requirePermission("finance:price:manage");
     if (!context.hospitalId) return { ok: false as const, error: "No hospital associated." };
     const parsed = exchangeRateCreateSchema.safeParse(input);
     if (!parsed.success) return { ok: false as const, error: "Invalid exchange rate." };
@@ -315,7 +315,7 @@ export async function createExchangeRateAction(input: unknown) {
 
 export async function createExpenseCategoryAction(input: unknown) {
   try {
-    const context = await requirePermission("finance:create");
+    const context = await requirePermission("finance:expense:create");
     if (!context.hospitalId) return { ok: false as const, error: "No hospital associated." };
     const parsed = expenseCategorySchema.safeParse(input);
     if (!parsed.success) return { ok: false as const, error: "Invalid expense category." };
@@ -336,7 +336,7 @@ export async function createExpenseCategoryAction(input: unknown) {
 
 export async function createSupplierPaymentAction(input: unknown) {
   try {
-    const context = await requirePermission("finance:create");
+    const context = await requirePermission("finance:payable:pay");
     if (!context.hospitalId) return { ok: false as const, error: "No hospital associated." };
     const parsed = supplierPaymentSchema.safeParse(input);
     if (!parsed.success) return { ok: false as const, error: "Invalid supplier payment." };

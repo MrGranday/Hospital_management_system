@@ -107,7 +107,7 @@ describe("permission compatibility catalog", () => {
   });
 
   it("lets a canonical grant satisfy a one-to-one legacy requirement", () => {
-    expect(permissionSatisfied(["finance:payment:create"], "billing:collect")).toBe(true);
+    expect(permissionSatisfied(["finance:invoice:void"], "billing:void")).toBe(true);
     expect(permissionSatisfied(["reception:patient:read"], "patients:read")).toBe(true);
   });
 

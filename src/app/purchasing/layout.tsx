@@ -15,8 +15,8 @@ export default async function PurchasingLayout({
   if (!context) redirect("/login");
   if (!context.hospitalId) redirect("/");
 
-  const canRead = hasPermission(context, "purchasing:read");
-  const canCreate = hasPermission(context, "purchasing:create");
+  const canRead = hasPermission(context, "inventory:item:read");
+  const canCreate = hasPermission(context, "inventory:supplier:manage");
 
   if (!canRead && !canCreate) {
     return (

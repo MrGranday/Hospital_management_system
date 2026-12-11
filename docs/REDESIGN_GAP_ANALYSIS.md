@@ -337,9 +337,10 @@ drift are tracked under Phase 1.8/Phase 4, not as separate work.
 - [x] Add `supabase/migrations/20261210190100_phase1_permission_compatibility.sql`: seeds the two
   missing canonical keys and grants canonical equivalents derived from existing legacy grants
   (additive; legacy rows kept). Not yet applied to a live database.
-- [ ] Replace every `requirePermission("legacy")` in server actions with the canonical key.
-  Deferred until the ambiguous mappings (`finance:*`, `billing:approve`, `purchases:read`) are
-  confirmed; the runtime matcher makes this safe to do module by module.
+- [x] Replace every `requirePermission("legacy")` in server actions with the canonical key.
+  All app callsites (server actions, UI actions, page/layout gates) now use the canonical
+  `<module>:<resource>:<action>` vocabulary. The runtime matcher and DB grants keep legacy role
+  grants working until RLS is aligned.
 - [ ] Grant/deny tests per role and verify the migration against a seeded tenant.
 
 **1.2 Permission + scope consistency.** Make nav/prefetch use the same keys as actions. Add
@@ -371,12 +372,14 @@ server-enforced scope (department/ward/provider/queue) as a separate dimension (
   `billing:collect`, `billing:discount`, invoice void, `finance:create` (expenses),
   `finance:export`, `inventory:create` (items), `inventory:adjust`, `suppliers:read`, and the
   reports billing capability.
-- [ ] Finish the remaining coarse keys when the owner resolves their mappings: `billing:update`,
-  `billing:print`, `finance:read`/`finance:update`, `inventory:read`/`inventory:update`,
-  `purchases:*`, `purchasing:*`, and the two billing `visits:update` calls. Then remove the
-  compatibility map and align RLS policies.
+- [x] Finish the remaining coarse keys: billing update/print and visit charging, finance
+  read/create/update, inventory read/update and stock requests, `purchases:*`/`purchasing:*`,
+  and supplier management now use their resource-specific canonical keys. A new migration
+  (`20261211090000_phase1_remaining_permission_grants.sql`) grants the additional canonical
+  equivalents derived from legacy grants and seeds stock-request creation for raising roles.
 - [ ] Align RLS policies with canonical keys. Roles currently keep their legacy grants, so RLS
   still passes; a role granted *only* canonical keys would be denied until RLS is updated.
+  After that, remove the compatibility map and DB bridge.
 - [ ] Server-enforced scope (department/ward/provider/queue).
 
 **1.3 Patient identity/search.** MRN/name/phone autocomplete, no giant dropdowns, correct
