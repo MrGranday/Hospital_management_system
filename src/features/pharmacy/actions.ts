@@ -288,7 +288,7 @@ export async function createStockMovementAction(
   _previous: PharmacyFormState,
   formData: FormData,
 ): Promise<PharmacyFormState> {
-  const actor = await getActor("inventory:create");
+  const actor = await getActor("inventory:stock:adjust");
   if (!actor) return { error: NOT_AUTHORIZED };
 
   const parsed = stockMovementCreateSchema.safeParse({

@@ -43,8 +43,7 @@ export async function getPharmacySnapshotAction(): Promise<PharmacySnapshotResul
     }
 
     const supabase = await createSupabaseServerClient();
-    const canReadSuppliers =
-      hasPermission(context, "purchasing:read") || hasPermission(context, "inventory:supplier:read");
+    const canReadSuppliers = hasPermission(context, "inventory:supplier:read");
 
     const [
       inventoryResult,

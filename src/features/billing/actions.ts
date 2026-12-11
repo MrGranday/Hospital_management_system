@@ -34,7 +34,7 @@ export async function createServiceAction(
   _previous: BillingFormState,
   formData: FormData,
 ): Promise<BillingFormState> {
-  const actor = await getActor("billing:create");
+  const actor = await getActor("finance:price:manage");
   if (!actor) return { error: NOT_AUTHORIZED };
 
   const parsed = serviceCreateSchema.safeParse({
@@ -72,7 +72,7 @@ export async function updateServiceAction(
   _previous: BillingFormState,
   formData: FormData,
 ): Promise<BillingFormState> {
-  const actor = await getActor("billing:update");
+  const actor = await getActor("finance:price:manage");
   if (!actor) return { error: NOT_AUTHORIZED };
 
   const parsed = serviceUpdateSchema.safeParse({
@@ -180,7 +180,7 @@ export async function updateInvoiceAction(
   _previous: BillingFormState,
   formData: FormData,
 ): Promise<BillingFormState> {
-  const actor = await getActor("billing:update");
+  const actor = await getActor("finance:invoice:issue");
   if (!actor) return { error: NOT_AUTHORIZED };
 
   const parsed = invoiceUpdateSchema.safeParse({
@@ -348,7 +348,7 @@ export async function createCreditNoteAction(
   _previous: BillingFormState,
   formData: FormData,
 ): Promise<BillingFormState> {
-  const actor = await getActor("billing:update");
+  const actor = await getActor("finance:invoice:void");
   if (!actor) return { error: NOT_AUTHORIZED };
 
   const parsed = creditNoteCreateSchema.safeParse({

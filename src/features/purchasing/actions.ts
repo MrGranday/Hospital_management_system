@@ -34,7 +34,7 @@ export async function createSupplierAction(
   _previous: PurchasingFormState,
   formData: FormData,
 ): Promise<PurchasingFormState> {
-  const actor = await getActor("purchasing:create");
+  const actor = await getActor("inventory:supplier:manage");
   if (!actor) return { error: NOT_AUTHORIZED };
 
   const parsed = supplierCreateSchema.safeParse({
@@ -77,7 +77,7 @@ export async function updateSupplierAction(
   _previous: PurchasingFormState,
   formData: FormData,
 ): Promise<PurchasingFormState> {
-  const actor = await getActor("purchasing:update");
+  const actor = await getActor("inventory:supplier:manage");
   if (!actor) return { error: NOT_AUTHORIZED };
 
   const parsed = supplierUpdateSchema.safeParse({
@@ -132,7 +132,7 @@ export async function createPurchaseOrderAction(
   _previous: PurchasingFormState,
   formData: FormData,
 ): Promise<PurchasingFormState> {
-  const actor = await getActor("purchasing:create");
+  const actor = await getActor("inventory:po:create");
   if (!actor) return { error: NOT_AUTHORIZED };
 
   const parsed = purchaseOrderCreateSchema.safeParse({
@@ -189,7 +189,7 @@ export async function updatePurchaseOrderAction(
   _previous: PurchasingFormState,
   formData: FormData,
 ): Promise<PurchasingFormState> {
-  const actor = await getActor("purchasing:update");
+  const actor = await getActor("inventory:po:create");
   if (!actor) return { error: NOT_AUTHORIZED };
 
   const parsed = purchaseOrderUpdateSchema.safeParse({
@@ -239,7 +239,7 @@ export async function createPoLineAction(
   _previous: PurchasingFormState,
   formData: FormData,
 ): Promise<PurchasingFormState> {
-  const actor = await getActor("purchasing:create");
+  const actor = await getActor("inventory:po:create");
   if (!actor) return { error: NOT_AUTHORIZED };
 
   const parsed = poLineCreateSchema.safeParse({
@@ -276,7 +276,7 @@ export async function createGoodsReceiptAction(
   _previous: PurchasingFormState,
   formData: FormData,
 ): Promise<PurchasingFormState> {
-  const actor = await getActor("purchasing:create");
+  const actor = await getActor("inventory:grn:create");
   if (!actor) return { error: NOT_AUTHORIZED };
 
   const parsed = goodsReceiptCreateSchema.safeParse({
@@ -310,7 +310,7 @@ export async function createPurchaseReturnAction(
   _previous: PurchasingFormState,
   formData: FormData,
 ): Promise<PurchasingFormState> {
-  const actor = await getActor("purchasing:create");
+  const actor = await getActor("inventory:return:create");
   if (!actor) return { error: NOT_AUTHORIZED };
 
   const parsed = purchaseReturnCreateSchema.safeParse({

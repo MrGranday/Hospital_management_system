@@ -19,7 +19,7 @@ export default async function SuppliersPage({
 
   const hospitalId = context.hospitalId;
 
-  if (!hasPermission(context, "purchasing:read")) {
+  if (!hasPermission(context, "inventory:supplier:read")) {
     return (
       <div className="rounded-lg border border-border bg-card p-6">
         <h1 className="text-lg font-semibold">Suppliers</h1>
@@ -44,8 +44,8 @@ export default async function SuppliersPage({
   if (error) throw new Error(error.message);
 
   const suppliers = data ?? [];
-  const canCreate = hasPermission(context, "purchasing:create");
-  const canUpdate = hasPermission(context, "purchasing:update");
+  const canCreate = hasPermission(context, "inventory:supplier:manage");
+  const canUpdate = hasPermission(context, "inventory:supplier:manage");
 
   const filtered = q
     ? suppliers.filter(

@@ -214,8 +214,8 @@ export async function listInvoicesForUi() {
       ok: true as const,
       invoices,
       canCreate: hasPermission(context, "finance:invoice:create"),
-      canUpdate: hasPermission(context, "billing:update"),
-      canPrint: hasPermission(context, "billing:print"),
+      canUpdate: hasPermission(context, "finance:invoice:issue"),
+      canPrint: hasPermission(context, "finance:invoice:print"),
     };
   } catch {
     return { ok: false as const, error: "You do not have permission to view invoices." };
@@ -350,7 +350,7 @@ export async function voidInvoiceForUi(input: { invoiceId: string; reason?: stri
   }
 
   try {
-    const context = await requirePermission("billing:update");
+    const context = await requirePermission("finance:invoice:void");
     if (!context.hospitalId) {
       return { ok: false as const, error: "No hospital is associated with this account." };
     }
@@ -561,8 +561,8 @@ export async function listServicesForUi(input?: { query?: string; includeInactiv
     return {
       ok: true as const,
       services,
-      canCreate: hasPermission(context, "billing:create"),
-      canUpdate: hasPermission(context, "billing:update"),
+      canCreate: hasPermission(context, "finance:price:manage"),
+      canUpdate: hasPermission(context, "finance:price:manage"),
     };
   } catch {
     return { ok: false as const, error: "You do not have permission to view services." };
@@ -586,7 +586,7 @@ export async function createServiceForUi(input: {
   }
 
   try {
-    const context = await requirePermission("billing:create");
+    const context = await requirePermission("finance:price:manage");
     if (!context.hospitalId) {
       return { ok: false as const, error: "No hospital is associated with this account." };
     }
@@ -638,7 +638,7 @@ export async function updateServiceForUi(input: {
   }
 
   try {
-    const context = await requirePermission("billing:update");
+    const context = await requirePermission("finance:price:manage");
     if (!context.hospitalId) {
       return { ok: false as const, error: "No hospital is associated with this account." };
     }
@@ -720,10 +720,10 @@ export async function listCashierInvoicesForUi(input?: { query?: string; limit?:
       invoices,
       canCollect: hasPermission(context, "finance:payment:create"),
       canDiscount: hasPermission(context, "finance:discount:apply"),
-      canPrint: hasPermission(context, "billing:print"),
+      canPrint: hasPermission(context, "finance:payment:print"),
     };
   } catch {
-    return { ok: false as const, error: "You do not have permission to view the cashier queue." };
+    return { ok: false as const, error: "Could not load invoice." };
   }
 }
 
@@ -807,10 +807,10 @@ export async function getCashierInvoiceForUi(invoiceId: string) {
       detail,
       canCollect: hasPermission(context, "finance:payment:create"),
       canDiscount: hasPermission(context, "finance:discount:apply"),
-      canPrint: hasPermission(context, "billing:print"),
+      canPrint: hasPermission(context, "finance:payment:print"),
     };
   } catch {
-    return { ok: false as const, error: "You do not have permission to view this invoice." };
+    return { ok: false as const, error: "Could not load invoice." };
   }
 }
 
@@ -909,7 +909,7 @@ export async function createWalkInCustomerForUi(input: {
   }
 
   try {
-    await requirePermission("billing:create");
+    await requirePermission("finance:invoice:create");
     const supabase = await createSupabaseServerClient();
     const { data, error } = await supabase.rpc("create_walk_in_customer", {
       p_full_name: parsed.data.fullName,
@@ -1064,7 +1064,7 @@ export async function createChargeForUi(input: {
   }
 
   try {
-    const context = await requirePermission("visits:update");
+    const context = await requirePermission("finance:invoice:create");
     if (!context.hospitalId) {
       return { ok: false as const, error: "No hospital is associated with this account." };
     }
@@ -1119,7 +1119,7 @@ export async function listPendingChargesForUi(input: { patientId: string; visitI
   }
 
   try {
-    const context = await requirePermission("visits:update");
+    const context = await requirePermission("finance:invoice:read");
     if (!context.hospitalId) {
       return { ok: false as const, error: "No hospital is associated with this account." };
     }

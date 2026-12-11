@@ -56,7 +56,7 @@ function parseMethod(value: string): ExpensePaymentMethod {
 
 export async function getFinanceSnapshotAction(): Promise<FinanceSnapshotResult> {
   try {
-    const context = await requirePermission("finance:read");
+    const context = await requirePermission("finance:dashboard:read");
     if (!context.hospitalId) {
       return { ok: false, error: "No hospital is associated with this account." };
     }
@@ -250,7 +250,7 @@ export async function getFinanceSnapshotAction(): Promise<FinanceSnapshotResult>
         capabilities: {
           canReadInvoices,
           canCreateExpense: hasPermission(context, "finance:expense:create"),
-          canPayExpense: hasPermission(context, "finance:update"),
+          canPayExpense: hasPermission(context, "finance:expense:approve"),
           canExport: hasPermission(context, "finance:report:export"),
         },
       },
@@ -290,7 +290,7 @@ export async function createExpenseAction(input: unknown): Promise<ActionResult>
 
 export async function payExpenseAction(expenseId: string): Promise<ActionResult> {
   try {
-    await requirePermission("finance:update");
+    await requirePermission("finance:expense:approve");
     const supabase = await createSupabaseServerClient();
     const { error } = await supabase.rpc("pay_expense", { p_expense_id: expenseId });
     if (error) return { ok: false, error: error.message || "Could not pay the expense." };
