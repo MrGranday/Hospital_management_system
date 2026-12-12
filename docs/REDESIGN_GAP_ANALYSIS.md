@@ -385,6 +385,8 @@ server-enforced scope (department/ward/provider/queue) as a separate dimension (
   a canonical requirement through `private.permission_equivalents` and only treats a legacy
   requirement as satisfied when the role holds *every* canonical target. Scoped JWT sessions
   (super admin, support) are unchanged. Roles can therefore run on canonical-only grants.
+  `supabase/tests/002_permission_vocabulary.sql` enforces the same vocabulary at the database
+  layer for both policy expressions and function bodies.
 - [ ] Rewrite coarse policy predicates to canonical keys, then remove the compatibility map,
   `permission_equivalents` and legacy grants.
 - [ ] Server-enforced scope (department/ward/provider/queue).
