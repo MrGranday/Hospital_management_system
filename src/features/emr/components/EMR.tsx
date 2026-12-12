@@ -266,7 +266,9 @@ export default function EMR({
   };
 
   const activeAllergies = chart?.allergies.filter((allergy) => allergy.isActive) ?? [];
+  const inactiveAllergies = chart?.allergies.filter((allergy) => !allergy.isActive) ?? [];
   const activeProblems = chart?.problems.filter((problem) => problem.isActive) ?? [];
+  const inactiveProblems = chart?.problems.filter((problem) => !problem.isActive) ?? [];
   const activeMedications =
     chart?.prescriptions
       .filter((prescription) => prescription.status === "active")
@@ -567,6 +569,39 @@ export default function EMR({
                         <p className="text-sm text-muted-foreground">No active problems recorded.</p>
                       )}
                     </div>
+                    {inactiveProblems.length ? (
+                      <div className="mt-4 space-y-2">
+                        <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                          Resolved problems
+                        </p>
+                        {inactiveProblems.map((problem) => (
+                          <div
+                            key={problem.id}
+                            className="flex items-center justify-between gap-3 rounded-lg border border-border/40 bg-muted/20 px-3 py-2"
+                          >
+                            <p className="text-sm text-muted-foreground">{problem.condition}</p>
+                            {canAddProblem ? (
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                className="h-7 px-2 text-[11px]"
+                                disabled={updatingRecordId === problem.id}
+                                onClick={() =>
+                                  toggleClinicalRecord("problem", problem.id, false)
+                                }
+                              >
+                                {updatingRecordId === problem.id ? (
+                                  <Loader2 className="h-3 w-3 animate-spin" />
+                                ) : (
+                                  "Reactivate"
+                                )}
+                              </Button>
+                            ) : null}
+                          </div>
+                        ))}
+                      </div>
+                    ) : null}
                   </div>
                   <div>
                     <h3 className="text-sm font-semibold text-foreground mb-3">Allergies</h3>
@@ -619,6 +654,39 @@ export default function EMR({
                         <p className="text-sm text-muted-foreground">No known allergies.</p>
                       )}
                     </div>
+                    {inactiveAllergies.length ? (
+                      <div className="mt-4 space-y-2">
+                        <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                          Inactive allergies
+                        </p>
+                        {inactiveAllergies.map((allergy) => (
+                          <div
+                            key={allergy.id}
+                            className="flex items-center justify-between gap-3 rounded-lg border border-border/40 bg-muted/20 px-3 py-2"
+                          >
+                            <p className="text-sm text-muted-foreground">{allergy.allergen}</p>
+                            {canUpdateAllergy ? (
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                className="h-7 px-2 text-[11px]"
+                                disabled={updatingRecordId === allergy.id}
+                                onClick={() =>
+                                  toggleClinicalRecord("allergy", allergy.id, false)
+                                }
+                              >
+                                {updatingRecordId === allergy.id ? (
+                                  <Loader2 className="h-3 w-3 animate-spin" />
+                                ) : (
+                                  "Reactivate"
+                                )}
+                              </Button>
+                            ) : null}
+                          </div>
+                        ))}
+                      </div>
+                    ) : null}
                   </div>
                   <div className="lg:col-span-2">
                     <h3 className="text-sm font-semibold text-foreground mb-3">Recent Diagnoses</h3>
