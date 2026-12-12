@@ -701,6 +701,8 @@ export default function EMR() {
                           <th className="py-2 pr-3">RR</th>
                           <th className="py-2 pr-3">BP</th>
                           <th className="py-2 pr-3">SpO2</th>
+                          <th className="py-2 pr-3">Pain</th>
+                          <th className="py-2 pr-3">BMI</th>
                           <th className="py-2 pr-3">Weight</th>
                         </tr>
                       </thead>
@@ -718,12 +720,14 @@ export default function EMR() {
                                 {vital.bloodPressureSystolic ?? "-"}/{vital.bloodPressureDiastolic ?? "-"}
                               </td>
                               <td className="py-2 pr-3">{vital.oxygenSaturation ?? "-"}</td>
+                              <td className="py-2 pr-3">{vital.painScore ?? "-"}</td>
+                              <td className="py-2 pr-3">{vital.bmi ?? "-"}</td>
                               <td className="py-2 pr-3">{vital.weightKg ?? "-"}</td>
                             </tr>
                           ))
                         ) : (
                           <tr>
-                            <td colSpan={7} className="py-4 text-muted-foreground">
+                            <td colSpan={9} className="py-4 text-muted-foreground">
                               No vitals recorded.
                             </td>
                           </tr>

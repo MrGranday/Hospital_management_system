@@ -259,6 +259,44 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"clinical_documents": {
+                  Row: {
+                    "clinical_summary": string | null,"created_at": string,"created_by": string | null,"diagnosis": string | null,"document_number": string,"document_type": string,"fit_status": string | null,"hospital_id": string,"id": string,"issue_date": string,"issued_at": string,"notes": string | null,"patient_id": string,"print_count": number,"printed_at": string | null,"provider_id": string,"provider_license": string | null,"recommendations": string | null,"referral_urgency": string | null,"referred_specialty": string | null,"referred_to": string | null,"rest_days": number | null,"status": string,"updated_at": string,"updated_by": string | null,"valid_from": string | null,"valid_until": string | null,"version": number,"visit_id": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "clinical_summary"?: string | null,"created_at"?: string,"created_by"?: string | null,"diagnosis"?: string | null,"document_number": string,"document_type": string,"fit_status"?: string | null,"hospital_id": string,"id"?: string,"issue_date"?: string,"issued_at"?: string,"notes"?: string | null,"patient_id": string,"print_count"?: number,"printed_at"?: string | null,"provider_id": string,"provider_license"?: string | null,"recommendations"?: string | null,"referral_urgency"?: string | null,"referred_specialty"?: string | null,"referred_to"?: string | null,"rest_days"?: number | null,"status"?: string,"updated_at"?: string,"updated_by"?: string | null,"valid_from"?: string | null,"valid_until"?: string | null,"version"?: number,"visit_id"?: string | null
+                  }
+                  Update: {
+                    "clinical_summary"?: string | null,"created_at"?: string,"created_by"?: string | null,"diagnosis"?: string | null,"document_number"?: string,"document_type"?: string,"fit_status"?: string | null,"hospital_id"?: string,"id"?: string,"issue_date"?: string,"issued_at"?: string,"notes"?: string | null,"patient_id"?: string,"print_count"?: number,"printed_at"?: string | null,"provider_id"?: string,"provider_license"?: string | null,"recommendations"?: string | null,"referral_urgency"?: string | null,"referred_specialty"?: string | null,"referred_to"?: string | null,"rest_days"?: number | null,"status"?: string,"updated_at"?: string,"updated_by"?: string | null,"valid_from"?: string | null,"valid_until"?: string | null,"version"?: number,"visit_id"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "clinical_documents_hospital_id_fkey"
+      columns: ["hospital_id"]
+isOneToOne: false
+      referencedRelation: "hospitals"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "clinical_documents_patient_id_fkey"
+      columns: ["patient_id"]
+isOneToOne: false
+      referencedRelation: "patients"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "clinical_documents_provider_id_fkey"
+      columns: ["provider_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["user_id"]
+    },{
+      foreignKeyName: "clinical_documents_visit_id_fkey"
+      columns: ["visit_id"]
+isOneToOne: false
+      referencedRelation: "visits"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"credit_notes": {
                   Row: {
                     "amount_minor": number,"approved_at": string | null,"approved_by": string | null,"created_at": string,"created_by": string | null,"credit_note_no": string | null,"currency": string,"hospital_id": string,"id": string,"invoice_id": string,"reason": string,"status": string
@@ -1951,14 +1989,14 @@ isOneToOne: false
                   ]
                 },"vitals": {
                   Row: {
-                    "admission_id": string | null,"blood_pressure_diastolic": number | null,"blood_pressure_systolic": number | null,"created_at": string,"created_by": string | null,"heart_rate": number | null,"height_cm": number | null,"hospital_id": string,"id": string,"notes": string | null,"oxygen_saturation": number | null,"recorded_at": string,"recorded_by": string,"respiratory_rate": number | null,"temperature_c": number | null,"updated_at": string,"updated_by": string | null,"version": number,"visit_id": string | null,"weight_kg": number | null
+                    "admission_id": string | null,"bmi": number | null,"blood_pressure_diastolic": number | null,"blood_pressure_systolic": number | null,"created_at": string,"created_by": string | null,"heart_rate": number | null,"height_cm": number | null,"hospital_id": string,"id": string,"notes": string | null,"oxygen_saturation": number | null,"pain_score": number | null,"recorded_at": string,"recorded_by": string,"respiratory_rate": number | null,"temperature_c": number | null,"updated_at": string,"updated_by": string | null,"version": number,"visit_id": string | null,"weight_kg": number | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "admission_id"?: string | null,"blood_pressure_diastolic"?: number | null,"blood_pressure_systolic"?: number | null,"created_at"?: string,"created_by"?: string | null,"heart_rate"?: number | null,"height_cm"?: number | null,"hospital_id": string,"id"?: string,"notes"?: string | null,"oxygen_saturation"?: number | null,"recorded_at"?: string,"recorded_by": string,"respiratory_rate"?: number | null,"temperature_c"?: number | null,"updated_at"?: string,"updated_by"?: string | null,"version"?: number,"visit_id"?: string | null,"weight_kg"?: number | null
+                    "admission_id"?: string | null,"blood_pressure_diastolic"?: number | null,"blood_pressure_systolic"?: number | null,"created_at"?: string,"created_by"?: string | null,"heart_rate"?: number | null,"height_cm"?: number | null,"hospital_id": string,"id"?: string,"notes"?: string | null,"oxygen_saturation"?: number | null,"pain_score"?: number | null,"recorded_at"?: string,"recorded_by": string,"respiratory_rate"?: number | null,"temperature_c"?: number | null,"updated_at"?: string,"updated_by"?: string | null,"version"?: number,"visit_id"?: string | null,"weight_kg"?: number | null
                   }
                   Update: {
-                    "admission_id"?: string | null,"blood_pressure_diastolic"?: number | null,"blood_pressure_systolic"?: number | null,"created_at"?: string,"created_by"?: string | null,"heart_rate"?: number | null,"height_cm"?: number | null,"hospital_id"?: string,"id"?: string,"notes"?: string | null,"oxygen_saturation"?: number | null,"recorded_at"?: string,"recorded_by"?: string,"respiratory_rate"?: number | null,"temperature_c"?: number | null,"updated_at"?: string,"updated_by"?: string | null,"version"?: number,"visit_id"?: string | null,"weight_kg"?: number | null
+                    "admission_id"?: string | null,"blood_pressure_diastolic"?: number | null,"blood_pressure_systolic"?: number | null,"created_at"?: string,"created_by"?: string | null,"heart_rate"?: number | null,"height_cm"?: number | null,"hospital_id"?: string,"id"?: string,"notes"?: string | null,"oxygen_saturation"?: number | null,"pain_score"?: number | null,"recorded_at"?: string,"recorded_by"?: string,"respiratory_rate"?: number | null,"temperature_c"?: number | null,"updated_at"?: string,"updated_by"?: string | null,"version"?: number,"visit_id"?: string | null,"weight_kg"?: number | null
                   }
                   Relationships: [
                     {
@@ -2258,6 +2296,44 @@ isOneToOne: false
 "complete_purchase_return":
 { Args: { "p_purchase_return_id": string }; Returns: undefined
                            },
+"create_clinical_document":
+{ Args: { "p_clinical_summary"?: string,"p_diagnosis"?: string,"p_document_type"?: string,"p_fit_status"?: string,"p_issue_date"?: string,"p_notes"?: string,"p_patient_id": string,"p_provider_license"?: string,"p_recommendations"?: string,"p_referral_urgency"?: string,"p_referred_specialty"?: string,"p_referred_to"?: string,"p_rest_days"?: number,"p_valid_from"?: string,"p_valid_until"?: string,"p_visit_id"?: string }; Returns: {
+              "clinical_summary": string | null,
+"created_at": string,
+"created_by": string | null,
+"diagnosis": string | null,
+"document_number": string,
+"document_type": string,
+"fit_status": string | null,
+"hospital_id": string,
+"id": string,
+"issue_date": string,
+"issued_at": string,
+"notes": string | null,
+"patient_id": string,
+"print_count": number,
+"printed_at": string | null,
+"provider_id": string,
+"provider_license": string | null,
+"recommendations": string | null,
+"referral_urgency": string | null,
+"referred_specialty": string | null,
+"referred_to": string | null,
+"rest_days": number | null,
+"status": string,
+"updated_at": string,
+"updated_by": string | null,
+"valid_from": string | null,
+"valid_until": string | null,
+"version": number,
+"visit_id": string | null
+            }
+                          SetofOptions: {
+        from: "*"
+        to: "clinical_documents"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
 "create_appointment":
 { Args: { "p_ends_at": string,"p_notes"?: string,"p_patient_id": string,"p_provider_id": string,"p_reason": string,"p_starts_at": string,"p_type": string }; Returns: {
               "cancel_reason": string | null,
@@ -2441,6 +2517,11 @@ isOneToOne: false
               "balance_minor": number,"created_at": string,"credit_minor": number,"currency": string,"id": string,"invoice_no": string,"issued_at": string,"owner_mrn": string,"owner_name": string,"owner_phone": string,"paid_minor": number,"status": string,"total_minor": number,"visit_id": string
             }[]
                            },
+"list_clinical_documents":
+{ Args: { "p_limit"?: number,"p_patient_id": string,"p_visit_id"?: string }; Returns: {
+              "clinical_summary": string | null,"diagnosis": string | null,"document_number": string,"document_type": string,"fit_status": string | null,"id": string,"issue_date": string,"issued_at": string,"notes": string | null,"patient_id": string,"print_count": number,"printed_at": string | null,"provider_id": string,"provider_license": string | null,"provider_name": string,"recommendations": string | null,"referral_urgency": string | null,"referred_specialty": string | null,"referred_to": string | null,"rest_days": number | null,"status": string,"valid_from": string | null,"valid_until": string | null,"visit_id": string | null
+            }[]
+                           },
 "list_hospital_audit_events":
 { Args: { "p_action"?: string,"p_limit"?: number,"p_offset"?: number,"p_table"?: string }; Returns: {
               "action": string,"actor_id": string,"actor_role": string,"after": Json,"before": Json,"id": number,"occurred_at": string,"reason": string,"record_id": string,"table_name": string,"total_count": number
@@ -2478,7 +2559,7 @@ isOneToOne: false
                            },
 "list_opd_queue":
 { Args: { "p_limit"?: number }; Returns: {
-              "blood_pressure_diastolic": number,"blood_pressure_systolic": number,"check_in_time": string,"chief_complaint": string,"completed_at": string,"created_at": string,"heart_rate": number,"height_cm": number,"id": string,"oxygen_saturation": number,"patient_age": number,"patient_id": string,"patient_mrn": string,"patient_name": string,"patient_sex": string,"provider_id": string,"provider_name": string,"queue_position": number,"recorded_at": string,"respiratory_rate": number,"started_at": string,"status": string,"temperature_c": number,"version": number,"weight_kg": number
+              "blood_pressure_diastolic": number,"blood_pressure_systolic": number,"bmi": number,"check_in_time": string,"chief_complaint": string,"completed_at": string,"created_at": string,"heart_rate": number,"height_cm": number,"id": string,"oxygen_saturation": number,"pain_score": number,"patient_age": number,"patient_id": string,"patient_mrn": string,"patient_name": string,"patient_sex": string,"provider_id": string,"provider_name": string,"queue_position": number,"recorded_at": string,"respiratory_rate": number,"started_at": string,"status": string,"temperature_c": number,"version": number,"weight_kg": number
             }[]
                            },
 "list_patients":
@@ -2554,6 +2635,44 @@ isOneToOne: false
  "log_patient_document_access":
 { Args: { "p_document_id": string }; Returns: undefined
                            },
+"mark_clinical_document_printed":
+{ Args: { "p_document_id": string }; Returns: {
+              "clinical_summary": string | null,
+"created_at": string,
+"created_by": string | null,
+"diagnosis": string | null,
+"document_number": string,
+"document_type": string,
+"fit_status": string | null,
+"hospital_id": string,
+"id": string,
+"issue_date": string,
+"issued_at": string,
+"notes": string | null,
+"patient_id": string,
+"print_count": number,
+"printed_at": string | null,
+"provider_id": string,
+"provider_license": string | null,
+"recommendations": string | null,
+"referral_urgency": string | null,
+"referred_specialty": string | null,
+"referred_to": string | null,
+"rest_days": number | null,
+"status": string,
+"updated_at": string,
+"updated_by": string | null,
+"valid_from": string | null,
+"valid_until": string | null,
+"version": number,
+"visit_id": string | null
+            }
+                          SetofOptions: {
+        from: "*"
+        to: "clinical_documents"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
 "merge_patients":
 { Args: { "p_reason": string,"p_source_id": string,"p_target_id": string }; Returns: string
                            },
@@ -2603,8 +2722,9 @@ isOneToOne: false
 { Args: { "p_admission_id": string,"p_blood_pressure_diastolic"?: number,"p_blood_pressure_systolic"?: number,"p_height_cm"?: number,"p_heart_rate"?: number,"p_notes"?: string,"p_oxygen_saturation"?: number,"p_respiratory_rate"?: number,"p_temperature_c"?: number,"p_weight_kg"?: number }; Returns: string
                            },
 "record_vitals":
-{ Args: { "p_blood_pressure_diastolic"?: number,"p_blood_pressure_systolic"?: number,"p_heart_rate"?: number,"p_height_cm"?: number,"p_notes"?: string,"p_oxygen_saturation"?: number,"p_respiratory_rate"?: number,"p_temperature_c"?: number,"p_visit_id": string,"p_weight_kg"?: number }; Returns: {
-              "blood_pressure_diastolic": number | null,
+{ Args: { "p_blood_pressure_diastolic"?: number,"p_blood_pressure_systolic"?: number,"p_heart_rate"?: number,"p_height_cm"?: number,"p_notes"?: string,"p_oxygen_saturation"?: number,"p_pain_score"?: number,"p_respiratory_rate"?: number,"p_temperature_c"?: number,"p_visit_id": string,"p_weight_kg"?: number }; Returns: {
+              "bmi": number | null,
+"blood_pressure_diastolic": number | null,
 "blood_pressure_systolic": number | null,
 "created_at": string,
 "created_by": string | null,
@@ -2614,6 +2734,7 @@ isOneToOne: false
 "id": string,
 "notes": string | null,
 "oxygen_saturation": number | null,
+"pain_score": number | null,
 "recorded_at": string,
 "recorded_by": string,
 "respiratory_rate": number | null,

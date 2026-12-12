@@ -69,6 +69,7 @@ describe("visit schema", () => {
         oxygenSaturation: 98,
         weightKg: 70,
         heightCm: 175,
+        painScore: 3,
       }).success,
     ).toBe(true);
   });
@@ -90,6 +91,12 @@ describe("visit schema", () => {
       vitalsCreateSchema.safeParse({
         ...baseVitals,
         oxygenSaturation: 110,
+      }).success,
+    ).toBe(false);
+    expect(
+      vitalsCreateSchema.safeParse({
+        ...baseVitals,
+        painScore: 11,
       }).success,
     ).toBe(false);
   });

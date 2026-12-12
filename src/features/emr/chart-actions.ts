@@ -111,7 +111,7 @@ export async function getPatientChartAction(patientId: unknown): Promise<Patient
         ? supabase
             .from("vitals")
             .select(
-              "id, recorded_at, temperature_c, heart_rate, respiratory_rate, blood_pressure_systolic, blood_pressure_diastolic, oxygen_saturation, weight_kg, height_cm, notes",
+              "id, recorded_at, temperature_c, heart_rate, respiratory_rate, blood_pressure_systolic, blood_pressure_diastolic, oxygen_saturation, pain_score, weight_kg, height_cm, bmi, notes",
             )
             .eq("hospital_id", context.hospitalId)
             .in("visit_id", visitIds)
@@ -202,8 +202,10 @@ export async function getPatientChartAction(patientId: unknown): Promise<Patient
         bloodPressureSystolic: row.blood_pressure_systolic,
         bloodPressureDiastolic: row.blood_pressure_diastolic,
         oxygenSaturation: row.oxygen_saturation,
+        painScore: row.pain_score,
         weightKg: row.weight_kg === null ? null : Number(row.weight_kg),
         heightCm: row.height_cm === null ? null : Number(row.height_cm),
+        bmi: row.bmi === null ? null : Number(row.bmi),
         notes: row.notes,
       })),
     };

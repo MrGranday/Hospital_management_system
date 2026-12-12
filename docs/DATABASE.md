@@ -32,7 +32,7 @@ Human-readable numbers (MRN, invoice no, PO no) come from per-hospital counters 
 - Identity and tenancy: `hospitals`, `modules`, `hospital_modules`, `profiles` (1:1 auth.users; `hospital_id` null only for super_admin), `permissions`, per-hospital `roles` and `role_permissions`, `role_templates`, `hospital_settings`, `hospital_counters`, `support_sessions`, `platform.audit_events` (see PLATFORM_MODULES.md §13)
 - Core shared: `orders`, `charges`, `stock_items`/`stock_batches`/`stock_locations`/`stock_movements`, `dashboard_summaries`
 - Patients: `patients`, `patient_contacts`, `patient_identifiers`, `patient_documents`, `patient_merges`
-- Care: `appointments`, `provider_schedules`, `visits`, `vitals`, `clinical_notes`, `diagnoses`, `allergies`, `problems`, `prescriptions`, `prescription_items`
+- Care: `appointments`, `provider_schedules`, `visits`, `vitals`, `clinical_notes`, `clinical_documents`, `diagnoses`, `allergies`, `problems`, `prescriptions`, `prescription_items`
 - Orders: `lab_orders`, `lab_order_items`, `lab_results`, `imaging_orders`, `imaging_reports`
 - Money: `services` (catalog), `price_lists`, `invoices`, `invoice_lines`, `payments`, `credit_notes`, `expenses`
 - Stock: `items`, `item_batches`, `stock_locations`, `stock_movements` (append-only), `stock_adjustments`

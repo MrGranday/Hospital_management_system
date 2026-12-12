@@ -257,6 +257,7 @@ export async function recordVitalsAction(
     oxygenSaturation: asNumber(formData.get("oxygenSaturation")),
     weightKg: asNumber(formData.get("weightKg")),
     heightCm: asNumber(formData.get("heightCm")),
+    painScore: asNumber(formData.get("painScore")),
     notes: formData.get("notes"),
   });
 
@@ -275,6 +276,7 @@ export async function recordVitalsAction(
     p_oxygen_saturation: parsed.data.oxygenSaturation,
     p_weight_kg: parsed.data.weightKg,
     p_height_cm: parsed.data.heightCm,
+    p_pain_score: parsed.data.painScore,
     p_notes: parsed.data.notes ?? undefined,
   });
 
