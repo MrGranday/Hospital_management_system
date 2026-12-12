@@ -1,7 +1,14 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { AlertTriangle, ClipboardList, Loader2, Plus, ShieldAlert } from "lucide-react";
+import {
+  AlertTriangle,
+  ClipboardList,
+  Loader2,
+  Plus,
+  Save,
+  ShieldAlert,
+} from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -16,10 +23,22 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { createClinicalRecordAction } from "@/features/emr/record-actions";
+import {
+  createClinicalRecordAction,
+  updateDiagnosisForUiAction,
+} from "@/features/emr/record-actions";
 import { useAppStore } from "@/store/app-store";
 
 export type ClinicalRecordKind = "diagnosis" | "allergy" | "problem";
+
+export type DiagnosisRecordDraft = {
+  id: string;
+  visitId: string | null;
+  icdCode: string;
+  description: string;
+  isPrimary: boolean;
+  isChronic: boolean;
+};
 
 const KIND_INFO: Record<
   ClinicalRecordKind,
@@ -79,6 +98,7 @@ export function ClinicalRecordDialog({
   visits,
   availableKinds,
   initialKind,
+  editingDiagnosis,
   onClose,
   onSaved,
 }: {
@@ -87,13 +107,27 @@ export function ClinicalRecordDialog({
   visits: VisitOption[];
   availableKinds: ClinicalRecordKind[];
   initialKind: ClinicalRecordKind;
+  editingDiagnosis?: DiagnosisRecordDraft;
   onClose: () => void;
   onSaved: () => void;
 }) {
   const { pushToast } = useAppStore();
-  const [form, setForm] = useState(() => defaultForm(initialKind));
+  const [form, setForm] = useState(() => {
+    const base = defaultForm(initialKind);
+    if (!editingDiagnosis) return base;
+    return {
+      ...base,
+      kind: "diagnosis" as const,
+      visitId: editingDiagnosis.visitId ?? "",
+      icdCode: editingDiagnosis.icdCode,
+      description: editingDiagnosis.description,
+      isPrimary: editingDiagnosis.isPrimary,
+      isChronic: editingDiagnosis.isChronic,
+    };
+  });
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
+  const isEditing = Boolean(editingDiagnosis);
 
   const update = <K extends keyof ReturnType<typeof defaultForm>>(
     field: K,
@@ -109,8 +143,17 @@ export function ClinicalRecordDialog({
     setPending(true);
     setError("");
 
-    const result =
-      form.kind === "diagnosis"
+    const result = editingDiagnosis
+      ? await updateDiagnosisForUiAction({
+          id: editingDiagnosis.id,
+          patientId,
+          visitId: form.visitId || undefined,
+          icdCode: form.icdCode,
+          description: form.description,
+          isPrimary: form.isPrimary,
+          isChronic: form.isChronic,
+        })
+      : form.kind === "diagnosis"
         ? await createClinicalRecordAction({
             recordType: "diagnosis",
             patientId,
@@ -145,8 +188,10 @@ export function ClinicalRecordDialog({
     }
 
     pushToast({
-      title: `${KIND_INFO[form.kind].label} saved`,
-      description: `Added to ${patientName}'s chart.`,
+      title: isEditing ? "Diagnosis updated" : `${KIND_INFO[form.kind].label} saved`,
+      description: isEditing
+        ? `Changes saved to ${patientName}'s chart.`
+        : `Added to ${patientName}'s chart.`,
       variant: "success",
     });
     onSaved();
@@ -162,10 +207,11 @@ export function ClinicalRecordDialog({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <KindIcon className="h-4 w-4 text-brand-600" />
-            Add clinical record
+            {isEditing ? "Edit diagnosis" : "Add clinical record"}
           </DialogTitle>
           <DialogDescription>
-            {patientName} — {kind.description}
+            {patientName} —{" "}
+            {isEditing ? "Update the diagnosis and visit linkage." : kind.description}
           </DialogDescription>
         </DialogHeader>
 
@@ -372,10 +418,12 @@ export function ClinicalRecordDialog({
             <Button type="submit" disabled={pending}>
               {pending ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
+              ) : isEditing ? (
+                <Save className="h-4 w-4" />
               ) : (
                 <Plus className="h-4 w-4" />
               )}
-              Save {kind.label.toLowerCase()}
+              {isEditing ? "Save changes" : `Save ${kind.label.toLowerCase()}`}
             </Button>
           </DialogFooter>
         </form>

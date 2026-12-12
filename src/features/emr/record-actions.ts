@@ -123,6 +123,75 @@ export async function createClinicalRecordAction(
   }
 }
 
+const updateDiagnosisSchema = z.object({
+  id: z.string().uuid("Select a valid diagnosis."),
+  patientId: z.string().uuid("Select a valid patient."),
+  visitId: z.string().uuid().optional(),
+  icdCode: z.string().trim().min(1, "Enter an ICD code.").max(20, "Use 20 characters or fewer."),
+  description: z
+    .string()
+    .trim()
+    .min(1, "Enter a description.")
+    .max(500, "Use 500 characters or fewer."),
+  isPrimary: z.boolean().default(false),
+  isChronic: z.boolean().default(false),
+});
+
+export async function updateDiagnosisForUiAction(
+  input: unknown,
+): Promise<ClinicalRecordMutationResult> {
+  const parsed = updateDiagnosisSchema.safeParse(input);
+  if (!parsed.success) {
+    return { ok: false, error: parsed.error.issues[0]?.message ?? "Check the diagnosis details." };
+  }
+
+  try {
+    const context = await requirePermission("opd:diagnosis:create");
+    if (!context.hospitalId) {
+      return { ok: false, error: "No hospital is associated with this account." };
+    }
+
+    const supabase = await createSupabaseServerClient();
+    if (parsed.data.visitId) {
+      const { data: visit, error: visitError } = await supabase
+        .from("visits")
+        .select("id")
+        .eq("hospital_id", context.hospitalId)
+        .eq("patient_id", parsed.data.patientId)
+        .eq("id", parsed.data.visitId)
+        .is("deleted_at", null)
+        .maybeSingle();
+      if (visitError || !visit) {
+        return { ok: false, error: "Select a valid visit for this patient." };
+      }
+    }
+
+    const { data, error } = await supabase
+      .from("diagnoses")
+      .update({
+        visit_id: parsed.data.visitId ?? null,
+        icd_code: parsed.data.icdCode,
+        description: parsed.data.description,
+        is_primary: parsed.data.isPrimary,
+        is_chronic: parsed.data.isChronic,
+        updated_by: context.userId,
+      })
+      .eq("hospital_id", context.hospitalId)
+      .eq("patient_id", parsed.data.patientId)
+      .eq("id", parsed.data.id)
+      .is("deleted_at", null)
+      .select("id")
+      .maybeSingle();
+
+    if (error || !data) {
+      return { ok: false, error: "Could not update the diagnosis. Try again." };
+    }
+    return { ok: true };
+  } catch {
+    return { ok: false, error: "You do not have permission to change EMR records." };
+  }
+}
+
 const setActiveSchema = z.object({
   recordType: z.enum(["allergy", "problem"]),
   id: z.string().uuid("Select a valid record."),
