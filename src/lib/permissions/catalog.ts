@@ -83,13 +83,20 @@ export const LEGACY_PERMISSION_MAP = {
     "pharmacy:stock:read",
     "pharmacy:catalog:read",
   ],
-  "pharmacy:create": [
-    "pharmacy:dispense:create",
-    "pharmacy:sale:create",
-    "pharmacy:return:create",
-    "pharmacy:catalog:manage",
-    "pharmacy:stock:adjust",
-  ],
+    "pharmacy:create": [
+      "pharmacy:dispense:create",
+      "pharmacy:sale:create",
+      "pharmacy:return:create",
+      "pharmacy:catalog:manage",
+      "pharmacy:stock:adjust",
+    ],
+    "pharmacy:update": [
+      "pharmacy:dispense:create",
+      "pharmacy:sale:create",
+      "pharmacy:return:create",
+      "pharmacy:catalog:manage",
+      "pharmacy:stock:adjust",
+    ],
 
   // Billing / finance
   "billing:read": ["finance:invoice:read"],
