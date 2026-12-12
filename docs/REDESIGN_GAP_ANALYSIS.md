@@ -199,7 +199,7 @@ Classification uses the blueprint's six states.
 | Diagnosis/note/prescription | Partial | note, diagnosis, problem and allergy creation, diagnosis editing and status reactivation wired; prescription review still legacy (§9.3) |
 | Lab/radiology order | Partial | lab works, but **OPD lab order drops `visitId`** (see §8.2) |
 | Lab/radiology fulfilment + verify | Implemented but incomplete | lab entry/verify wired; `in_progress`/`cancelled` transitions unverified (§24.6.2) |
-| Doctor reviews results | Partial | lab result viewer + acknowledge action exist; pending-results queue unverified |
+| Doctor reviews results | Implemented | per-patient verified-result queue in EMR with acknowledge; DB queue behavior unverified |
 | Pharmacy dispense | Implemented but incomplete | dispensing/sale paths exist; partial-dispense/clearance visibility unverified (§12.1) |
 | Central cashier payment | Implemented | `CollectPaymentModal` → `recordPaymentForUi`; hardcoded currency bug (§8.4) |
 | Visit closure / follow-up | Implemented | `finalizeVisitForUi` with follow-up appointment |
@@ -460,6 +460,13 @@ prescriptions. Bundle the mock cleanup (§9) here as a gate: no production-facin
 4. [x] Verify `tsc` 0, `lint` 0, `test` 314 passing.
 5. [x] Show inactive problems/allergies with reactivation actions.
 6. [x] Edit diagnoses in place from the chart.
+
+**Fifth implementation slice - EMR lab-review queue:**
+1. [x] Load verified, unacknowledged lab items for the selected patient when the viewer has
+   `lab:order:read`; skip the query otherwise so the chart still opens.
+2. [x] Add a "Lab Results" chart tab with flag, value, reference range, order number,
+   priority and verification time.
+3. [x] Acknowledge a result from the chart and refresh the queue in place.
 
 ### Phase 3 — Inventory & procurement (§25 Phase 3; §14)
 Searchable catalogue, batches/expiry, movements, pharmacy reconciliation, PO lifecycle,

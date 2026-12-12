@@ -3,7 +3,10 @@
 import { z } from "zod";
 
 import type { PatientChart, PatientChartResult } from "@/features/emr/chart-types";
-import { requirePermission } from "@/server/auth/require-permission";
+import {
+  hasPermission,
+  requirePermission,
+} from "@/server/auth/require-permission";
 import { createSupabaseServerClient } from "@/server/supabase/server";
 
 const patientIdSchema = z.string().uuid("Select a valid patient.");
@@ -28,6 +31,7 @@ export async function getPatientChartAction(patientId: unknown): Promise<Patient
     if (!context.hospitalId) return { ok: false, error: "You do not have access to this chart." };
 
     const supabase = await createSupabaseServerClient();
+    const canReadLabResults = hasPermission(context, "lab:order:read");
     const { data: patient, error: patientError } = await supabase
       .from("patients")
       .select(
@@ -40,8 +44,14 @@ export async function getPatientChartAction(patientId: unknown): Promise<Patient
 
     if (patientError || !patient) return { ok: false, error: "Patient not found." };
 
-    const [allergiesResult, problemsResult, diagnosesResult, prescriptionsResult, visitsResult] =
-      await Promise.all([
+    const [
+      allergiesResult,
+      problemsResult,
+      diagnosesResult,
+      prescriptionsResult,
+      visitsResult,
+      labOrdersResult,
+    ] = await Promise.all([
         supabase
           .from("allergies")
           .select("id, allergen, reaction, severity, is_active")
@@ -81,6 +91,16 @@ export async function getPatientChartAction(patientId: unknown): Promise<Patient
           .eq("patient_id", parsedId.data)
           .order("created_at", { ascending: false })
           .limit(50),
+        canReadLabResults
+          ? supabase
+              .from("lab_orders")
+              .select("id, order_no, priority")
+              .eq("hospital_id", context.hospitalId)
+              .eq("patient_id", parsedId.data)
+              .is("deleted_at", null)
+              .order("ordered_at", { ascending: false })
+              .limit(50)
+          : Promise.resolve({ data: [], error: null }),
       ]);
 
     if (
@@ -88,15 +108,17 @@ export async function getPatientChartAction(patientId: unknown): Promise<Patient
       problemsResult.error ||
       diagnosesResult.error ||
       prescriptionsResult.error ||
-      visitsResult.error
+      visitsResult.error ||
+      labOrdersResult.error
     ) {
       return { ok: false, error: "Could not load the patient chart. Try again." };
     }
 
     const visits = visitsResult.data ?? [];
     const visitIds = visits.map((visit) => visit.id);
+    const labOrderIds = (labOrdersResult.data ?? []).map((order) => order.id);
 
-    const [notesResult, vitalsResult] = await Promise.all([
+    const [notesResult, vitalsResult, labItemsResult] = await Promise.all([
       visitIds.length
         ? supabase
             .from("clinical_notes")
@@ -118,11 +140,49 @@ export async function getPatientChartAction(patientId: unknown): Promise<Patient
             .order("recorded_at", { ascending: false })
             .limit(100)
         : Promise.resolve({ data: [], error: null }),
+      labOrderIds.length
+        ? supabase
+            .from("lab_order_items")
+            .select(
+              "id, lab_order_id, test_name, result_value, result_unit, reference_range, flag, verified_at",
+            )
+            .eq("hospital_id", context.hospitalId)
+            .in("lab_order_id", labOrderIds)
+            .eq("verified", true)
+            .is("acknowledged_at", null)
+            .is("deleted_at", null)
+            .order("verified_at", { ascending: false })
+            .limit(100)
+        : Promise.resolve({ data: [], error: null }),
     ]);
 
-    if (notesResult.error || vitalsResult.error) {
+    if (notesResult.error || vitalsResult.error || labItemsResult.error) {
       return { ok: false, error: "Could not load the patient chart. Try again." };
     }
+
+    const labOrdersById = new Map(
+      (labOrdersResult.data ?? []).map((order) => [order.id, order]),
+    );
+    const pendingLabResults: PatientChart["pendingLabResults"] = (
+      labItemsResult.data ?? []
+    ).flatMap((row) => {
+      const order = labOrdersById.get(row.lab_order_id);
+      if (!order || !row.result_value) return [];
+      return [
+        {
+          id: row.id,
+          orderId: order.id,
+          orderNumber: order.order_no,
+          testName: row.test_name,
+          resultValue: row.result_value,
+          resultUnit: row.result_unit,
+          referenceRange: row.reference_range,
+          flag: row.flag as PatientChart["pendingLabResults"][number]["flag"],
+          verifiedAt: row.verified_at,
+          priority: order.priority as PatientChart["pendingLabResults"][number]["priority"],
+        },
+      ];
+    });
 
     const chart: PatientChart = {
       patient: {
@@ -193,6 +253,7 @@ export async function getPatientChartAction(patientId: unknown): Promise<Patient
         isConfidential: row.is_confidential,
         createdAt: row.created_at,
       })),
+      pendingLabResults,
       vitals: (vitalsResult.data ?? []).map((row) => ({
         id: row.id,
         recordedAt: row.recorded_at,

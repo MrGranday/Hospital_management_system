@@ -221,6 +221,10 @@ export default function HomeClient({
           session.permissions,
           "reception:allergy:update",
         )}
+        canReviewLabResults={permissionSatisfied(
+          session.permissions,
+          "lab:order:read",
+        )}
       />
     </AppShell>
   );
@@ -239,6 +243,7 @@ function PageRouter({
   canAddProblem,
   canAddAllergy,
   canUpdateAllergy,
+  canReviewLabResults,
 }: {
   page: PageKey;
   dashboard: DashboardOverview | null;
@@ -252,6 +257,7 @@ function PageRouter({
   canAddProblem: boolean;
   canAddAllergy: boolean;
   canUpdateAllergy: boolean;
+  canReviewLabResults: boolean;
 }) {
   switch (page) {
     case "dashboard":
@@ -290,6 +296,7 @@ function PageRouter({
           canAddProblem={canAddProblem}
           canAddAllergy={canAddAllergy}
           canUpdateAllergy={canUpdateAllergy}
+          canReviewLabResults={canReviewLabResults}
         />
       );
     case "nursing":
