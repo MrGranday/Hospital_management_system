@@ -95,6 +95,31 @@ describe("permission compatibility catalog", () => {
     }
   });
 
+  it("keeps the RLS bridge map in sync with the catalog", () => {
+    const bridgeSql = readFileSync(
+      join(
+        process.cwd(),
+        "supabase/migrations/20261211100000_phase1_rls_permission_bridge.sql"
+      ),
+      "utf8"
+    );
+    const bridgePairs = new Set<string>();
+    for (const match of bridgeSql.matchAll(
+      /\(\s*'([a-z_]+:[a-z_]+)',\s*'([a-z_]+:[a-z_]+(?::[a-z_]+)?)'\s*\)/g
+    )) {
+      bridgePairs.add(`${match[1]}=>${match[2]}`);
+    }
+
+    const catalogPairs = new Set<string>();
+    for (const [legacy, targets] of Object.entries(LEGACY_PERMISSION_MAP)) {
+      for (const target of targets) {
+        catalogPairs.add(`${legacy}=>${target}`);
+      }
+    }
+
+    expect([...bridgePairs].sort()).toEqual([...catalogPairs].sort());
+  });
+
   it("matches an exact granted permission", () => {
     expect(permissionSatisfied(["lab:order:read"], "lab:order:read")).toBe(true);
     expect(permissionSatisfied(["lab:order:read"], "lab:order:create")).toBe(false);
