@@ -52,6 +52,29 @@ function collectSourcePermissionLiterals(dir: string, files: string[] = []): str
   return files;
 }
 
+function collectSqlFiles(dir: string, files: string[] = []): string[] {
+  for (const entry of readdirSync(dir)) {
+    const full = join(dir, entry);
+    if (statSync(full).isDirectory()) {
+      collectSqlFiles(full, files);
+    } else if (full.endsWith(".sql")) {
+      files.push(full);
+    }
+  }
+  return files;
+}
+
+function sqlPermissionLiterals(): string[] {
+  const keys = new Set<string>();
+  for (const file of collectSqlFiles(join(process.cwd(), "supabase/migrations"))) {
+    const source = readFileSync(file, "utf8");
+    for (const match of source.matchAll(/\bhas_permission\(\s*'([a-z_:]+)'/g)) {
+      keys.add(match[1] as string);
+    }
+  }
+  return [...keys];
+}
+
 function usedPermissionLiterals(): string[] {
   const keys = new Set<string>();
   for (const file of collectSourcePermissionLiterals(join(process.cwd(), "src"))) {
@@ -96,18 +119,15 @@ describe("permission compatibility catalog", () => {
   });
 
   it("keeps the RLS bridge map in sync with the catalog", () => {
-    const bridgeSql = readFileSync(
-      join(
-        process.cwd(),
-        "supabase/migrations/20261211100000_phase1_rls_permission_bridge.sql"
-      ),
-      "utf8"
-    );
     const bridgePairs = new Set<string>();
-    for (const match of bridgeSql.matchAll(
-      /\(\s*'([a-z_]+:[a-z_]+)',\s*'([a-z_]+:[a-z_]+(?::[a-z_]+)?)'\s*\)/g
-    )) {
-      bridgePairs.add(`${match[1]}=>${match[2]}`);
+    for (const file of collectSqlFiles(join(process.cwd(), "supabase/migrations"))) {
+      const source = readFileSync(file, "utf8");
+      if (!source.includes("insert into private.permission_equivalents")) continue;
+      for (const match of source.matchAll(
+        /\(\s*'([a-z_]+:[a-z_]+)',\s*'([a-z_]+:[a-z_]+(?::[a-z_]+)?)'\s*\)/g
+      )) {
+        bridgePairs.add(`${match[1]}=>${match[2]}`);
+      }
     }
 
     const catalogPairs = new Set<string>();
@@ -118,6 +138,16 @@ describe("permission compatibility catalog", () => {
     }
 
     expect([...bridgePairs].sort()).toEqual([...catalogPairs].sort());
+  });
+
+  it("has a known vocabulary for every permission literal used in migrations", () => {
+    for (const key of sqlPermissionLiterals()) {
+      const known =
+        canonical.has(key) ||
+        key in LEGACY_PERMISSION_MAP ||
+        CORE_PERMISSION_PREFIXES.has(key.split(":")[0] as string);
+      expect(known, `Unknown permission key in SQL: ${key}`).toBe(true);
+    }
   });
 
   it("matches an exact granted permission", () => {

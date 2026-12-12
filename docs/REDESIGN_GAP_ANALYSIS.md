@@ -333,7 +333,9 @@ drift are tracked under Phase 1.8/Phase 4, not as separate work.
   `hasPermission`, `getActor`, `requireAnyPermission` and nav/module `permission:` is either a
   declared canonical key, a mapped legacy key, or a core platform key. It found and fixed three
   undeclared canonical keys: `reception:visit:read`, `reception:visit:update`,
-  `inpatient:task:create` and `inpatient:emergency:read`.
+  `inpatient:task:create` and `inpatient:emergency:read`. The same guard now scans every
+  `has_permission('…')` literal in `supabase/migrations`; it found and mapped the missing
+  `pharmacy:update` legacy key.
 - [x] Add `supabase/migrations/20261210190100_phase1_permission_compatibility.sql`: seeds the two
   missing canonical keys and grants canonical equivalents derived from existing legacy grants
   (additive; legacy rows kept). Not yet applied to a live database.
