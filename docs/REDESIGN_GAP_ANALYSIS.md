@@ -458,7 +458,8 @@ prescriptions. Bundle the mock cleanup (§9) here as a gate: no production-facin
 3. [x] Gate the new controls with `opd:diagnosis:create`, `reception:allergy:create` and
    `reception:allergy:update`.
 4. [x] Verify `tsc` 0, `lint` 0, `test` 314 passing.
-5. [ ] Diagnosis editing and reactivation of inactive problems/allergies still need a surface.
+5. [x] Show inactive problems/allergies with reactivation actions.
+6. [ ] Diagnosis editing still needs a surface.
 
 ### Phase 3 — Inventory & procurement (§25 Phase 3; §14)
 Searchable catalogue, batches/expiry, movements, pharmacy reconciliation, PO lifecycle,
