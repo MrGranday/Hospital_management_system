@@ -76,8 +76,10 @@ export type PatientChart = {
     bloodPressureSystolic: number | null;
     bloodPressureDiastolic: number | null;
     oxygenSaturation: number | null;
+    painScore: number | null;
     weightKg: number | null;
     heightCm: number | null;
+    bmi: number | null;
     notes: string | null;
   }>;
 };

@@ -7,6 +7,8 @@ export type OpdVitals = {
   spo2: number | string;
   weight: number | string;
   height: number | string;
+  pain: number | string;
+  bmi: number | string;
 };
 
 export type OpdVisitUi = {

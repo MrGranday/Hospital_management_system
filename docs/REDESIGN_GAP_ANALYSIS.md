@@ -193,8 +193,9 @@ Classification uses the blueprint's six states.
 | Find/register patient | Implemented | `Patients.tsx`, `NewPatientModal`, `patients:read/create` |
 | Book appointment / walk-in visit | Implemented | `NewAppointmentModal`, visits UI-actions |
 | Check-in + queue | Implemented | OPD queue, `updateVisitStatusForUi` |
-| Triage/vitals | Implemented | `recordVitalsAction`, vitals dialog |
+| Triage/vitals | Implemented | `recordVitalsAction`, vitals dialog; BMI/pain/abnormal flags (Phase 2) |
 | Consultation | Implemented | OPD/EMR components |
+| Certificates/referrals | Implemented | `ClinicalDocumentsDialog`, `clinical_documents` table, atomic numbering, printed tracking (Phase 2) |
 | Diagnosis/note/prescription | Partial | note+prescription wired; diagnosis/problem/allergy CRUD incomplete (§9.3) |
 | Lab/radiology order | Partial | lab works, but **OPD lab order drops `visitId`** (see §8.2) |
 | Lab/radiology fulfilment + verify | Implemented but incomplete | lab entry/verify wired; `in_progress`/`cancelled` transitions unverified (§24.6.2) |
@@ -423,6 +424,31 @@ prescriptions. Bundle the mock cleanup (§9) here as a gate: no production-facin
    payment modal.
 4. [x] Delete `src/_legacy/mock-data/data.ts`.
 5. [x] Verify `tsc` 0, `lint` 0, `test` 292 passing (includes the Phase 1.1 permission catalog).
+
+**Second implementation slice — OPD vitals completeness:**
+1. [x] Add `pain_score` and a generated `bmi` to `public.vitals`; expose both through
+   `record_vitals` and `list_opd_queue`.
+2. [x] Capture pain score and auto-calculate BMI in the OPD vitals dialog.
+3. [x] Flag abnormal BP, pulse, temperature, SpO2, pain and BMI in OPD; show pain/BMI in the
+   EMR chart trend table.
+4. [x] Verify `tsc` 0, `lint` 0, `test` 301 passing.
+5. [ ] Apply `20261212100000_phase2_opd_vitals_pain_bmi.sql` to dev/staging before release; the
+   migration is not run locally because no Docker/linked Supabase database is available.
+
+**Third implementation slice - OPD certificates and referrals:**
+1. [x] Add `public.clinical_documents` with medical certificate, sick leave and referral
+   types, append-only clinical content, printed-at/count tracking, audit trigger and RLS.
+2. [x] Add atomic per-tenant document numbering (`CERT`/`SL`/`REF`) and server RPCs
+   (`create_clinical_document`, `list_clinical_documents`, `mark_clinical_document_printed`).
+3. [x] Wire the OPD visit action, create/list dialog and print renderer; gate create and print
+   on canonical `opd:certificate:create`/`opd:certificate:print` capabilities.
+4. [x] Validate document content server-side (diagnosis or summary; referral target or
+   specialty; sick-leave duration; valid date range) and escape all printed HTML.
+5. [x] Verify `tsc` 0, `lint` 0, `test` 314 passing.
+6. [ ] Apply `20261212110000_phase2_opd_certificates_referrals.sql` to dev/staging before
+   release; the migration is not run locally because no Docker/linked Supabase database is
+   available.
+7. [ ] Doctor license is entered per document until a staff/profile license field exists.
 
 ### Phase 3 — Inventory & procurement (§25 Phase 3; §14)
 Searchable catalogue, batches/expiry, movements, pharmacy reconciliation, PO lifecycle,

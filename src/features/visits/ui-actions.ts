@@ -3,6 +3,7 @@
 import { z } from "zod";
 
 import type { OpdVisitStatus, OpdVisitUi, OpdVitals } from "@/features/visits/opd-types";
+import { calculateBmi } from "@/lib/visits/vitals";
 import { requirePermission } from "@/server/auth/require-permission";
 import { createSupabaseServerClient } from "@/server/supabase/server";
 
@@ -38,6 +39,8 @@ type OpdQueueRow = {
   oxygen_saturation: number | null;
   weight_kg: number | null;
   height_cm: number | null;
+  pain_score: number | null | undefined;
+  bmi: number | null | undefined;
 };
 
 function avatarColor(seed: string): string {
@@ -65,7 +68,8 @@ function toVitals(row: OpdQueueRow): OpdVitals | undefined {
     row.blood_pressure_diastolic !== null ||
     row.oxygen_saturation !== null ||
     row.weight_kg !== null ||
-    row.height_cm !== null;
+    row.height_cm !== null ||
+    (row.pain_score !== null && row.pain_score !== undefined);
 
   if (!hasVitals) return undefined;
 
@@ -82,6 +86,8 @@ function toVitals(row: OpdQueueRow): OpdVitals | undefined {
     spo2: row.oxygen_saturation ?? "—",
     weight: row.weight_kg ?? "—",
     height: row.height_cm ?? "—",
+    pain: row.pain_score ?? "—",
+    bmi: row.bmi ?? calculateBmi(row.weight_kg, row.height_cm) ?? "—",
   };
 }
 

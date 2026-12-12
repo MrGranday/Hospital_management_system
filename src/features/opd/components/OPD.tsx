@@ -21,6 +21,7 @@ import {
   Plus,
   X,
   Receipt,
+  ScrollText,
 } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { ModuleSkeleton } from "@/components/shared/module-skeleton";
@@ -56,6 +57,8 @@ import {
 import type { ChargeUi, ServiceUi } from "@/features/billing/billing-types";
 import { cn } from "@/lib/utils";
 import { formatMoney } from "@/lib/money";
+import { calculateBmi, getVitalAlerts, type VitalAlertKey } from "@/lib/visits/vitals";
+import { ClinicalDocumentsDialog } from "./clinical-documents-dialog";
 
 type TabKey = "queue" | "waiting" | "vitals" | "consultation" | "completed";
 
@@ -67,7 +70,13 @@ const TAB_LABELS: { key: TabKey; label: string }[] = [
   { key: "completed", label: "Completed" },
 ];
 
-export default function OPD() {
+export default function OPD({
+  canCreateDocument = false,
+  canPrintDocument = false,
+}: {
+  canCreateDocument?: boolean;
+  canPrintDocument?: boolean;
+}) {
   const {
     pageParam,
     openModal,
@@ -84,6 +93,7 @@ export default function OPD() {
   const [pendingId, setPendingId] = useState<string | null>(null);
   const [vitalsVisit, setVitalsVisit] = useState<OpdVisitUi | null>(null);
   const [billingVisit, setBillingVisit] = useState<OpdVisitUi | null>(null);
+  const [documentsVisit, setDocumentsVisit] = useState<OpdVisitUi | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -126,6 +136,7 @@ export default function OPD() {
   });
 
   const visit = allVisits.find((v) => v.id === selectedVisit);
+  const canDocument = canCreateDocument || canPrintDocument;
 
   const handleFinalize = async (target: OpdVisitUi, followUpStartsAt: string, followUpReason: string) => {
     if (pendingId) return;
@@ -315,6 +326,7 @@ export default function OPD() {
               onLabs={() => openModal("newLabOrder", { patientId: visit.patientId, visitId: visit.id })}
               onNotes={() => openModal("newNote", { patientId: visit.patientId, visitId: visit.id })}
               onBill={() => setBillingVisit(visit)}
+              onDocuments={canDocument ? () => setDocumentsVisit(visit) : undefined}
             />
           ) : (
             <Card className="border-border/60 shadow-soft rounded-xl p-8 text-center">
@@ -363,6 +375,17 @@ export default function OPD() {
           />
         ) : null}
       </AnimatePresence>
+
+      <AnimatePresence>
+        {documentsVisit ? (
+          <ClinicalDocumentsDialog
+            visit={documentsVisit}
+            canCreate={canCreateDocument}
+            canPrint={canPrintDocument}
+            onClose={() => setDocumentsVisit(null)}
+          />
+        ) : null}
+      </AnimatePresence>
     </div>
   );
 }
@@ -378,6 +401,9 @@ function VitalsModal({
 }) {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [weightKg, setWeightKg] = useState("");
+  const [heightCm, setHeightCm] = useState("");
+  const bmi = calculateBmi(weightKg, heightCm);
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -436,8 +462,15 @@ function VitalsModal({
             <VitalsField id="oxygenSaturation" label="SpO2 (%)" type="number" min="50" max="100" />
             <VitalsField id="bloodPressureSystolic" label="Systolic BP" type="number" min="50" max="300" />
             <VitalsField id="bloodPressureDiastolic" label="Diastolic BP" type="number" min="20" max="200" />
-            <VitalsField id="weightKg" label="Weight (kg)" type="number" step="0.1" min="0" />
-            <VitalsField id="heightCm" label="Height (cm)" type="number" step="0.1" min="0" />
+            <VitalsField id="weightKg" label="Weight (kg)" type="number" step="0.1" min="0" value={weightKg} onChange={setWeightKg} />
+            <VitalsField id="heightCm" label="Height (cm)" type="number" step="0.1" min="0" value={heightCm} onChange={setHeightCm} />
+            <VitalsField id="painScore" label="Pain score (0-10)" type="number" min="0" max="10" />
+            <div className="space-y-1.5">
+              <span className="text-xs uppercase text-muted-foreground">BMI (auto)</span>
+              <div className="flex h-9 items-center rounded-md border border-input bg-accent/30 px-3 text-sm font-semibold tabular-nums">
+                {bmi ?? "—"}
+              </div>
+            </div>
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="notes" className="text-xs uppercase text-muted-foreground">
@@ -473,6 +506,8 @@ function VitalsField({
   step,
   min,
   max,
+  value,
+  onChange,
 }: {
   id: string;
   label: string;
@@ -480,13 +515,25 @@ function VitalsField({
   step?: string;
   min?: string;
   max?: string;
+  value?: string;
+  onChange?: (value: string) => void;
 }) {
   return (
     <div className="space-y-1.5">
       <Label htmlFor={id} className="text-xs uppercase text-muted-foreground">
         {label}
       </Label>
-      <Input id={id} name={id} type={type} step={step} min={min} max={max} inputMode="decimal" />
+      <Input
+        id={id}
+        name={id}
+        type={type}
+        step={step}
+        min={min}
+        max={max}
+        inputMode="decimal"
+        value={value}
+        onChange={onChange ? (event) => onChange(event.target.value) : undefined}
+      />
     </div>
   );
 }
@@ -757,6 +804,7 @@ function VisitDetail({
   onLabs,
   onNotes,
   onBill,
+  onDocuments,
 }: {
   visit: OpdVisitUi;
   pending: boolean;
@@ -768,6 +816,7 @@ function VisitDetail({
   onLabs: () => void;
   onNotes: () => void;
   onBill: () => void;
+  onDocuments?: () => void;
 }) {
   const statusInfo = getVisitStatusInfo(visit.status);
   const canStart = visit.status === "waiting" || visit.status === "vitals";
@@ -779,6 +828,9 @@ function VisitDetail({
   const [followUpReason, setFollowUpReason] = useState("");
   const [cancelOpen, setCancelOpen] = useState(false);
   const [cancelReason, setCancelReason] = useState("");
+  const alerts = visit.vitals ? getVitalAlerts(visit.vitals) : [];
+  const alertLabel = (key: VitalAlertKey) =>
+    alerts.find((alert) => alert.key === key)?.label;
 
   return (
     <Card className="border-border/60 shadow-premium rounded-xl overflow-hidden">
@@ -809,11 +861,21 @@ function VisitDetail({
             <p className="text-[10px] uppercase tracking-wider font-semibold text-muted-foreground">Vital Signs</p>
             <Badge variant="outline" className="text-[10px]">Updated {visit.checkInTime}</Badge>
           </div>
+          {alerts.length ? (
+            <div className="mb-2 flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 p-2.5">
+              <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-600" />
+              <p className="text-[11px] text-amber-800">
+                Abnormal: {alerts.map((alert) => alert.label).join(", ")}
+              </p>
+            </div>
+          ) : null}
           <div className="grid grid-cols-2 gap-2">
-            <VitalCard icon={Heart} label="BP" value={visit.vitals.bp} unit="mmHg" tone="rose" />
-            <VitalCard icon={Activity} label="Pulse" value={visit.vitals.pulse} unit="bpm" tone="brand" />
-            <VitalCard icon={Thermometer} label="Temp" value={visit.vitals.temp} unit="Â°F" tone="amber" />
-            <VitalCard icon={Droplet} label="SpOâ‚‚" value={visit.vitals.spo2} unit="%" tone="blue" />
+            <VitalCard icon={Heart} label="BP" value={visit.vitals.bp} unit="mmHg" tone="rose" alert={alertLabel("bp")} />
+            <VitalCard icon={Activity} label="Pulse" value={visit.vitals.pulse} unit="bpm" tone="brand" alert={alertLabel("pulse")} />
+            <VitalCard icon={Thermometer} label="Temp" value={visit.vitals.temp} unit="Â°F" tone="amber" alert={alertLabel("temperature")} />
+            <VitalCard icon={Droplet} label="SpOâ‚‚" value={visit.vitals.spo2} unit="%" tone="blue" alert={alertLabel("oxygen")} />
+            <VitalCard icon={Activity} label="Pain" value={visit.vitals.pain} unit="/10" tone="rose" alert={alertLabel("pain")} />
+            <VitalCard icon={Weight} label="BMI" value={visit.vitals.bmi} unit="" tone="emerald" alert={alertLabel("bmi")} />
             <VitalCard icon={Weight} label="Weight" value={visit.vitals.weight} unit="kg" tone="violet" />
             <VitalCard icon={Ruler} label="Height" value={visit.vitals.height} unit="cm" tone="emerald" />
           </div>
@@ -894,6 +956,12 @@ function VisitDetail({
             Bill
           </Button>
         </div>
+        {onDocuments ? (
+          <Button variant="outline" size="sm" className="h-9 w-full" onClick={onDocuments}>
+            <ScrollText className="h-3.5 w-3.5" />
+            Certificate / Referral
+          </Button>
+        ) : null}
         {cancelOpen ? (
           <div className="space-y-2 rounded-lg border border-destructive/30 bg-destructive/5 p-3">
             <Input
@@ -938,12 +1006,14 @@ function VitalCard({
   value,
   unit,
   tone,
+  alert,
 }: {
   icon: React.ElementType;
   label: string;
   value: string | number;
   unit: string;
   tone: "rose" | "brand" | "amber" | "blue" | "violet" | "emerald";
+  alert?: string;
 }) {
   const toneClasses = {
     rose: "text-rose-600 bg-rose-50",
@@ -954,16 +1024,23 @@ function VitalCard({
     emerald: "text-emerald-600 bg-emerald-50",
   };
   return (
-    <div className="flex items-center gap-2.5 p-2.5 rounded-lg bg-accent/30 border border-border/50">
+    <div
+      className={cn(
+        "flex items-center gap-2.5 p-2.5 rounded-lg bg-accent/30 border border-border/50",
+        alert && "border-amber-300 bg-amber-50/60",
+      )}
+    >
       <div className={cn("w-8 h-8 rounded-md flex items-center justify-center", toneClasses[tone])}>
         <Icon className="h-4 w-4" />
       </div>
-      <div>
+      <div className="min-w-0 flex-1">
         <p className="text-[10px] uppercase tracking-wider text-muted-foreground">{label}</p>
         <p className="text-sm font-semibold tabular-nums">
           {value}<span className="text-[10px] text-muted-foreground ml-0.5">{unit}</span>
         </p>
+        {alert ? <p className="truncate text-[10px] text-amber-700">{alert}</p> : null}
       </div>
+      {alert ? <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-amber-600" aria-label={alert} /> : null}
     </div>
   );
 }

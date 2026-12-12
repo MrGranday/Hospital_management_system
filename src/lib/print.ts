@@ -1,6 +1,10 @@
 // Shared print/export helpers used across the app.
 
 import {
+  renderClinicalDocumentHtml,
+  type ClinicalDocumentPrintInput,
+} from "@/lib/clinical-document-print";
+import {
   escapeHtml,
   renderPrescriptionHtml,
   type PrescriptionPrintAllergy,
@@ -124,6 +128,10 @@ export interface PrintablePrescription {
 
 export function printPrescriptionDocument(input: PrescriptionPrintInput) {
   openPrintWindow(renderPrescriptionHtml(input));
+}
+
+export function printClinicalDocument(input: ClinicalDocumentPrintInput) {
+  openPrintWindow(renderClinicalDocumentHtml(input));
 }
 
 export function printPrescription(rx: PrintablePrescription) {

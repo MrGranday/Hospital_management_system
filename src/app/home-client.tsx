@@ -197,6 +197,14 @@ export default function HomeClient({
         canManageRoles={permissionSatisfied(session.permissions, "roles:manage")}
         canCreateStaff={permissionSatisfied(session.permissions, "users:create")}
         canManageStaff={permissionSatisfied(session.permissions, "users:manage")}
+        canCreateClinicalDocument={permissionSatisfied(
+          session.permissions,
+          "opd:certificate:create",
+        )}
+        canPrintClinicalDocument={permissionSatisfied(
+          session.permissions,
+          "opd:certificate:print",
+        )}
       />
     </AppShell>
   );
@@ -209,6 +217,8 @@ function PageRouter({
   canManageRoles,
   canCreateStaff,
   canManageStaff,
+  canCreateClinicalDocument,
+  canPrintClinicalDocument,
 }: {
   page: PageKey;
   dashboard: DashboardOverview | null;
@@ -216,6 +226,8 @@ function PageRouter({
   canManageRoles: boolean;
   canCreateStaff: boolean;
   canManageStaff: boolean;
+  canCreateClinicalDocument: boolean;
+  canPrintClinicalDocument: boolean;
 }) {
   switch (page) {
     case "dashboard":
@@ -223,7 +235,12 @@ function PageRouter({
     case "patients":
       return <Patients />;
     case "opd":
-      return <OPD />;
+      return (
+        <OPD
+          canCreateDocument={canCreateClinicalDocument}
+          canPrintDocument={canPrintClinicalDocument}
+        />
+      );
     case "appointments":
       return <Appointments />;
     case "billing":
