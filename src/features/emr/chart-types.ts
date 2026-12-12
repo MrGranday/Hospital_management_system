@@ -67,6 +67,18 @@ export type PatientChart = {
     isConfidential: boolean;
     createdAt: string;
   }>;
+  pendingLabResults: Array<{
+    id: string;
+    orderId: string;
+    orderNumber: string;
+    testName: string;
+    resultValue: string;
+    resultUnit: string | null;
+    referenceRange: string | null;
+    flag: "normal" | "high" | "low" | "critical" | "abnormal" | "unknown" | null;
+    verifiedAt: string | null;
+    priority: "routine" | "urgent" | "stat";
+  }>;
   vitals: Array<{
     id: string;
     recordedAt: string;

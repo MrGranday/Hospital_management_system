@@ -7,6 +7,7 @@ import {
   ClipboardList,
   Download,
   FileText,
+  FlaskConical,
   Heart,
   Loader2,
   Pencil,
@@ -46,6 +47,7 @@ import {
   type DiagnosisRecordDraft,
 } from "./clinical-record-dialog";
 import { setClinicalRecordActiveAction } from "@/features/emr/record-actions";
+import { acknowledgeLabResultForUi } from "@/features/lab";
 import type { PatientChart } from "@/features/emr/chart-types";
 import { getPrescriptionPrintDataAction } from "@/features/emr/ui-actions";
 import { printDoc, printPrescriptionDocument } from "@/lib/print";
@@ -56,6 +58,7 @@ const TABS = [
   { key: "overview", label: "Overview", icon: Activity },
   { key: "timeline", label: "Timeline", icon: ClipboardList },
   { key: "medications", label: "Medications", icon: Pill },
+  { key: "results", label: "Lab Results", icon: FlaskConical },
   { key: "vitals", label: "Vitals", icon: Heart },
   { key: "notes", label: "Clinical Notes", icon: FileText },
 ] as const;
@@ -99,11 +102,13 @@ export default function EMR({
   canAddProblem = false,
   canAddAllergy = false,
   canUpdateAllergy = false,
+  canReviewLabResults = false,
 }: {
   canAddDiagnosis?: boolean;
   canAddProblem?: boolean;
   canAddAllergy?: boolean;
   canUpdateAllergy?: boolean;
+  canReviewLabResults?: boolean;
 }) {
   const { realPatients, pushToast } = useAppStore();
   const [activeTab, setActiveTab] = useState<TabKey>("overview");
@@ -117,6 +122,7 @@ export default function EMR({
     null,
   );
   const [updatingRecordId, setUpdatingRecordId] = useState("");
+  const [acknowledgingResultId, setAcknowledgingResultId] = useState("");
   const [isSaving, startSaving] = useTransition();
   const [printingId, setPrintingId] = useState("");
   const [printTemplate, setPrintTemplate] = useState<PrescriptionTemplate>("bilingual");
@@ -269,6 +275,27 @@ export default function EMR({
     pushToast({
       title: isActive ? "Record updated" : "Record reopened",
       description: isActive ? "The record is no longer active." : "The record is active again.",
+      variant: "success",
+    });
+  };
+
+  const acknowledgeResult = async (itemId: string) => {
+    if (acknowledgingResultId) return;
+    setAcknowledgingResultId(itemId);
+    const result = await acknowledgeLabResultForUi({ itemId });
+    setAcknowledgingResultId("");
+    if (!result.ok) {
+      pushToast({
+        title: "Could not acknowledge the result",
+        description: result.error,
+        variant: "danger",
+      });
+      return;
+    }
+    refreshChart();
+    pushToast({
+      title: "Result acknowledged",
+      description: "The result has been marked as reviewed.",
       variant: "success",
     });
   };
@@ -528,6 +555,11 @@ export default function EMR({
                   >
                     <Icon className="h-3.5 w-3.5" />
                     {tab.label}
+                    {tab.key === "results" && chart.pendingLabResults.length ? (
+                      <span className="rounded-full bg-rose-100 px-1.5 py-0.5 text-[10px] font-semibold text-rose-700">
+                        {chart.pendingLabResults.length}
+                      </span>
+                    ) : null}
                   </button>
                 );
               })}
@@ -871,6 +903,100 @@ export default function EMR({
                     ))
                   ) : (
                     <p className="text-sm text-muted-foreground">No prescriptions recorded.</p>
+                  )}
+                </div>
+              ) : null}
+
+              {activeTab === "results" ? (
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <div>
+                      <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                        Verified results awaiting review
+                      </p>
+                      <p className="text-[11px] text-muted-foreground mt-1">
+                        Acknowledge each result after reviewing it. Acknowledged results leave
+                        this queue.
+                      </p>
+                    </div>
+                    <Badge variant="outline">
+                      {chart.pendingLabResults.length} pending
+                    </Badge>
+                  </div>
+                  {chart.pendingLabResults.length ? (
+                    <div className="space-y-2">
+                      {chart.pendingLabResults.map((result) => (
+                        <div
+                          key={result.id}
+                          className="flex items-start justify-between gap-3 rounded-lg border border-border/60 px-3 py-3"
+                        >
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <p className="text-sm font-medium text-foreground">
+                                {result.testName}
+                              </p>
+                              <Badge
+                                variant="outline"
+                                className={
+                                  result.flag === "critical"
+                                    ? "bg-rose-50 text-rose-700 border-rose-200"
+                                    : result.flag === "high" ||
+                                        result.flag === "low" ||
+                                        result.flag === "abnormal"
+                                      ? "bg-amber-50 text-amber-700 border-amber-200"
+                                      : result.flag === "normal"
+                                        ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                                        : ""
+                                }
+                              >
+                                {result.flag ?? "unknown"}
+                              </Badge>
+                              {result.priority === "stat" ? (
+                                <Badge
+                                  variant="outline"
+                                  className="bg-rose-50 text-rose-700 border-rose-200"
+                                >
+                                  STAT
+                                </Badge>
+                              ) : null}
+                            </div>
+                            <p className="text-sm text-foreground mt-1">
+                              {result.resultValue}
+                              {result.resultUnit ? ` ${result.resultUnit}` : ""}
+                            </p>
+                            <p className="text-[11px] text-muted-foreground mt-0.5">
+                              {result.orderNumber}
+                              {result.referenceRange
+                                ? ` - reference ${result.referenceRange}`
+                                : ""}
+                              {result.verifiedAt
+                                ? ` - verified ${formatDateTime(result.verifiedAt)}`
+                                : ""}
+                            </p>
+                          </div>
+                          {canReviewLabResults ? (
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              className="h-8 text-xs shrink-0"
+                              disabled={acknowledgingResultId === result.id}
+                              onClick={() => void acknowledgeResult(result.id)}
+                            >
+                              {acknowledgingResultId === result.id ? (
+                                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                              ) : (
+                                "Acknowledge"
+                              )}
+                            </Button>
+                          ) : null}
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="text-sm text-muted-foreground">
+                      No verified results are waiting to be acknowledged.
+                    </p>
                   )}
                 </div>
               ) : null}
