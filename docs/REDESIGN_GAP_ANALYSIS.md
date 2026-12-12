@@ -196,7 +196,7 @@ Classification uses the blueprint's six states.
 | Triage/vitals | Implemented | `recordVitalsAction`, vitals dialog; BMI/pain/abnormal flags (Phase 2) |
 | Consultation | Implemented | OPD/EMR components |
 | Certificates/referrals | Implemented | `ClinicalDocumentsDialog`, `clinical_documents` table, atomic numbering, printed tracking (Phase 2) |
-| Diagnosis/note/prescription | Partial | note, diagnosis, problem and allergy creation wired; diagnosis edit/reactivation incomplete (§9.3) |
+| Diagnosis/note/prescription | Partial | note, diagnosis, problem and allergy creation, diagnosis editing and status reactivation wired; prescription review still legacy (§9.3) |
 | Lab/radiology order | Partial | lab works, but **OPD lab order drops `visitId`** (see §8.2) |
 | Lab/radiology fulfilment + verify | Implemented but incomplete | lab entry/verify wired; `in_progress`/`cancelled` transitions unverified (§24.6.2) |
 | Doctor reviews results | Partial | lab result viewer + acknowledge action exist; pending-results queue unverified |
@@ -459,7 +459,7 @@ prescriptions. Bundle the mock cleanup (§9) here as a gate: no production-facin
    `reception:allergy:update`.
 4. [x] Verify `tsc` 0, `lint` 0, `test` 314 passing.
 5. [x] Show inactive problems/allergies with reactivation actions.
-6. [ ] Diagnosis editing still needs a surface.
+6. [x] Edit diagnoses in place from the chart.
 
 ### Phase 3 — Inventory & procurement (§25 Phase 3; §14)
 Searchable catalogue, batches/expiry, movements, pharmacy reconciliation, PO lifecycle,

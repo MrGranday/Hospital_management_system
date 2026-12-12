@@ -9,6 +9,7 @@ import {
   FileText,
   Heart,
   Loader2,
+  Pencil,
   Pill,
   Plus,
   Printer,
@@ -42,6 +43,7 @@ import { getPatientChartAction } from "@/features/emr/chart-actions";
 import {
   ClinicalRecordDialog,
   type ClinicalRecordKind,
+  type DiagnosisRecordDraft,
 } from "./clinical-record-dialog";
 import { setClinicalRecordActiveAction } from "@/features/emr/record-actions";
 import type { PatientChart } from "@/features/emr/chart-types";
@@ -111,6 +113,9 @@ export default function EMR({
   const [noteOpen, setNoteOpen] = useState(false);
   const [noteError, setNoteError] = useState("");
   const [recordKind, setRecordKind] = useState<ClinicalRecordKind | null>(null);
+  const [editingDiagnosis, setEditingDiagnosis] = useState<DiagnosisRecordDraft | null>(
+    null,
+  );
   const [updatingRecordId, setUpdatingRecordId] = useState("");
   const [isSaving, startSaving] = useTransition();
   const [printingId, setPrintingId] = useState("");
@@ -235,6 +240,9 @@ export default function EMR({
     ...(canAddProblem ? (["problem"] as const) : []),
     ...(canAddAllergy ? (["allergy"] as const) : []),
   ];
+  const dialogKinds: ClinicalRecordKind[] = editingDiagnosis
+    ? ["diagnosis"]
+    : availableRecordKinds;
 
   const toggleClinicalRecord = async (
     recordType: "allergy" | "problem",
@@ -356,7 +364,10 @@ export default function EMR({
               size="sm"
               className="h-9"
               disabled={!chart}
-              onClick={() => setRecordKind(availableRecordKinds[0] ?? null)}
+              onClick={() => {
+                setEditingDiagnosis(null);
+                setRecordKind(availableRecordKinds[0] ?? null);
+              }}
             >
               <ClipboardList className="h-4 w-4 mr-1.5" />
               Add record
@@ -706,6 +717,28 @@ export default function EMR({
                               </p>
                             </div>
                             <div className="flex items-center gap-1.5">
+                              {canAddDiagnosis ? (
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="sm"
+                                  className="h-7 px-2 text-[11px]"
+                                  onClick={() => {
+                                    setEditingDiagnosis({
+                                      id: diagnosis.id,
+                                      visitId: diagnosis.visitId,
+                                      icdCode: diagnosis.icdCode,
+                                      description: diagnosis.description,
+                                      isPrimary: diagnosis.isPrimary,
+                                      isChronic: diagnosis.isChronic,
+                                    });
+                                    setRecordKind("diagnosis");
+                                  }}
+                                >
+                                  <Pencil className="h-3 w-3" />
+                                  Edit
+                                </Button>
+                              ) : null}
                               {diagnosis.isPrimary ? <Badge variant="outline">Primary</Badge> : null}
                               {diagnosis.isChronic ? (
                                 <Badge variant="outline" className="bg-amber-50 text-amber-700 border-amber-200">
@@ -954,9 +987,13 @@ export default function EMR({
             createdAt: visit.createdAt,
             chiefComplaint: visit.chiefComplaint,
           }))}
-          availableKinds={availableRecordKinds}
+          availableKinds={dialogKinds}
           initialKind={recordKind}
-          onClose={() => setRecordKind(null)}
+          editingDiagnosis={editingDiagnosis ?? undefined}
+          onClose={() => {
+            setRecordKind(null);
+            setEditingDiagnosis(null);
+          }}
           onSaved={refreshChart}
         />
       ) : null}
