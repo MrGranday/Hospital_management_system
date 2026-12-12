@@ -205,6 +205,22 @@ export default function HomeClient({
           session.permissions,
           "opd:certificate:print",
         )}
+        canAddDiagnosis={permissionSatisfied(
+          session.permissions,
+          "opd:diagnosis:create",
+        )}
+        canAddProblem={permissionSatisfied(
+          session.permissions,
+          "opd:diagnosis:create",
+        )}
+        canAddAllergy={permissionSatisfied(
+          session.permissions,
+          "reception:allergy:create",
+        )}
+        canUpdateAllergy={permissionSatisfied(
+          session.permissions,
+          "reception:allergy:update",
+        )}
       />
     </AppShell>
   );
@@ -219,6 +235,10 @@ function PageRouter({
   canManageStaff,
   canCreateClinicalDocument,
   canPrintClinicalDocument,
+  canAddDiagnosis,
+  canAddProblem,
+  canAddAllergy,
+  canUpdateAllergy,
 }: {
   page: PageKey;
   dashboard: DashboardOverview | null;
@@ -228,6 +248,10 @@ function PageRouter({
   canManageStaff: boolean;
   canCreateClinicalDocument: boolean;
   canPrintClinicalDocument: boolean;
+  canAddDiagnosis: boolean;
+  canAddProblem: boolean;
+  canAddAllergy: boolean;
+  canUpdateAllergy: boolean;
 }) {
   switch (page) {
     case "dashboard":
@@ -260,7 +284,14 @@ function PageRouter({
     case "ipd":
       return <IPD />;
     case "emr":
-      return <EMR />;
+      return (
+        <EMR
+          canAddDiagnosis={canAddDiagnosis}
+          canAddProblem={canAddProblem}
+          canAddAllergy={canAddAllergy}
+          canUpdateAllergy={canUpdateAllergy}
+        />
+      );
     case "nursing":
       return <Nursing />;
     case "radiology":

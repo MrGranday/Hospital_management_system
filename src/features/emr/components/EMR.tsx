@@ -8,6 +8,7 @@ import {
   Download,
   FileText,
   Heart,
+  Loader2,
   Pill,
   Plus,
   Printer,
@@ -38,6 +39,11 @@ import {
 import { KpiCard, ColorAvatar } from "@/components/shared/ui-bits";
 import { createEmrNoteAction } from "@/features/emr/actions";
 import { getPatientChartAction } from "@/features/emr/chart-actions";
+import {
+  ClinicalRecordDialog,
+  type ClinicalRecordKind,
+} from "./clinical-record-dialog";
+import { setClinicalRecordActiveAction } from "@/features/emr/record-actions";
 import type { PatientChart } from "@/features/emr/chart-types";
 import { getPrescriptionPrintDataAction } from "@/features/emr/ui-actions";
 import { printDoc, printPrescriptionDocument } from "@/lib/print";
@@ -86,7 +92,17 @@ function statusTone(status: string) {
   return "bg-amber-50 text-amber-700 border-amber-200";
 }
 
-export default function EMR() {
+export default function EMR({
+  canAddDiagnosis = false,
+  canAddProblem = false,
+  canAddAllergy = false,
+  canUpdateAllergy = false,
+}: {
+  canAddDiagnosis?: boolean;
+  canAddProblem?: boolean;
+  canAddAllergy?: boolean;
+  canUpdateAllergy?: boolean;
+}) {
   const { realPatients, pushToast } = useAppStore();
   const [activeTab, setActiveTab] = useState<TabKey>("overview");
   const [patientId, setPatientId] = useState("");
@@ -94,6 +110,8 @@ export default function EMR() {
   const [chartErrors, setChartErrors] = useState<Record<string, string>>({});
   const [noteOpen, setNoteOpen] = useState(false);
   const [noteError, setNoteError] = useState("");
+  const [recordKind, setRecordKind] = useState<ClinicalRecordKind | null>(null);
+  const [updatingRecordId, setUpdatingRecordId] = useState("");
   const [isSaving, startSaving] = useTransition();
   const [printingId, setPrintingId] = useState("");
   const [printTemplate, setPrintTemplate] = useState<PrescriptionTemplate>("bilingual");
@@ -212,6 +230,41 @@ export default function EMR() {
     });
   };
 
+  const availableRecordKinds: ClinicalRecordKind[] = [
+    ...(canAddDiagnosis ? (["diagnosis"] as const) : []),
+    ...(canAddProblem ? (["problem"] as const) : []),
+    ...(canAddAllergy ? (["allergy"] as const) : []),
+  ];
+
+  const toggleClinicalRecord = async (
+    recordType: "allergy" | "problem",
+    id: string,
+    isActive: boolean,
+  ) => {
+    if (updatingRecordId) return;
+    setUpdatingRecordId(id);
+    const result = await setClinicalRecordActiveAction({
+      recordType,
+      id,
+      isActive: !isActive,
+    });
+    setUpdatingRecordId("");
+    if (!result.ok) {
+      pushToast({
+        title: "Could not update record",
+        description: result.error,
+        variant: "danger",
+      });
+      return;
+    }
+    refreshChart();
+    pushToast({
+      title: isActive ? "Record updated" : "Record reopened",
+      description: isActive ? "The record is no longer active." : "The record is active again.",
+      variant: "success",
+    });
+  };
+
   const activeAllergies = chart?.allergies.filter((allergy) => allergy.isActive) ?? [];
   const activeProblems = chart?.problems.filter((problem) => problem.isActive) ?? [];
   const activeMedications =
@@ -295,6 +348,18 @@ export default function EMR() {
             <Download className="h-4 w-4 mr-1.5" />
             Export
           </Button>
+          {availableRecordKinds.length ? (
+            <Button
+              variant="outline"
+              size="sm"
+              className="h-9"
+              disabled={!chart}
+              onClick={() => setRecordKind(availableRecordKinds[0] ?? null)}
+            >
+              <ClipboardList className="h-4 w-4 mr-1.5" />
+              Add record
+            </Button>
+          ) : null}
           <Button
             size="sm"
             className="h-9 bg-brand-600 hover:bg-brand-700 shadow-blue-glow"
@@ -473,9 +538,29 @@ export default function EMR() {
                                 {problem.icdCode ?? "No ICD code"} - onset {formatDate(problem.onsetDate)}
                               </p>
                             </div>
-                            <Badge variant="outline" className="bg-amber-50 text-amber-700 border-amber-200">
-                              Active
-                            </Badge>
+                            <div className="flex items-center gap-2">
+                              <Badge variant="outline" className="bg-amber-50 text-amber-700 border-amber-200">
+                                Active
+                              </Badge>
+                              {canAddProblem ? (
+                                <Button
+                                  type="button"
+                                  variant="outline"
+                                  size="sm"
+                                  className="h-7 px-2 text-[11px]"
+                                  disabled={updatingRecordId === problem.id}
+                                  onClick={() =>
+                                    toggleClinicalRecord("problem", problem.id, true)
+                                  }
+                                >
+                                  {updatingRecordId === problem.id ? (
+                                    <Loader2 className="h-3 w-3 animate-spin" />
+                                  ) : (
+                                    "Resolve"
+                                  )}
+                                </Button>
+                              ) : null}
+                            </div>
                           </div>
                         ))
                       ) : (
@@ -498,16 +583,36 @@ export default function EMR() {
                                 {allergy.reaction ?? "No reaction recorded"}
                               </p>
                             </div>
-                            <Badge
-                              variant="outline"
-                              className={
-                                allergy.severity === "severe"
-                                  ? "bg-rose-50 text-rose-700 border-rose-200"
-                                  : "bg-amber-50 text-amber-700 border-amber-200"
-                              }
-                            >
-                              {allergy.severity ?? "Unknown"}
-                            </Badge>
+                            <div className="flex items-center gap-2">
+                              <Badge
+                                variant="outline"
+                                className={
+                                  allergy.severity === "severe"
+                                    ? "bg-rose-50 text-rose-700 border-rose-200"
+                                    : "bg-amber-50 text-amber-700 border-amber-200"
+                                }
+                              >
+                                {allergy.severity ?? "Unknown"}
+                              </Badge>
+                              {canUpdateAllergy ? (
+                                <Button
+                                  type="button"
+                                  variant="outline"
+                                  size="sm"
+                                  className="h-7 px-2 text-[11px]"
+                                  disabled={updatingRecordId === allergy.id}
+                                  onClick={() =>
+                                    toggleClinicalRecord("allergy", allergy.id, true)
+                                  }
+                                >
+                                  {updatingRecordId === allergy.id ? (
+                                    <Loader2 className="h-3 w-3 animate-spin" />
+                                  ) : (
+                                    "Deactivate"
+                                  )}
+                                </Button>
+                              ) : null}
+                            </div>
                           </div>
                         ))
                       ) : (
@@ -770,6 +875,22 @@ export default function EMR() {
             </div>
           </Card>
         </>
+      ) : null}
+
+      {recordKind && chart ? (
+        <ClinicalRecordDialog
+          patientId={chart.patient.id}
+          patientName={chart.patient.name}
+          visits={chart.visits.map((visit) => ({
+            id: visit.id,
+            createdAt: visit.createdAt,
+            chiefComplaint: visit.chiefComplaint,
+          }))}
+          availableKinds={availableRecordKinds}
+          initialKind={recordKind}
+          onClose={() => setRecordKind(null)}
+          onSaved={refreshChart}
+        />
       ) : null}
 
       <Dialog open={noteOpen} onOpenChange={setNoteOpen}>
