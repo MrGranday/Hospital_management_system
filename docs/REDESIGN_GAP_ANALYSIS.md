@@ -198,7 +198,7 @@ Classification uses the blueprint's six states.
 | Certificates/referrals | Implemented | `ClinicalDocumentsDialog`, `clinical_documents` table, atomic numbering, printed tracking (Phase 2) |
 | Diagnosis/note/prescription | Partial | note, diagnosis, problem and allergy creation, diagnosis editing and status reactivation wired; prescription review still legacy (§9.3) |
 | Lab/radiology order | Partial | lab works, but **OPD lab order drops `visitId`** (see §8.2) |
-| Lab/radiology fulfilment + verify | Implemented but incomplete | lab entry/verify wired; `in_progress`/`cancelled` transitions unverified (§24.6.2) |
+| Lab/radiology fulfilment + verify | Implemented, live-DB verification pending | lab entry/verify wired; `in_progress`/`cancelled` transitions now have server RPCs and UI, unverified against a live database (§24.6.2) |
 | Doctor reviews results | Implemented | per-patient verified-result queue in EMR with acknowledge; DB queue behavior unverified |
 | Pharmacy dispense | Implemented but incomplete | dispensing/sale paths exist; partial-dispense/clearance visibility unverified (§12.1) |
 | Central cashier payment | Implemented | `CollectPaymentModal` → `recordPaymentForUi`; hardcoded currency bug (§8.4) |
@@ -309,7 +309,7 @@ Each row: blueprint gap → status → target phase → acceptance.
 | P6-1 | Archive schedule (§24.4.5) | unknown | 6 | scheduled worker verified |
 | P6-2 | Appointment week view/day summary (§7, §24.5.3) | verify | 6 | correct day scope |
 | P6-3 | Dashboard charts real data (§21, §24.6.9) | verify | 6 | charts react to real data |
-| P6-4 | Labs in_progress/cancelled UI (§24.6.2) | partial | 6 | all valid transitions reachable |
+| P6-4 | Labs in_progress/cancelled UI (§24.6.2) | implemented, live-DB verification pending | 6 | all valid transitions reachable |
 | P6-5 | Radiology print/attachments (§11, §24.6.3) | partial | 6 | real report output, no fake toast |
 
 Unregistered-but-routed workspaces `emergency`/`nursing` and the `inpatient` vs `ipd` naming
@@ -493,6 +493,20 @@ prescriptions. Bundle the mock cleanup (§9) here as a gate: no production-facin
    collection for walk-in sales.
 6. [ ] Verify the migration, cashier collection/clearance, stock reconciliation and
    tenant isolation against a live database.
+
+**Eighth implementation slice - secure lab order transitions:**
+1. [x] Add tenant-safe `start_lab_order` and `cancel_lab_order` definer RPCs. Start requires
+   `lab:sample:collect` and a sample-collected order; cancel requires `lab:order:cancel`,
+   a reason, and no entered results, and stores `cancel_reason`/`cancelled_at`/`cancelled_by`.
+2. [x] Map legacy `lab:create`/`lab:update` grants to the canonical `lab:order:cancel`
+   permission so existing role holders can cancel without a data migration.
+3. [x] Replace the unused direct-table `updateLabOrderStatusForUi` with
+   `startLabOrderForUi`/`cancelLabOrderForUi` and surface `canStart`/`canCancel` in the
+   lab snapshot.
+4. [x] Add Start Processing and Cancel Order (with reason) to the lab detail drawer and
+   refresh the worklist after each transition.
+5. [ ] Verify the migration, permission bridge, RPC guards and tenant isolation against a
+   live database.
 
 ### Phase 3 — Inventory & procurement (§25 Phase 3; §14)
 Searchable catalogue, batches/expiry, movements, pharmacy reconciliation, PO lifecycle,

@@ -839,14 +839,14 @@ isOneToOne: false
                   ]
                 },"lab_orders": {
                   Row: {
-                    "collected_at": string | null,"completed_at": string | null,"created_at": string,"created_by": string | null,"deleted_at": string | null,"hospital_id": string,"id": string,"is_walk_in": boolean,"notes": string | null,"order_no": string,"ordered_at": string,"patient_id": string | null,"priority": string,"provider_id": string | null,"status": string,"updated_at": string,"updated_by": string | null,"version": number,"visit_id": string | null,"walk_in_customer_id": string | null
+                    "cancel_reason": string | null,"cancelled_at": string | null,"cancelled_by": string | null,"collected_at": string | null,"completed_at": string | null,"created_at": string,"created_by": string | null,"deleted_at": string | null,"hospital_id": string,"id": string,"is_walk_in": boolean,"notes": string | null,"order_no": string,"ordered_at": string,"patient_id": string | null,"priority": string,"provider_id": string | null,"status": string,"updated_at": string,"updated_by": string | null,"version": number,"visit_id": string | null,"walk_in_customer_id": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "collected_at"?: string | null,"completed_at"?: string | null,"created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"hospital_id": string,"id"?: string,"is_walk_in"?: boolean,"notes"?: string | null,"order_no": string,"ordered_at"?: string,"patient_id"?: string | null,"priority": string,"provider_id"?: string | null,"status": string,"updated_at"?: string,"updated_by"?: string | null,"version"?: number,"visit_id"?: string | null,"walk_in_customer_id"?: string | null
+                    "cancel_reason"?: string | null,"cancelled_at"?: string | null,"cancelled_by"?: string | null,"collected_at"?: string | null,"completed_at"?: string | null,"created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"hospital_id": string,"id"?: string,"is_walk_in"?: boolean,"notes"?: string | null,"order_no": string,"ordered_at"?: string,"patient_id"?: string | null,"priority": string,"provider_id"?: string | null,"status": string,"updated_at"?: string,"updated_by"?: string | null,"version"?: number,"visit_id"?: string | null,"walk_in_customer_id"?: string | null
                   }
                   Update: {
-                    "collected_at"?: string | null,"completed_at"?: string | null,"created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"hospital_id"?: string,"id"?: string,"is_walk_in"?: boolean,"notes"?: string | null,"order_no"?: string,"ordered_at"?: string,"patient_id"?: string | null,"priority"?: string,"provider_id"?: string | null,"status"?: string,"updated_at"?: string,"updated_by"?: string | null,"version"?: number,"visit_id"?: string | null,"walk_in_customer_id"?: string | null
+                    "cancel_reason"?: string | null,"cancelled_at"?: string | null,"cancelled_by"?: string | null,"collected_at"?: string | null,"completed_at"?: string | null,"created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"hospital_id"?: string,"id"?: string,"is_walk_in"?: boolean,"notes"?: string | null,"order_no"?: string,"ordered_at"?: string,"patient_id"?: string | null,"priority"?: string,"provider_id"?: string | null,"status"?: string,"updated_at"?: string,"updated_by"?: string | null,"version"?: number,"visit_id"?: string | null,"walk_in_customer_id"?: string | null
                   }
                   Relationships: [
                     {
@@ -2256,6 +2256,9 @@ isOneToOne: false
 "archive_patient":
 { Args: { "p_patient_id": string }; Returns: boolean
                            },
+"cancel_lab_order":
+{ Args: { "p_order_id": string,"p_reason": string }; Returns: boolean
+                           },
 "cancel_purchase_order":
 { Args: { "p_purchase_order_id": string,"p_reason": string }; Returns: undefined
                            },
@@ -2386,6 +2389,9 @@ isOneToOne: false
                            },
 "save_radiology_report":
 { Args: { "p_amend_reason"?: string,"p_findings": string,"p_finalize"?: boolean,"p_impression"?: string,"p_order_id": string }; Returns: number
+                           },
+"start_lab_order":
+{ Args: { "p_order_id": string }; Returns: boolean
                            },
 "start_radiology_study":
 { Args: { "p_order_id": string,"p_override_reason"?: string }; Returns: boolean

@@ -62,8 +62,13 @@ export const LEGACY_PERMISSION_MAP = {
 
   // Laboratory
   "lab:read": ["lab:order:read", "lab:catalog:read"],
-  "lab:create": ["lab:order:create", "lab:catalog:manage"],
-  "lab:update": ["lab:result:create", "lab:sample:collect", "lab:sample:reject"],
+  "lab:create": ["lab:order:create", "lab:order:cancel", "lab:catalog:manage"],
+  "lab:update": [
+    "lab:result:create",
+    "lab:sample:collect",
+    "lab:sample:reject",
+    "lab:order:cancel",
+  ],
   "lab:verify": ["lab:result:verify"],
   "lab:print": ["lab:report:print"],
 
