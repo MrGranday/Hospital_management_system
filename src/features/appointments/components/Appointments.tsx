@@ -22,6 +22,7 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import type { Appointment } from "@/types/domain";
 import { ColorAvatar, StatusPill } from "@/components/shared/ui-bits";
+import { addDays, startOfWeek, toDateKey } from "@/lib/appointments/calendar";
 import { useAppStore } from "@/store/app-store";
 import {
   checkInAppointmentForUi,
@@ -94,17 +95,32 @@ export default function Appointments() {
 
   const allAppointments = useMemo(() => realAppointments ?? [], [realAppointments]);
 
-  const dayAppointments = useMemo(() => {
-    const sel = `${selectedDate.getFullYear()}-${String(selectedDate.getMonth() + 1).padStart(2, "0")}-${String(selectedDate.getDate()).padStart(2, "0")}`;
+  const selectedDateKey = toDateKey(selectedDate);
+
+  const dayAppointments = useMemo(
+    () =>
+      allAppointments
+        .filter((a) => a.date === selectedDateKey)
+        .sort((a, b) => a.time.localeCompare(b.time)),
+    [allAppointments, selectedDateKey],
+  );
+
+  const weekDays = useMemo(() => {
+    const start = startOfWeek(selectedDate);
+    return Array.from({ length: 7 }, (_, index) => addDays(start, index));
+  }, [selectedDate]);
+
+  const weekAppointments = useMemo(() => {
+    const keys = new Set(weekDays.map(toDateKey));
     return allAppointments
-      .filter((a) => a.date === sel)
-      .sort((a, b) => a.time.localeCompare(b.time));
-  }, [allAppointments, selectedDate]);
+      .filter((a) => keys.has(a.date))
+      .sort((a, b) => `${a.date} ${a.time}`.localeCompare(`${b.date} ${b.time}`));
+  }, [allAppointments, weekDays]);
+
+  const visibleAppointments = view === "day" ? dayAppointments : weekAppointments;
 
   const shiftDate = (delta: number) => {
-    const d = new Date(selectedDate);
-    d.setDate(d.getDate() + delta);
-    setSelectedDate(d);
+    setSelectedDate(addDays(selectedDate, view === "week" ? delta * 7 : delta));
   };
 
   const openAppointment = (appointment: Appointment) => {
@@ -186,13 +202,27 @@ export default function Appointments() {
         <Card className="lg:col-span-3 border-border/60 shadow-soft rounded-xl">
           <div className="p-4 border-b border-border flex items-center justify-between">
             <div className="flex items-center gap-3">
-              <Button variant="outline" size="sm" className="h-8 w-8 p-0" onClick={() => shiftDate(-1)} aria-label="Previous day">
+              <Button variant="outline" size="sm" className="h-8 w-8 p-0" onClick={() => shiftDate(-1)} aria-label={view === "week" ? "Previous week" : "Previous day"}>
                 <ChevronLeft className="h-4 w-4" />
               </Button>
               <h2 className="font-semibold">
-                {selectedDate.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric" })}
+                {view === "day"
+                  ? selectedDate.toLocaleDateString("en-US", {
+                      weekday: "long",
+                      month: "long",
+                      day: "numeric",
+                      year: "numeric",
+                    })
+                  : `${weekDays[0]?.toLocaleDateString("en-US", {
+                      month: "short",
+                      day: "numeric",
+                    })} - ${weekDays[6]?.toLocaleDateString("en-US", {
+                      month: "short",
+                      day: "numeric",
+                      year: "numeric",
+                    })}`}
               </h2>
-              <Button variant="outline" size="sm" className="h-8 w-8 p-0" onClick={() => shiftDate(1)} aria-label="Next day">
+              <Button variant="outline" size="sm" className="h-8 w-8 p-0" onClick={() => shiftDate(1)} aria-label={view === "week" ? "Next week" : "Next day"}>
                 <ChevronRight className="h-4 w-4" />
               </Button>
             </div>
@@ -222,7 +252,8 @@ export default function Appointments() {
             </div>
           ) : null}
 
-          <div className={realAppointments === null ? "hidden" : "grid grid-cols-[60px_1fr]"}>
+          {realAppointments !== null && view === "day" && (
+            <div className="grid grid-cols-[60px_1fr]">
             {/* Hours column */}
             <div className="border-r border-border">
               {HOURS.map((h) => (
@@ -301,7 +332,85 @@ export default function Appointments() {
                 </div>
               ))}
             </div>
-          </div>
+            </div>
+          )}
+
+          {realAppointments !== null && view === "week" && (
+            <div className="overflow-x-auto">
+              <div className="grid min-w-[840px] grid-cols-7 gap-px bg-border">
+                {weekDays.map((day) => {
+                  const key = toDateKey(day);
+                  const items = weekAppointments.filter((appointment) => appointment.date === key);
+                  const isSelected = key === selectedDateKey;
+
+                  return (
+                    <div key={key} className="bg-card">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSelectedDate(day);
+                          setView("day");
+                        }}
+                        className={`flex w-full items-center justify-between px-2 py-2 text-left transition-colors hover:bg-accent/40 ${
+                          isSelected ? "bg-brand-50/70" : ""
+                        }`}
+                        aria-label={`Open ${day.toLocaleDateString("en-US", {
+                          weekday: "long",
+                          month: "long",
+                          day: "numeric",
+                        })}`}
+                      >
+                        <span>
+                          <span className="block text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                            {day.toLocaleDateString("en-US", { weekday: "short" })}
+                          </span>
+                          <span className={`text-sm font-semibold ${isSelected ? "text-brand-700" : ""}`}>
+                            {day.getDate()}
+                          </span>
+                        </span>
+                        {items.length > 0 && (
+                          <span className="rounded-full bg-brand-100 px-1.5 py-0.5 text-[10px] font-semibold text-brand-700">
+                            {items.length}
+                          </span>
+                        )}
+                      </button>
+                      <div className="min-h-[280px] space-y-1.5 border-t border-border/50 p-1.5">
+                        {items.length === 0 ? (
+                          <p className="px-1.5 py-2 text-[11px] text-muted-foreground">No appointments</p>
+                        ) : (
+                          items.map((apt) => {
+                            const typeInfo = TYPE_INFO[apt.type];
+                            return (
+                              <button
+                                key={apt.id}
+                                type="button"
+                                onClick={() => openAppointment(apt)}
+                                className="w-full rounded-md border border-border border-l-4 bg-card p-1.5 text-left shadow-soft transition-all hover:shadow-premium"
+                                style={{ borderLeftColor: typeInfo.color }}
+                                aria-label={`Open appointment for ${apt.patientName} at ${apt.time}`}
+                              >
+                                <div className="flex items-center justify-between gap-1 text-[10px] text-muted-foreground">
+                                  <span className="font-medium tabular-nums text-foreground">{apt.time}</span>
+                                  <span>{apt.duration}m</span>
+                                </div>
+                                <p className="mt-0.5 truncate text-xs font-semibold text-foreground">{apt.patientName}</p>
+                                <p className="truncate text-[10px] text-muted-foreground">{apt.reason}</p>
+                                <p className="mt-0.5 flex items-center gap-0.5 truncate text-[10px] text-muted-foreground">
+                                  <Stethoscope className="h-2.5 w-2.5 shrink-0" />
+                                  {apt.doctorName}
+                                </p>
+                                <p className="mt-0.5 truncate text-[10px] text-brand-700">Next: {appointmentNextStep(apt)}</p>
+                              </button>
+                            );
+                          })
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
         </Card>
 
         {/* Side panel - doctors */}
@@ -313,8 +422,8 @@ export default function Appointments() {
                 <p className="text-xs text-muted-foreground">No providers available.</p>
               ) : (
                 providers.map((provider) => {
-                  const todays = dayAppointments.filter((a) => a.doctorId === provider.id);
-                  const busy = todays.some((a) => a.status === "in-progress");
+                  const assigned = visibleAppointments.filter((a) => a.doctorId === provider.id);
+                  const busy = assigned.some((a) => a.status === "in-progress");
                   return (
                     <div key={provider.id} className="flex items-center gap-3 p-2 rounded-lg hover:bg-accent/30 transition-colors">
                       <ColorAvatar name={provider.name} color={provider.avatarColor} size="sm" />
@@ -324,7 +433,7 @@ export default function Appointments() {
                       </div>
                       <div className="flex items-center gap-1">
                         <CircleDot className={`h-3 w-3 ${busy ? "text-amber-500" : "text-emerald-500"}`} />
-                        <span className="text-[10px] text-muted-foreground">{todays.length}</span>
+                        <span className="text-[10px] text-muted-foreground">{assigned.length}</span>
                       </div>
                     </div>
                   );
@@ -334,12 +443,14 @@ export default function Appointments() {
           </Card>
 
           <Card className="border-border/60 shadow-soft rounded-xl p-4">
-            <h3 className="text-sm font-semibold mb-3">Today&apos;s Summary</h3>
+            <h3 className="text-sm font-semibold mb-3">
+              {view === "day" ? "Day Summary" : "Week Summary"}
+            </h3>
             <div className="space-y-3">
-              <SummaryRow label="Total" value={allAppointments.length} color="bg-brand-500" />
-              <SummaryRow label="Completed" value={allAppointments.filter((a) => a.status === "completed").length} color="bg-emerald-500" />
-              <SummaryRow label="In Progress" value={allAppointments.filter((a) => a.status === "in-progress").length} color="bg-amber-500" />
-              <SummaryRow label="Scheduled" value={allAppointments.filter((a) => a.status === "scheduled" || a.status === "checked-in").length} color="bg-blue-500" />
+              <SummaryRow label="Total" value={visibleAppointments.length} color="bg-brand-500" />
+              <SummaryRow label="Completed" value={visibleAppointments.filter((a) => a.status === "completed").length} color="bg-emerald-500" />
+              <SummaryRow label="In Progress" value={visibleAppointments.filter((a) => a.status === "in-progress").length} color="bg-amber-500" />
+              <SummaryRow label="Scheduled" value={visibleAppointments.filter((a) => a.status === "scheduled" || a.status === "checked-in").length} color="bg-blue-500" />
             </div>
           </Card>
 
@@ -347,7 +458,7 @@ export default function Appointments() {
             <h3 className="text-sm font-semibold mb-3">Appointment Types</h3>
             <div className="space-y-2">
               {(Object.keys(TYPE_INFO) as Appointment["type"][]).map((type) => {
-                const count = allAppointments.filter((a) => a.type === type).length;
+                const count = visibleAppointments.filter((a) => a.type === type).length;
                 return (
                   <div key={type} className="flex items-center gap-2 text-xs">
                     <span className={`w-2.5 h-2.5 rounded-full ${TYPE_INFO[type].color}`} />
