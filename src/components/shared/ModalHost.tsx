@@ -22,9 +22,11 @@ import {
 import { findAllergyConflicts } from "@/features/emr/allergy-check";
 import {
   createLabOrderForUi,
+  createWalkInLabOrderForUi,
   listLabProvidersForUi,
   listLabTestsForUi,
   saveLabResultsForUi,
+  searchWalkInCustomersForUi,
   verifyLabOrderForUi,
 } from "@/features/lab/ui-actions";
 import type { LabFlag, LabOrderUi, LabTestUi } from "@/features/lab/lab-types";
@@ -626,14 +628,23 @@ function NewLabOrderModal({ onClose }: { onClose: () => void }) {
   } = useAppStore();
   const context = modalContext as unknown as { patientId?: string; visitId?: string } | undefined;
   const allPatients = useAllPatients();
+  const [orderFor, setOrderFor] = useState<"patient" | "walk-in">("patient");
   const [patient, setPatient] = useState<string>(context?.patientId ?? "");
   const [provider, setProvider] = useState("");
   const [providers, setProviders] = useState<{ id: string; name: string }[]>([]);
   const [priority, setPriority] = useState<LabOrderUi["priority"]>("routine");
+  const [notes, setNotes] = useState("");
   const [tests, setTests] = useState<string[]>([]);
   const [catalog, setCatalog] = useState<LabTestUi[]>([]);
   const [testQuery, setTestQuery] = useState("");
   const [pending, setPending] = useState(false);
+  const [customerQuery, setCustomerQuery] = useState("");
+  const [customerResults, setCustomerResults] = useState<{ id: string; name: string; phone: string }[]>([]);
+  const [searchingCustomers, setSearchingCustomers] = useState(false);
+  const [customerId, setCustomerId] = useState("");
+  const [customerName, setCustomerName] = useState("");
+  const [customerPhone, setCustomerPhone] = useState("");
+  const [customerNotes, setCustomerNotes] = useState("");
 
   useEffect(() => {
     let active = true;
@@ -680,8 +691,79 @@ function NewLabOrderModal({ onClose }: { onClose: () => void }) {
   const testName = (testId: string) =>
     catalog.find((test) => test.id === testId)?.name ?? "Unknown test";
 
+  const handleCustomerSearch = async () => {
+    if (searchingCustomers) return;
+    setSearchingCustomers(true);
+    const result = await searchWalkInCustomersForUi({ query: customerQuery });
+    setSearchingCustomers(false);
+
+    if (!result.ok) {
+      pushToast({ title: "Could not search customers", description: result.error, variant: "danger" });
+      return;
+    }
+    setCustomerResults(result.customers);
+  };
+
+  const selectCustomer = (id: string) => {
+    setCustomerId(id);
+    const found = customerResults.find((customer) => customer.id === id);
+    setCustomerName(found?.name ?? "");
+    setCustomerPhone(found?.phone ?? "");
+  };
+
   const handleSubmit = async () => {
     if (pending) return;
+    if (tests.length === 0) {
+      pushToast({ title: "Add at least one test", variant: "warning" });
+      return;
+    }
+
+    if (orderFor === "walk-in") {
+      if (!customerId && (!customerName.trim() || !customerPhone.trim())) {
+        pushToast({
+          title: "Enter the walk-in customer",
+          description: "Add a name and phone, or select an existing customer.",
+          variant: "warning",
+        });
+        return;
+      }
+
+      setPending(true);
+      const result = await createWalkInLabOrderForUi({
+        customerId: customerId || undefined,
+        fullName: customerId ? undefined : customerName,
+        phone: customerId ? undefined : customerPhone,
+        customerNotes: customerNotes || undefined,
+        providerId: provider || undefined,
+        priority,
+        notes: notes || undefined,
+        testIds: tests,
+      });
+      setPending(false);
+
+      if (!result.ok) {
+        pushToast({ title: "Could not create the walk-in order", description: result.error, variant: "danger" });
+        return;
+      }
+
+      const displayName = customerId
+        ? customerName || "walk-in customer"
+        : customerName.trim();
+      bumpLabVersion();
+      logActivity({
+        action: "Created walk-in lab order",
+        category: "lab",
+        details: `${tests.length} test(s) for ${displayName}`,
+      });
+      pushToast({
+        title: "Walk-in lab order placed",
+        description: `${tests.length} test(s) for ${displayName}`,
+        variant: "success",
+      });
+      closeModal();
+      return;
+    }
+
     if (!patient) {
       pushToast({ title: "Select a patient", variant: "warning" });
       return;
@@ -690,16 +772,13 @@ function NewLabOrderModal({ onClose }: { onClose: () => void }) {
       pushToast({ title: "Select an ordering provider", variant: "warning" });
       return;
     }
-    if (tests.length === 0) {
-      pushToast({ title: "Add at least one test", variant: "warning" });
-      return;
-    }
 
     setPending(true);
     const result = await createLabOrderForUi({
       patientId: patient,
       providerId: provider,
       priority,
+      notes: notes || undefined,
       testIds: tests,
       visitId: context?.visitId,
     });
@@ -726,12 +805,98 @@ function NewLabOrderModal({ onClose }: { onClose: () => void }) {
   };
 
   return (
-    <ModalShell title="New Lab Order" subtitle="Order lab tests for a patient" icon={FlaskConical} iconClass="bg-violet-50 text-violet-600" size="lg" onClose={onClose}
+    <ModalShell title="New Lab Order" subtitle={orderFor === "walk-in" ? "Create a lab order for a walk-in customer" : "Order lab tests for a patient"} icon={FlaskConical} iconClass="bg-violet-50 text-violet-600" size="lg" onClose={onClose}
       footer={<div className="flex items-center justify-end gap-2"><Button variant="outline" onClick={onClose}>Cancel</Button><Button className="bg-brand-600 hover:bg-brand-700" onClick={() => void handleSubmit()} disabled={pending}><FlaskConical className="h-4 w-4 mr-1.5" />{pending ? "Placing..." : "Place Lab Order"}</Button></div>}>
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <div><Label className="text-xs uppercase text-muted-foreground">Patient</Label><select value={patient} onChange={(e) => setPatient(e.target.value)} className="w-full h-9 mt-1 px-3 rounded-lg border border-border bg-card text-sm"><option value="">Select...</option>{allPatients.map((p) => <option key={p.id} value={p.id}>{p.name} ({p.mrn})</option>)}</select></div>
-        <div><Label className="text-xs uppercase text-muted-foreground">Ordering Provider</Label><select value={provider} onChange={(e) => setProvider(e.target.value)} className="w-full h-9 mt-1 px-3 rounded-lg border border-border bg-card text-sm"><option value="">Select...</option>{providers.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></div>
+        <div className="md:col-span-2">
+          <Label className="text-xs uppercase text-muted-foreground">Order for</Label>
+          <select
+            value={orderFor}
+            onChange={(e) => setOrderFor(e.target.value as "patient" | "walk-in")}
+            className="w-full h-9 mt-1 px-3 rounded-lg border border-border bg-card text-sm"
+          >
+            <option value="patient">Registered patient</option>
+            <option value="walk-in">Walk-in customer</option>
+          </select>
+        </div>
+
+        {orderFor === "patient" ? (
+          <>
+            <div><Label className="text-xs uppercase text-muted-foreground">Patient</Label><select value={patient} onChange={(e) => setPatient(e.target.value)} className="w-full h-9 mt-1 px-3 rounded-lg border border-border bg-card text-sm"><option value="">Select...</option>{allPatients.map((p) => <option key={p.id} value={p.id}>{p.name} ({p.mrn})</option>)}</select></div>
+            <div><Label className="text-xs uppercase text-muted-foreground">Ordering Provider</Label><select value={provider} onChange={(e) => setProvider(e.target.value)} className="w-full h-9 mt-1 px-3 rounded-lg border border-border bg-card text-sm"><option value="">Select...</option>{providers.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></div>
+          </>
+        ) : (
+          <>
+            <div className="md:col-span-2 space-y-2">
+              <Label className="text-xs uppercase text-muted-foreground">Walk-in customer</Label>
+              <div className="flex gap-2">
+                <Input
+                  value={customerQuery}
+                  onChange={(e) => setCustomerQuery(e.target.value)}
+                  placeholder="Search by name or phone..."
+                  className="h-9"
+                />
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="h-9 shrink-0"
+                  onClick={() => void handleCustomerSearch()}
+                  disabled={searchingCustomers}
+                >
+                  <Search className="h-4 w-4 mr-1.5" />
+                  {searchingCustomers ? "Searching..." : "Search"}
+                </Button>
+              </div>
+              {customerResults.length > 0 && (
+                <select
+                  value={customerId}
+                  onChange={(e) => selectCustomer(e.target.value)}
+                  className="w-full h-9 px-3 rounded-lg border border-border bg-card text-sm"
+                >
+                  <option value="">Create a new customer</option>
+                  {customerResults.map((customer) => (
+                    <option key={customer.id} value={customer.id}>
+                      {customer.name} - {customer.phone}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </div>
+
+            {customerId ? (
+              <div className="md:col-span-2 rounded-lg border border-brand-200 bg-brand-50 p-3">
+                <p className="text-sm font-medium text-brand-700">{customerName}</p>
+                <p className="mt-0.5 text-xs text-brand-600">{customerPhone}</p>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="mt-1 h-7 px-2 text-xs"
+                  onClick={() => selectCustomer("")}
+                >
+                  Use a new customer
+                </Button>
+              </div>
+            ) : (
+              <>
+                <div><Label className="text-xs uppercase text-muted-foreground">Full name</Label><Input value={customerName} onChange={(e) => setCustomerName(e.target.value)} placeholder="Customer name" className="h-9 mt-1" /></div>
+                <div><Label className="text-xs uppercase text-muted-foreground">Phone</Label><Input value={customerPhone} onChange={(e) => setCustomerPhone(e.target.value)} placeholder="Phone number" className="h-9 mt-1" /></div>
+                <div className="md:col-span-2"><Label className="text-xs uppercase text-muted-foreground">Customer notes</Label><Textarea value={customerNotes} onChange={(e) => setCustomerNotes(e.target.value)} placeholder="Optional identification or contact notes" className="mt-1 min-h-[64px]" /></div>
+              </>
+            )}
+
+            <div className="md:col-span-2">
+              <Label className="text-xs uppercase text-muted-foreground">Referring provider (optional)</Label>
+              <select value={provider} onChange={(e) => setProvider(e.target.value)} className="w-full h-9 mt-1 px-3 rounded-lg border border-border bg-card text-sm">
+                <option value="">No referring provider</option>
+                {providers.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+              </select>
+            </div>
+          </>
+        )}
+
         <div><Label className="text-xs uppercase text-muted-foreground">Priority</Label><select value={priority} onChange={(e) => setPriority(e.target.value as LabOrderUi["priority"])} className="w-full h-9 mt-1 px-3 rounded-lg border border-border bg-card text-sm"><option value="routine">Routine</option><option value="urgent">Urgent</option><option value="stat">STAT</option></select></div>
+        <div className="md:col-span-2"><Label className="text-xs uppercase text-muted-foreground">Clinical note</Label><Textarea value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Optional note for the laboratory" className="mt-1 min-h-[64px]" /></div>
         <div className="md:col-span-2">
           <Label className="text-xs uppercase text-muted-foreground">Tests</Label>
           {catalog.length === 0 ? (
@@ -875,7 +1040,7 @@ function LabResultModal({ onClose }: { onClose: () => void }) {
     printLabReport({
       number: order.number,
       patientName: order.patientName,
-      mrn: order.mrn,
+      mrn: order.mrn || order.customerPhone || "Walk-in",
       date: new Date().toISOString(),
       orderedBy: order.orderedBy,
       tests: order.tests.map((test) => {
@@ -898,7 +1063,7 @@ function LabResultModal({ onClose }: { onClose: () => void }) {
       <div className="space-y-3">
         <div className="grid grid-cols-2 gap-3 text-sm">
           <div><span className="text-muted-foreground text-xs">Patient:</span> <span className="font-medium">{order.patientName}</span></div>
-          <div><span className="text-muted-foreground text-xs">MRN:</span> <span className="font-mono">{order.mrn}</span></div>
+          <div><span className="text-muted-foreground text-xs">MRN:</span> <span className="font-mono">{order.mrn || order.customerPhone || "Walk-in"}</span></div>
           <div><span className="text-muted-foreground text-xs">Ordered by:</span> <span className="font-medium">{order.orderedBy}</span></div>
           <div><span className="text-muted-foreground text-xs">Priority:</span> <span className="font-medium uppercase">{order.priority}</span></div>
         </div>

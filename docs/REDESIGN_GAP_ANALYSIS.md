@@ -203,7 +203,7 @@ Classification uses the blueprint's six states.
 | Pharmacy dispense | Implemented but incomplete | dispensing/sale paths exist; partial-dispense/clearance visibility unverified (§12.1) |
 | Central cashier payment | Implemented | `CollectPaymentModal` → `recordPaymentForUi`; hardcoded currency bug (§8.4) |
 | Visit closure / follow-up | Implemented | `finalizeVisitForUi` with follow-up appointment |
-| Walk-in lab/pharmacy without fake Rx | Partial | walk-in tables exist (`walk_in_customers`); UI path unverified |
+| Walk-in lab/pharmacy without fake Rx | Partial | lab walk-in order/charge flow wired; pharmacy walk-in path remains unverified |
 
 ### 8.2 Lab visit linkage defect (Phase 0 evidence)
 
@@ -467,6 +467,17 @@ prescriptions. Bundle the mock cleanup (§9) here as a gate: no production-facin
 2. [x] Add a "Lab Results" chart tab with flag, value, reference range, order number,
    priority and verification time.
 3. [x] Acknowledge a result from the chart and refresh the queue in place.
+
+**Sixth implementation slice - secure walk-in lab orders:**
+1. [x] Replace the revoked Phase D.4 walk-in RPC with a tenant-safe
+   `create_walk_in_lab_order` that derives the hospital from the session, validates the
+   catalog/provider/customer, and enforces `lab:create`.
+2. [x] Write `lab_orders`, `lab_order_items` and per-test `charges` with
+   `walk_in_customer_id`; no fake patient or prescription is created.
+3. [x] Add walk-in mode to `NewLabOrderModal` with optional customer search/creation and an
+   optional referring provider.
+4. [x] Include walk-in orders in the lab worklist and print output.
+5. [ ] Verify migration, charge-to-invoice and tenant isolation against a live database.
 
 ### Phase 3 — Inventory & procurement (§25 Phase 3; §14)
 Searchable catalogue, batches/expiry, movements, pharmacy reconciliation, PO lifecycle,

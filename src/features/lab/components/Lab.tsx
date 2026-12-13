@@ -300,9 +300,19 @@ export default function Lab() {
                           </Badge>
                         )}
                       </div>
-                      <p className="text-sm font-medium text-foreground group-hover:text-brand-600 transition-colors">
-                        {order.patientName}
-                      </p>
+                      <div className="flex items-center gap-2">
+                        <p className="text-sm font-medium text-foreground group-hover:text-brand-600 transition-colors">
+                          {order.patientName}
+                        </p>
+                        {order.isWalkIn && (
+                          <Badge
+                            variant="outline"
+                            className="text-[10px] bg-amber-50 text-amber-700 border-amber-200"
+                          >
+                            Walk-in
+                          </Badge>
+                        )}
+                      </div>
                       <div className="flex items-center gap-2 mt-1">
                         <p className="text-xs text-muted-foreground">
                           {order.tests.length > 0
@@ -513,7 +523,7 @@ function LabOrderDetail({
     printLabReport({
       number: order.number,
       patientName: order.patientName,
-      mrn: order.mrn,
+      mrn: order.mrn || order.customerPhone || "Walk-in",
       date: order.completedAt ?? new Date().toISOString(),
       orderedBy: order.orderedBy,
       tests: order.tests.map((test) => ({
@@ -540,7 +550,9 @@ function LabOrderDetail({
           <span className="font-mono">{order.number}</span>
         </div>
         <h2 className="text-xl font-bold">{order.patientName}</h2>
-        <p className="text-xs text-brand-200 mt-1 font-mono">{order.mrn}</p>
+        <p className="text-xs text-brand-200 mt-1 font-mono">
+          {order.isWalkIn ? order.customerPhone ?? "Walk-in customer" : order.mrn}
+        </p>
         <div className="flex items-center gap-2 mt-2">
           <span className="text-[11px] bg-white/15 px-2 py-0.5 rounded-md font-medium">
             {statusInfo.label}

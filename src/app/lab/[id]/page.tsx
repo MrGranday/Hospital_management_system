@@ -42,7 +42,7 @@ export default async function LabOrderDetailPage({
   const { data: order } = await supabase
     .from("lab_orders")
     .select(
-      "id, patient_id, provider_id, order_no, status, priority, ordered_at, collected_at, completed_at, notes, version",
+      "id, patient_id, walk_in_customer_id, provider_id, order_no, status, priority, ordered_at, collected_at, completed_at, notes, version",
     )
     .eq("id", id)
     .eq("hospital_id", hospitalId)
@@ -51,13 +51,30 @@ export default async function LabOrderDetailPage({
 
   if (!order) notFound();
 
-  const { data: patient } = await supabase
-    .from("patients")
-    .select("id, full_name, mrn")
-    .eq("id", order.patient_id)
-    .eq("hospital_id", hospitalId)
-    .is("deleted_at", null)
-    .maybeSingle();
+  const { data: patientRecord } = order.patient_id
+    ? await supabase
+        .from("patients")
+        .select("id, full_name, mrn")
+        .eq("id", order.patient_id)
+        .eq("hospital_id", hospitalId)
+        .is("deleted_at", null)
+        .maybeSingle()
+    : { data: null };
+
+  const { data: walkInCustomer } = order.walk_in_customer_id
+    ? await supabase
+        .from("walk_in_customers")
+        .select("full_name, phone")
+        .eq("id", order.walk_in_customer_id)
+        .eq("hospital_id", hospitalId)
+        .maybeSingle()
+    : { data: null };
+
+  const patient = {
+    full_name:
+      patientRecord?.full_name ?? walkInCustomer?.full_name ?? "Walk-in customer",
+    mrn: patientRecord?.mrn ?? walkInCustomer?.phone ?? "Walk-in",
+  };
 
   const { data: items } = await supabase
     .from("lab_order_items")

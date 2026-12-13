@@ -42,9 +42,11 @@ export type LabSpecimenUi = {
 export type LabOrderUi = {
   id: string;
   number: string;
-  patientId: string;
+  patientId: string | null;
   patientName: string;
   mrn: string;
+  isWalkIn: boolean;
+  customerPhone: string | null;
   orderedBy: string;
   orderedAt: string;
   collectedAt: string | null;

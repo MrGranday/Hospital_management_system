@@ -839,14 +839,14 @@ isOneToOne: false
                   ]
                 },"lab_orders": {
                   Row: {
-                    "collected_at": string | null,"completed_at": string | null,"created_at": string,"created_by": string | null,"deleted_at": string | null,"hospital_id": string,"id": string,"notes": string | null,"order_no": string,"ordered_at": string,"patient_id": string,"priority": string,"provider_id": string,"status": string,"updated_at": string,"updated_by": string | null,"version": number,"visit_id": string | null
+                    "collected_at": string | null,"completed_at": string | null,"created_at": string,"created_by": string | null,"deleted_at": string | null,"hospital_id": string,"id": string,"is_walk_in": boolean,"notes": string | null,"order_no": string,"ordered_at": string,"patient_id": string | null,"priority": string,"provider_id": string | null,"status": string,"updated_at": string,"updated_by": string | null,"version": number,"visit_id": string | null,"walk_in_customer_id": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "collected_at"?: string | null,"completed_at"?: string | null,"created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"hospital_id": string,"id"?: string,"notes"?: string | null,"order_no": string,"ordered_at"?: string,"patient_id": string,"priority": string,"provider_id": string,"status": string,"updated_at"?: string,"updated_by"?: string | null,"version"?: number,"visit_id"?: string | null
+                    "collected_at"?: string | null,"completed_at"?: string | null,"created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"hospital_id": string,"id"?: string,"is_walk_in"?: boolean,"notes"?: string | null,"order_no": string,"ordered_at"?: string,"patient_id"?: string | null,"priority": string,"provider_id"?: string | null,"status": string,"updated_at"?: string,"updated_by"?: string | null,"version"?: number,"visit_id"?: string | null,"walk_in_customer_id"?: string | null
                   }
                   Update: {
-                    "collected_at"?: string | null,"completed_at"?: string | null,"created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"hospital_id"?: string,"id"?: string,"notes"?: string | null,"order_no"?: string,"ordered_at"?: string,"patient_id"?: string,"priority"?: string,"provider_id"?: string,"status"?: string,"updated_at"?: string,"updated_by"?: string | null,"version"?: number,"visit_id"?: string | null
+                    "collected_at"?: string | null,"completed_at"?: string | null,"created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"hospital_id"?: string,"id"?: string,"is_walk_in"?: boolean,"notes"?: string | null,"order_no"?: string,"ordered_at"?: string,"patient_id"?: string | null,"priority"?: string,"provider_id"?: string | null,"status"?: string,"updated_at"?: string,"updated_by"?: string | null,"version"?: number,"visit_id"?: string | null,"walk_in_customer_id"?: string | null
                   }
                   Relationships: [
                     {
@@ -2472,6 +2472,9 @@ isOneToOne: false
 "create_walk_in_invoice":
 { Args: { "p_currency"?: string,"p_customer_id": string,"p_discount_minor"?: number,"p_discount_reason"?: string,"p_lines"?: Json,"p_status"?: string,"p_tax_minor"?: number }; Returns: string
                            },
+"create_walk_in_lab_order":
+{ Args: { "p_customer_id"?: string,"p_customer_notes"?: string,"p_full_name"?: string,"p_notes"?: string,"p_phone"?: string,"p_priority"?: string,"p_provider_id"?: string,"p_test_ids"?: (string)[] }; Returns: string
+                           },
 "current_user_access":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
@@ -2539,7 +2542,7 @@ isOneToOne: false
                            },
 "list_lab_orders":
 { Args: { "p_limit"?: number }; Returns: {
-              "collected_at": string,"completed_at": string,"id": string,"order_no": string,"ordered_at": string,"patient_id": string,"patient_mrn": string,"patient_name": string,"priority": string,"provider_id": string,"provider_name": string,"status": string,"version": number
+              "collected_at": string | null,"completed_at": string | null,"customer_phone": string | null,"id": string,"is_walk_in": boolean,"order_no": string,"ordered_at": string,"patient_id": string | null,"patient_mrn": string,"patient_name": string,"priority": string,"provider_id": string | null,"provider_name": string,"status": string,"version": number,"walk_in_customer_id": string | null
             }[]
                            },
 "list_lab_providers":
