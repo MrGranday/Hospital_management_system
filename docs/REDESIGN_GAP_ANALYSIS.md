@@ -197,7 +197,7 @@ Classification uses the blueprint's six states.
 | Consultation | Implemented | OPD/EMR components |
 | Certificates/referrals | Implemented | `ClinicalDocumentsDialog`, `clinical_documents` table, atomic numbering, printed tracking (Phase 2) |
 | Diagnosis/note/prescription | Partial | note, diagnosis, problem and allergy creation, diagnosis editing and status reactivation wired; prescription review still legacy (§9.3) |
-| Lab/radiology order | Partial | lab works, but **OPD lab order drops `visitId`** (see §8.2) |
+| Lab/radiology order | Implemented, live-DB verification pending | OPD lab orders forward `visitId` through the modal and server action (see §8.2) |
 | Lab/radiology fulfilment + verify | Implemented, live-DB verification pending | lab entry/verify wired; `in_progress`/`cancelled` transitions now have server RPCs and UI, unverified against a live database (§24.6.2) |
 | Doctor reviews results | Implemented | per-patient verified-result queue in EMR with acknowledge; DB queue behavior unverified |
 | Pharmacy dispense | Implemented but incomplete | dispensing/sale paths exist; partial-dispense/clearance visibility unverified (§12.1) |
@@ -205,13 +205,11 @@ Classification uses the blueprint's six states.
 | Visit closure / follow-up | Implemented | `finalizeVisitForUi` with follow-up appointment |
 | Walk-in lab/pharmacy without fake Rx | Partial | lab walk-in order/charge flow wired; walk-in pharmacy sale now creates a real customer, cashier invoice/charges and stock movements; DB verification pending |
 
-### 8.2 Lab visit linkage defect (Phase 0 evidence)
+### 8.2 Lab visit linkage (Phase 0 evidence, resolved)
 
-- `OPD.tsx:315` opens `openModal("newLabOrder", { patientId: visit.patientId })`.
-- `NewLabOrderModal` never reads `visitId`; `createLabOrderForUi` accepts `visitId`
-  (`lab/ui-actions.ts:337-343`, RPC param `p_visit_id` at line 366).
-- Result: doctor-ordered lab work loses encounter linkage, violating §8/§10.1 step 1 and
-  §29 acceptance criteria. **Bug confirmed, small fix.**
+- OPD now opens `newLabOrder` with `{ patientId, visitId }` and `NewLabOrderModal` forwards
+  `context.visitId` into `createLabOrderForUi`.
+- Database verification that visit-linked lab orders persist `visit_id` remains outstanding.
 
 ### 8.3 Billing/cashier (§13) — implemented but verify
 Invoices/payments/voids/refunds/credit notes/deposits/cash shifts exist. Gaps to verify:
@@ -296,7 +294,7 @@ Each row: blueprint gap → status → target phase → acceptance.
 | P2-1 | Outpatient journey end-to-end (§25) | partial | 2 | 12-step journey passes E2E |
 | P2-2 | Walk-in lab/pharmacy (§10.2/12.2) | partial | 2 | no fake Rx; charge→cashier→fulfil |
 | P2-3 | Dead modals/mock store (§24.4.3) | mock | 2 (cleanup gate) | no mock production surface |
-| P2-4 | OPD lab `visitId` (§24.5.4) | defect | 2 (first slice) | order linked to visit |
+| P2-4 | OPD lab `visitId` (§24.5.4) | implemented, live-DB verification pending | 2 (first slice) | order linked to visit |
 | P2-5 | Hardcoded currency / insurance (§4/§18) | defect | 2 (first slice) | tenant currency everywhere |
 | P3-1 | Inventory search/filter/batches (§14, §24.5.8) | verify | 3 | searchable, batch/expiry, movements |
 | P3-2 | Purchasing approval + dead surfaces (§14.2, §24.5.1/2) | partial | 3 | one surface; `po.approve` enforced |
@@ -307,7 +305,7 @@ Each row: blueprint gap → status → target phase → acceptance.
 | P5-3 | Confidential notes (§9.3, §24.5.7) | verify | 5 | separate access control |
 | P5-4 | Accounting honesty (§13.6) | non-goal until scoped | 5 | no "full accounting" claims |
 | P6-1 | Archive schedule (§24.4.5) | unknown | 6 | scheduled worker verified |
-| P6-2 | Appointment week view/day summary (§7, §24.5.3) | verify | 6 | correct day scope |
+| P6-2 | Appointment week view/day summary (§7, §24.5.3) | implemented | 6 | correct day scope |
 | P6-3 | Dashboard charts real data (§21, §24.6.9) | verify | 6 | charts react to real data |
 | P6-4 | Labs in_progress/cancelled UI (§24.6.2) | implemented, live-DB verification pending | 6 | all valid transitions reachable |
 | P6-5 | Radiology print/attachments (§11, §24.6.3) | partial | 6 | real report output, no fake toast |
@@ -507,6 +505,16 @@ prescriptions. Bundle the mock cleanup (§9) here as a gate: no production-facin
    refresh the worklist after each transition.
 5. [ ] Verify the migration, permission bridge, RPC guards and tenant isolation against a
    live database.
+
+**Ninth implementation slice - appointment week view and day scope:**
+1. [x] Render a real seven-day week view (Monday start) with per-day appointment counts,
+   compact cards showing time, duration, patient, doctor and next step, and click-through to
+   the day view.
+2. [x] Scope the day/week summaries, provider counts and appointment-type counts to the
+   visible range instead of all loaded appointments.
+3. [x] Extract and test the week-boundary helpers, including Sunday and year-boundary cases.
+4. [x] Keep the hover detail card in the day view so appointments still expand with doctor,
+   time and next-step context.
 
 ### Phase 3 — Inventory & procurement (§25 Phase 3; §14)
 Searchable catalogue, batches/expiry, movements, pharmacy reconciliation, PO lifecycle,
