@@ -203,7 +203,7 @@ Classification uses the blueprint's six states.
 | Pharmacy dispense | Implemented but incomplete | dispensing/sale paths exist; partial-dispense/clearance visibility unverified (§12.1) |
 | Central cashier payment | Implemented | `CollectPaymentModal` → `recordPaymentForUi`; hardcoded currency bug (§8.4) |
 | Visit closure / follow-up | Implemented | `finalizeVisitForUi` with follow-up appointment |
-| Walk-in lab/pharmacy without fake Rx | Partial | lab walk-in order/charge flow wired; pharmacy walk-in path remains unverified |
+| Walk-in lab/pharmacy without fake Rx | Partial | lab walk-in order/charge flow wired; walk-in pharmacy sale now creates a real customer, cashier invoice/charges and stock movements; DB verification pending |
 
 ### 8.2 Lab visit linkage defect (Phase 0 evidence)
 
@@ -478,6 +478,21 @@ prescriptions. Bundle the mock cleanup (§9) here as a gate: no production-facin
    optional referring provider.
 4. [x] Include walk-in orders in the lab worklist and print output.
 5. [ ] Verify migration, charge-to-invoice and tenant isolation against a live database.
+
+**Seventh implementation slice - secure walk-in pharmacy sales:**
+1. [x] Replace the free-text-only pharmacy sale RPC with a tenant-safe
+   `create_pharmacy_sale` that enforces `pharmacy:sale:create`, rejects mixed
+   patient/walk-in owners, and validates items, stock and payment.
+2. [x] Create or reuse a real `walk_in_customers` row (name required, phone optional);
+   no fake patient or prescription is created.
+3. [x] Create an issued unpaid walk-in invoice with invoice lines and `charges` for the
+   cashier, plus FEFO stock movements and sale lines, in one transaction.
+4. [x] Link `pharmacy_sales.invoice_id` so the sales list can show paid vs awaiting
+   cashier; walk-in sales record no payment method.
+5. [x] Add walk-in customer search/creation to the pharmacy sale dialog and hide payment
+   collection for walk-in sales.
+6. [ ] Verify the migration, cashier collection/clearance, stock reconciliation and
+   tenant isolation against a live database.
 
 ### Phase 3 — Inventory & procurement (§25 Phase 3; §14)
 Searchable catalogue, batches/expiry, movements, pharmacy reconciliation, PO lifecycle,

@@ -1305,14 +1305,14 @@ isOneToOne: false
                   ]
                 },"pharmacy_sales": {
                   Row: {
-                    "created_at": string,"created_by": string | null,"currency": string,"customer_name": string | null,"discount_minor": number,"hospital_id": string,"id": string,"notes": string | null,"patient_id": string | null,"payment_method": string,"prescription_id": string | null,"receipt_no": string,"subtotal_minor": number,"total_minor": number
+                    "created_at": string,"created_by": string | null,"currency": string,"customer_name": string | null,"discount_minor": number,"hospital_id": string,"id": string,"invoice_id": string | null,"notes": string | null,"patient_id": string | null,"payment_method": string | null,"prescription_id": string | null,"receipt_no": string,"sale_type": string,"subtotal_minor": number,"total_minor": number,"walk_in_customer_id": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"created_by"?: string | null,"currency": string,"customer_name"?: string | null,"discount_minor"?: number,"hospital_id": string,"id"?: string,"notes"?: string | null,"patient_id"?: string | null,"payment_method": string,"prescription_id"?: string | null,"receipt_no": string,"subtotal_minor": number,"total_minor": number
+                    "created_at"?: string,"created_by"?: string | null,"currency": string,"customer_name"?: string | null,"discount_minor"?: number,"hospital_id": string,"id"?: string,"invoice_id"?: string | null,"notes"?: string | null,"patient_id"?: string | null,"payment_method"?: string | null,"prescription_id"?: string | null,"receipt_no": string,"sale_type"?: string,"subtotal_minor": number,"total_minor": number,"walk_in_customer_id"?: string | null
                   }
                   Update: {
-                    "created_at"?: string,"created_by"?: string | null,"currency"?: string,"customer_name"?: string | null,"discount_minor"?: number,"hospital_id"?: string,"id"?: string,"notes"?: string | null,"patient_id"?: string | null,"payment_method"?: string,"prescription_id"?: string | null,"receipt_no"?: string,"subtotal_minor"?: number,"total_minor"?: number
+                    "created_at"?: string,"created_by"?: string | null,"currency"?: string,"customer_name"?: string | null,"discount_minor"?: number,"hospital_id"?: string,"id"?: string,"invoice_id"?: string | null,"notes"?: string | null,"patient_id"?: string | null,"payment_method"?: string | null,"prescription_id"?: string | null,"receipt_no"?: string,"sale_type"?: string,"subtotal_minor"?: number,"total_minor"?: number,"walk_in_customer_id"?: string | null
                   }
                   Relationships: [
                     {
@@ -2045,14 +2045,14 @@ isOneToOne: false
                   Relationships: []
                 },"walk_in_customers": {
                   Row: {
-                    "created_at": string,"created_by": string | null,"deleted_at": string | null,"full_name": string,"hospital_id": string,"id": string,"notes": string | null,"phone": string,"updated_at": string,"updated_by": string | null,"version": number
+                    "created_at": string,"created_by": string | null,"deleted_at": string | null,"full_name": string,"hospital_id": string,"id": string,"notes": string | null,"phone": string | null,"updated_at": string,"updated_by": string | null,"version": number
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"full_name": string,"hospital_id": string,"id"?: string,"notes"?: string | null,"phone": string,"updated_at"?: string,"updated_by"?: string | null,"version"?: number
+                    "created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"full_name": string,"hospital_id": string,"id"?: string,"notes"?: string | null,"phone"?: string | null,"updated_at"?: string,"updated_by"?: string | null,"version"?: number
                   }
                   Update: {
-                    "created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"full_name"?: string,"hospital_id"?: string,"id"?: string,"notes"?: string | null,"phone"?: string,"updated_at"?: string,"updated_by"?: string | null,"version"?: number
+                    "created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"full_name"?: string,"hospital_id"?: string,"id"?: string,"notes"?: string | null,"phone"?: string | null,"updated_at"?: string,"updated_by"?: string | null,"version"?: number
                   }
                   Relationships: [
                     {
@@ -2421,7 +2421,7 @@ isOneToOne: false
 { Args: { "p_category": string,"p_dosage_form": string,"p_generic_name": string,"p_is_controlled": boolean,"p_name": string,"p_reorder_level": number,"p_requires_prescription": boolean,"p_sku": string,"p_strength": string,"p_unit": string }; Returns: string
                            },
 "create_pharmacy_sale":
-{ Args: { "p_customer_name"?: string,"p_discount_minor"?: number,"p_items": Json,"p_notes"?: string,"p_patient_id"?: string,"p_payment_method"?: string }; Returns: string
+{ Args: { "p_customer_name"?: string,"p_customer_notes"?: string,"p_customer_phone"?: string,"p_discount_minor"?: number,"p_items": Json,"p_notes"?: string,"p_patient_id"?: string,"p_payment_method"?: string,"p_walk_in_customer_id"?: string }; Returns: string
                            },
 "create_prescription_with_item":
 { Args: { "p_dosage"?: string,"p_duration"?: string,"p_frequency"?: string,"p_instructions"?: string,"p_medication_name"?: string,"p_notes"?: string,"p_patient_id": string,"p_provider_id": string,"p_quantity"?: number,"p_refills"?: number,"p_visit_id"?: string }; Returns: string
@@ -2592,7 +2592,7 @@ isOneToOne: false
                            },
 "list_pharmacy_sales":
 { Args: { "p_limit"?: number }; Returns: {
-              "created_at": string,"currency": string,"customer_name": string,"id": string,"item_count": number,"patient_id": string,"payment_method": string,"receipt_no": string,"total_minor": number
+              "created_at": string,"currency": string,"customer_name": string,"customer_phone": string | null,"id": string,"invoice_id": string | null,"invoice_no": string | null,"invoice_status": string | null,"item_count": number,"patient_id": string | null,"payment_method": string | null,"receipt_no": string,"total_minor": number,"walk_in_customer_id": string | null
             }[]
                            },
 "list_pharmacy_suppliers":

@@ -58,10 +58,15 @@ export type PharmacySale = {
   receiptNo: string;
   customerName: string;
   patientId: string | null;
-  paymentMethod: string;
+  walkInCustomerId: string | null;
+  customerPhone: string | null;
+  paymentMethod: string | null;
   totalMinor: number;
   currency: string;
   itemCount: number;
+  invoiceId: string | null;
+  invoiceNo: string | null;
+  invoiceStatus: string | null;
   createdAt: string;
 };
 
