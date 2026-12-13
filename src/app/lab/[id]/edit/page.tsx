@@ -42,6 +42,7 @@ export default async function EditLabOrderPage({
     .maybeSingle();
 
   if (!order) notFound();
+  if (!order.patient_id) redirect(`/lab/${order.id}`);
 
   return (
     <div className="max-w-3xl space-y-4">
@@ -61,7 +62,7 @@ export default async function EditLabOrderPage({
           version: order.version,
           patientId: order.patient_id,
           visitId: order.visit_id,
-          providerId: order.provider_id,
+          providerId: order.provider_id ?? "",
           status: order.status,
           priority: order.priority,
           notes: order.notes ?? "",

@@ -6,7 +6,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
 
-select plan(1);
+select plan(2);
 
 select is_empty(
   $$
@@ -29,7 +29,6 @@ select is_empty(
         'create_notification',
         'create_refund',
         'create_stock_request',
-        'create_walk_in_lab_order',
         'create_walk_in_radiology_order',
         'discharge_patient',
         'er_quick_register_patient',
@@ -52,6 +51,20 @@ select is_empty(
       )
   $$,
   'unused SECURITY DEFINER RPCs are not executable by anon or authenticated'
+);
+
+select ok(
+  not has_function_privilege(
+    'anon',
+    'public.create_walk_in_lab_order(uuid, text, text, text, uuid, text, text, uuid[])'::regprocedure,
+    'execute'
+  )
+  and has_function_privilege(
+    'authenticated',
+    'public.create_walk_in_lab_order(uuid, text, text, text, uuid, text, text, uuid[])'::regprocedure,
+    'execute'
+  ),
+  'the used walk-in lab order RPC is authenticated-only'
 );
 
 select * from finish();

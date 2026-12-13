@@ -17,6 +17,10 @@ import {
   requirePermission,
 } from "@/server/auth/require-permission";
 import { createSupabaseServerClient } from "@/server/supabase/server";
+import {
+  validateWalkInOrderInput,
+  walkInSearchSchema,
+} from "@/lib/lab/walk-in-order";
 
 function uiStatus(dbStatus: string, tests: LabOrderTestUi[]): LabOrderStatus {
   if (dbStatus === "cancelled") return "cancelled";
@@ -149,7 +153,9 @@ export async function listLabOrdersForUi() {
         number: row.order_no,
         patientId: row.patient_id,
         patientName: row.patient_name,
-        mrn: row.patient_mrn,
+        mrn: row.patient_mrn || row.customer_phone || "Walk-in",
+        isWalkIn: row.is_walk_in === true,
+        customerPhone: row.customer_phone,
         orderedBy: row.provider_name,
         orderedAt: row.ordered_at,
         collectedAt: row.collected_at,
@@ -373,6 +379,91 @@ export async function createLabOrderForUi(input: {
     return { ok: true as const, orderId: data };
   } catch {
     return { ok: false as const, error: "You do not have permission to create lab orders." };
+  }
+}
+
+export async function searchWalkInCustomersForUi(input?: { query?: string }) {
+  const parsed = walkInSearchSchema.safeParse(input ?? {});
+  if (!parsed.success) {
+    return {
+      ok: false as const,
+      error: parsed.error.issues[0]?.message ?? "Check the search text.",
+    };
+  }
+
+  try {
+    await requirePermission("lab:order:create");
+    const supabase = await createSupabaseServerClient();
+    const { data, error } = await supabase.rpc("search_walk_in_customers", {
+      p_query: parsed.data.query || undefined,
+    });
+
+    if (error) {
+      return { ok: false as const, error: "Could not search walk-in customers. Try again." };
+    }
+
+    return {
+      ok: true as const,
+      customers: (data ?? []).map((row) => ({
+        id: row.id,
+        name: row.full_name,
+        phone: row.phone,
+      })),
+    };
+  } catch {
+    return { ok: false as const, error: "You do not have permission to search walk-in customers." };
+  }
+}
+
+export async function createWalkInLabOrderForUi(input: {
+  customerId?: string;
+  fullName?: string;
+  phone?: string;
+  customerNotes?: string;
+  providerId?: string;
+  priority: LabPriority;
+  notes?: string;
+  testIds: string[];
+}) {
+  const parsed = validateWalkInOrderInput(input);
+  if (!parsed.ok) {
+    return { ok: false as const, error: parsed.error };
+  }
+
+  try {
+    await requirePermission("lab:order:create");
+    const supabase = await createSupabaseServerClient();
+    const { data, error } = await supabase.rpc("create_walk_in_lab_order", {
+      p_customer_id: parsed.data.customerId,
+      p_full_name: parsed.data.fullName || undefined,
+      p_phone: parsed.data.phone || undefined,
+      p_customer_notes: parsed.data.customerNotes || undefined,
+      p_provider_id: parsed.data.providerId,
+      p_priority: parsed.data.priority,
+      p_notes: parsed.data.notes || undefined,
+      p_test_ids: parsed.data.testIds,
+    });
+
+    if (error || !data) {
+      const message = error?.message ?? "";
+      if (message === "invalid_name" || message === "invalid_phone") {
+        return { ok: false as const, error: "Enter a valid walk-in customer name and phone." };
+      }
+      if (message === "invalid_customer") {
+        return { ok: false as const, error: "That walk-in customer is no longer available." };
+      }
+      if (message === "invalid_provider") {
+        return { ok: false as const, error: "Select a valid doctor or nurse." };
+      }
+      if (message === "invalid_test" || message === "select_at_least_one_test") {
+        return { ok: false as const, error: "Select at least one active test from the catalog." };
+      }
+      return { ok: false as const, error: "Could not create the walk-in lab order. Try again." };
+    }
+
+    return { ok: true as const, orderId: data };
+  } catch {
+    return { ok: false as const, error: "You do not have permission to create walk-in lab orders." };
   }
 }
 

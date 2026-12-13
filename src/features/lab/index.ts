@@ -2,6 +2,8 @@ export {
   listLabOrdersForUi,
   listLabProvidersForUi,
   createLabOrderForUi,
+  searchWalkInCustomersForUi,
+  createWalkInLabOrderForUi,
   updateLabOrderStatusForUi,
   saveLabResultsForUi,
   verifyLabOrderForUi,

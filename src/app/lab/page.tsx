@@ -49,7 +49,7 @@ export default async function LabOrdersPage({
 
   const supabase = await createSupabaseServerClient();
   const { data, error } = await supabase.from("lab_orders").select(
-    "id, patient_id, provider_id, order_no, status, priority, ordered_at, collected_at, completed_at, version",
+    "id, patient_id, walk_in_customer_id, provider_id, order_no, status, priority, ordered_at, collected_at, completed_at, version",
   )
     .eq("hospital_id", hospitalId)
     .is("deleted_at", null)
@@ -63,7 +63,13 @@ export default async function LabOrdersPage({
   const canUpdate = hasPermission(context, "lab:result:create");
 
   // Fetch patient names
-  const patientIds = [...new Set(orders.map((o) => o.patient_id))];
+  const patientIds = [
+    ...new Set(
+      orders
+        .map((o) => o.patient_id)
+        .filter((id): id is string => Boolean(id)),
+    ),
+  ];
   const { data: patients } = await supabase
     .from("patients")
     .select("id, full_name, mrn")
@@ -71,6 +77,22 @@ export default async function LabOrdersPage({
 
   const patientMap = new Map(
     patients?.map((p) => [p.id, { full_name: p.full_name, mrn: p.mrn }]) ?? [],
+  );
+
+  const walkInIds = [
+    ...new Set(
+      orders
+        .map((o) => o.walk_in_customer_id)
+        .filter((id): id is string => Boolean(id)),
+    ),
+  ];
+  const { data: walkInCustomers } = await supabase
+    .from("walk_in_customers")
+    .select("id, full_name, phone")
+    .in("id", walkInIds);
+
+  const walkInCustomerMap = new Map(
+    walkInCustomers?.map((c) => [c.id, { full_name: c.full_name, phone: c.phone }]) ?? [],
   );
 
   return (
@@ -157,7 +179,12 @@ export default async function LabOrdersPage({
               </thead>
               <tbody>
                 {orders.map((o) => {
-                  const patient = patientMap.get(o.patient_id);
+                  const patient = o.patient_id ? patientMap.get(o.patient_id) : undefined;
+                  const walkIn = o.walk_in_customer_id
+                    ? walkInCustomerMap.get(o.walk_in_customer_id)
+                    : undefined;
+                  const displayName =
+                    patient?.full_name ?? walkIn?.full_name ?? "Walk-in customer";
                   return (
                     <tr key={o.id} className="border-t border-border">
                       <td className="px-4 py-3 font-mono text-xs">
@@ -165,7 +192,7 @@ export default async function LabOrdersPage({
                       </td>
                       <td className="px-4 py-3">
                         <Link href={`/lab/${o.id}`} className="font-medium hover:underline">
-                          {patient?.full_name ?? "Unknown patient"}
+                          {displayName}
                         </Link>
                       </td>
                       <td className="px-4 py-3 font-mono text-xs">
