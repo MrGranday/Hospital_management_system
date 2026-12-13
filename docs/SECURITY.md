@@ -76,6 +76,9 @@ Full model in `RBAC.md`. Rules:
 - [ ] No policy with `using (true)` on a non-reference table
 - [ ] `anon` role cannot read any table or call any function
 - [ ] Functions marked `security definer` set `search_path = ''` and live in `private` schema
+- [ ] Client-callable RPCs `revoke execute ... from public, anon` and `grant execute ... to authenticated` explicitly
+- [ ] `security definer` RPCs derive `hospital_id` and the actor from `private.current_hospital_id()`/`auth.uid()`, never from parameters
+- [ ] Unused RPCs stay revoked; a new feature must add a validated wrapper and its grant in the same migration
 - [ ] `service_role` key exists only in server-side env on Vercel; never in `NEXT_PUBLIC_*`
 - [ ] Storage buckets private; policies mirror table access
 - [ ] Public signups disabled; no email provider configured or used; secure password change on
