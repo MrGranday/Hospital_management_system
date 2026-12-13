@@ -8,6 +8,7 @@ import {
   Boxes,
   Calendar,
   CheckCircle2,
+  Clock,
   CreditCard,
   DollarSign,
   FileText,
@@ -51,6 +52,7 @@ import {
   listPharmacyPatientsAction,
   preparePrescriptionAction,
   receivePharmacyStockAction,
+  searchPharmacyCustomersAction,
 } from "@/features/pharmacy/workflow-actions";
 import type {
   PharmacyItem,
@@ -105,10 +107,16 @@ function formatWhen(value: string): string {
   });
 }
 
-function paymentIcon(method: string) {
+function paymentIcon(method: string | null) {
+  if (method === null) return Clock;
   if (method === "cash") return Banknote;
   if (method === "card") return CreditCard;
   return Shield;
+}
+
+function salePaymentLabel(paymentMethod: string | null): string {
+  if (paymentMethod === null) return "Awaiting cashier";
+  return PAYMENT_LABELS[paymentMethod] ?? paymentMethod;
 }
 
 export default function Pharmacy() {
@@ -1020,7 +1028,7 @@ function SalesTab({
                     <Td>
                       <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
                         <PayIcon className="h-3.5 w-3.5" />
-                        {PAYMENT_LABELS[sale.paymentMethod] ?? sale.paymentMethod}
+                        {salePaymentLabel(sale.paymentMethod)}
                       </div>
                     </Td>
                     <Td>
@@ -1032,7 +1040,13 @@ function SalesTab({
                       </span>
                     </Td>
                     <Td>
-                      <StatusPill status="success">Completed</StatusPill>
+                      {sale.invoiceStatus === "paid" ? (
+                        <StatusPill status="success">Paid</StatusPill>
+                      ) : sale.invoiceId ? (
+                        <StatusPill status="warning">Awaiting cashier</StatusPill>
+                      ) : (
+                        <StatusPill status="success">Completed</StatusPill>
+                      )}
                     </Td>
                   </motion.tr>
                 );
@@ -1559,6 +1573,13 @@ function NewSaleDialog({
   const [cart, setCart] = useState<{ itemId: string; quantity: number }[]>([]);
   const [patientId, setPatientId] = useState("");
   const [customerName, setCustomerName] = useState("");
+  const [customerPhone, setCustomerPhone] = useState("");
+  const [walkInCustomerId, setWalkInCustomerId] = useState("");
+  const [customerQuery, setCustomerQuery] = useState("");
+  const [customerResults, setCustomerResults] = useState<
+    { id: string; name: string; phone: string | null }[]
+  >([]);
+  const [searchingCustomers, setSearchingCustomers] = useState(false);
   const [paymentMethod, setPaymentMethod] =
     useState<(typeof PAYMENT_METHOD_VALUES)[number]>("cash");
   const [notes, setNotes] = useState("");
@@ -1637,16 +1658,45 @@ function NewSaleDialog({
     setCart((current) => current.filter((line) => line.itemId !== itemId));
   };
 
+  const handleCustomerSearch = async () => {
+    if (searchingCustomers) return;
+    setSearchingCustomers(true);
+    const result = await searchPharmacyCustomersAction({ query: customerQuery });
+    setSearchingCustomers(false);
+
+    if (!result.ok) {
+      setError(result.error);
+      return;
+    }
+
+    setError("");
+    setCustomerResults(result.customers);
+  };
+
+  const selectCustomer = (id: string) => {
+    setWalkInCustomerId(id);
+    const found = customerResults.find((customer) => customer.id === id);
+    setCustomerName(found?.name ?? "");
+    setCustomerPhone(found?.phone ?? "");
+  };
+
   const submit = async () => {
     if (pending) return;
+    if (!patientId && !walkInCustomerId && !customerName.trim()) {
+      setError("Enter the walk-in customer name or select an existing customer.");
+      return;
+    }
+
     setPending(true);
     setError("");
 
     const result = await createPharmacySaleAction({
       items: cart,
-      patientId,
-      customerName,
-      paymentMethod,
+      patientId: patientId || undefined,
+      walkInCustomerId: patientId ? undefined : walkInCustomerId || undefined,
+      customerName: patientId ? undefined : customerName,
+      customerPhone: patientId ? undefined : customerPhone,
+      paymentMethod: patientId ? paymentMethod : undefined,
       discountMinor: 0,
       notes,
     });
@@ -1657,7 +1707,11 @@ function NewSaleDialog({
       return;
     }
 
-    pushToast({ title: "Sale completed", variant: "success" });
+    pushToast({
+      title: patientId ? "Sale completed" : "Invoice created for cashier",
+      description: patientId ? undefined : "Collect payment at the cashier.",
+      variant: "success",
+    });
     onSaved();
   };
 
@@ -1672,7 +1726,8 @@ function NewSaleDialog({
         <DialogHeader>
           <DialogTitle>New Pharmacy Sale</DialogTitle>
           <DialogDescription>
-            Build a cart, record payment, and deduct stock using first-expiry batches.
+            Build a cart and deduct stock using first-expiry batches. Walk-in sales create
+            an unpaid invoice for the cashier; patient sales take payment here.
           </DialogDescription>
         </DialogHeader>
 
@@ -1806,55 +1861,160 @@ function NewSaleDialog({
             </div>
 
             {!patientId && (
-              <div>
-                <Label htmlFor="sale-customer" className="text-xs text-muted-foreground">
-                  Customer name
+              <div className="space-y-2 rounded-lg border border-border/60 p-3">
+                <Label htmlFor="sale-customer-search" className="text-xs text-muted-foreground">
+                  Walk-in customer
                 </Label>
-                <Input
-                  id="sale-customer"
-                  value={customerName}
-                  onChange={(event) => setCustomerName(event.target.value)}
-                  placeholder="Walk-in customer"
-                  className="mt-1 h-9"
-                  maxLength={120}
-                />
+                <div className="flex gap-2">
+                  <Input
+                    id="sale-customer-search"
+                    value={customerQuery}
+                    onChange={(event) => setCustomerQuery(event.target.value)}
+                    placeholder="Search name or phone..."
+                    className="h-9"
+                    maxLength={120}
+                  />
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="h-9 shrink-0"
+                    onClick={() => void handleCustomerSearch()}
+                    disabled={searchingCustomers}
+                  >
+                    <Search className="h-4 w-4 mr-1.5" />
+                    {searchingCustomers ? "Searching..." : "Search"}
+                  </Button>
+                </div>
+
+                {customerResults.length > 0 && (
+                  <select
+                    value={walkInCustomerId}
+                    onChange={(event) => selectCustomer(event.target.value)}
+                    className="w-full h-9 rounded-md border border-border bg-card px-2 text-sm"
+                    aria-label="Existing walk-in customers"
+                  >
+                    <option value="">Create a new customer</option>
+                    {customerResults.map((customer) => (
+                      <option key={customer.id} value={customer.id}>
+                        {customer.name}
+                        {customer.phone ? ` - ${customer.phone}` : ""}
+                      </option>
+                    ))}
+                  </select>
+                )}
+
+                {walkInCustomerId ? (
+                  <div className="rounded-md border border-brand-200 bg-brand-50 p-3">
+                    <p className="text-sm font-medium text-brand-700">{customerName}</p>
+                    <p className="mt-0.5 text-xs text-brand-600">
+                      {customerPhone || "No phone on file"}
+                    </p>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      className="mt-1 h-7 px-2 text-xs"
+                      onClick={() => {
+                        setWalkInCustomerId("");
+                        setCustomerName("");
+                        setCustomerPhone("");
+                      }}
+                    >
+                      Use a new customer
+                    </Button>
+                  </div>
+                ) : (
+                  <>
+                    <div>
+                      <Label
+                        htmlFor="sale-customer-name"
+                        className="text-xs text-muted-foreground"
+                      >
+                        Name
+                      </Label>
+                      <Input
+                        id="sale-customer-name"
+                        value={customerName}
+                        onChange={(event) => setCustomerName(event.target.value)}
+                        placeholder="Customer name"
+                        className="mt-1 h-9"
+                        maxLength={120}
+                      />
+                    </div>
+                    <div>
+                      <Label
+                        htmlFor="sale-customer-phone"
+                        className="text-xs text-muted-foreground"
+                      >
+                        Phone (optional)
+                      </Label>
+                      <Input
+                        id="sale-customer-phone"
+                        value={customerPhone}
+                        onChange={(event) => setCustomerPhone(event.target.value)}
+                        placeholder="Phone number"
+                        className="mt-1 h-9"
+                        maxLength={40}
+                      />
+                    </div>
+                  </>
+                )}
               </div>
             )}
 
-            <div className="grid grid-cols-2 gap-2">
-              <div>
-                <Label htmlFor="sale-payment" className="text-xs text-muted-foreground">
-                  Payment
-                </Label>
-                <select
-                  id="sale-payment"
-                  value={paymentMethod}
-                  onChange={(event) =>
-                    setPaymentMethod(
-                      event.target.value as (typeof PAYMENT_METHOD_VALUES)[number],
-                    )
-                  }
-                  className="mt-1 w-full h-9 rounded-md border border-border bg-card px-2 text-sm"
-                >
-                  <option value="cash">Cash</option>
-                  <option value="card">Card</option>
-                  <option value="insurance">Insurance</option>
-                  <option value="other">Other</option>
-                </select>
+            {patientId ? (
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <Label htmlFor="sale-payment" className="text-xs text-muted-foreground">
+                    Payment
+                  </Label>
+                  <select
+                    id="sale-payment"
+                    value={paymentMethod}
+                    onChange={(event) =>
+                      setPaymentMethod(
+                        event.target.value as (typeof PAYMENT_METHOD_VALUES)[number],
+                      )
+                    }
+                    className="mt-1 w-full h-9 rounded-md border border-border bg-card px-2 text-sm"
+                  >
+                    <option value="cash">Cash</option>
+                    <option value="card">Card</option>
+                    <option value="other">Other</option>
+                  </select>
+                </div>
+                <div>
+                  <Label htmlFor="sale-notes" className="text-xs text-muted-foreground">
+                    Note
+                  </Label>
+                  <Input
+                    id="sale-notes"
+                    value={notes}
+                    onChange={(event) => setNotes(event.target.value)}
+                    className="mt-1 h-9"
+                    maxLength={500}
+                  />
+                </div>
               </div>
-              <div>
-                <Label htmlFor="sale-notes" className="text-xs text-muted-foreground">
-                  Note
-                </Label>
-                <Input
-                  id="sale-notes"
-                  value={notes}
-                  onChange={(event) => setNotes(event.target.value)}
-                  className="mt-1 h-9"
-                  maxLength={500}
-                />
+            ) : (
+              <div className="space-y-2">
+                <div className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-700">
+                  Walk-in sales create an unpaid invoice. Collect payment at the cashier.
+                </div>
+                <div>
+                  <Label htmlFor="sale-notes" className="text-xs text-muted-foreground">
+                    Note
+                  </Label>
+                  <Input
+                    id="sale-notes"
+                    value={notes}
+                    onChange={(event) => setNotes(event.target.value)}
+                    className="mt-1 h-9"
+                    maxLength={500}
+                  />
+                </div>
               </div>
-            </div>
+            )}
 
             <div className="rounded-lg bg-accent/40 p-3 flex items-center justify-between">
               <span className="text-sm text-muted-foreground">Total</span>

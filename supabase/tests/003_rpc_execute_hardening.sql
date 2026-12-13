@@ -6,7 +6,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
 
-select plan(2);
+select plan(3);
 
 select is_empty(
   $$
@@ -65,6 +65,20 @@ select ok(
     'execute'
   ),
   'the used walk-in lab order RPC is authenticated-only'
+);
+
+select ok(
+  not has_function_privilege(
+    'anon',
+    'public.create_pharmacy_sale(jsonb, uuid, uuid, text, text, text, text, integer, text)'::regprocedure,
+    'execute'
+  )
+  and has_function_privilege(
+    'authenticated',
+    'public.create_pharmacy_sale(jsonb, uuid, uuid, text, text, text, text, integer, text)'::regprocedure,
+    'execute'
+  ),
+  'the walk-in pharmacy sale RPC is authenticated-only'
 );
 
 select * from finish();

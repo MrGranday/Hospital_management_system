@@ -70,13 +70,66 @@ export const pharmacySaleLineSchema = z.object({
 
 export type PharmacySaleLineInput = z.infer<typeof pharmacySaleLineSchema>;
 
-export const pharmacySaleSchema = z.object({
-  items: z.array(pharmacySaleLineSchema).min(1, "Add at least one medicine."),
-  patientId: optionalUuid,
-  customerName: optionalText(120, "Use 120 characters or fewer."),
-  paymentMethod: z.enum(PAYMENT_METHOD_VALUES),
-  discountMinor: z.coerce.number().int().min(0, "Discount cannot be negative.").default(0),
-  notes: optionalText(500, "Use 500 characters or fewer."),
-});
+export const pharmacySaleSchema = z
+  .object({
+    items: z.array(pharmacySaleLineSchema).min(1, "Add at least one medicine."),
+    patientId: optionalUuid,
+    walkInCustomerId: optionalUuid,
+    customerName: optionalText(120, "Use 120 characters or fewer."),
+    customerPhone: optionalText(40, "Use 40 characters or fewer."),
+    paymentMethod: z.enum(PAYMENT_METHOD_VALUES).optional(),
+    discountMinor: z.coerce.number().int().min(0, "Discount cannot be negative.").default(0),
+    notes: optionalText(500, "Use 500 characters or fewer."),
+  })
+  .superRefine((value, context) => {
+    if (value.patientId && value.walkInCustomerId) {
+      context.addIssue({
+        code: "custom",
+        path: ["walkInCustomerId"],
+        message: "Choose a registered patient or a walk-in customer, not both.",
+      });
+    }
+
+    if (value.patientId) {
+      if (!value.paymentMethod) {
+        context.addIssue({
+          code: "custom",
+          path: ["paymentMethod"],
+          message: "Select a payment method.",
+        });
+      }
+      return;
+    }
+
+    if (!value.walkInCustomerId && !value.customerName) {
+      context.addIssue({
+        code: "custom",
+        path: ["customerName"],
+        message: "Enter the walk-in customer name.",
+      });
+    }
+
+    if (value.paymentMethod) {
+      context.addIssue({
+        code: "custom",
+        path: ["paymentMethod"],
+        message: "Walk-in sales are paid at the cashier.",
+      });
+    }
+
+    if (value.discountMinor > 0) {
+      context.addIssue({
+        code: "custom",
+        path: ["discountMinor"],
+        message: "Apply discounts at the cashier.",
+      });
+    }
+  });
 
 export type PharmacySaleInput = z.infer<typeof pharmacySaleSchema>;
+
+export const pharmacyWalkInCustomerSearchSchema = z.object({
+  query: optionalText(120, "Use 120 characters or fewer."),
+});
+
+export type PharmacyWalkInCustomerSearchInput = z.infer<typeof pharmacyWalkInCustomerSearchSchema>;

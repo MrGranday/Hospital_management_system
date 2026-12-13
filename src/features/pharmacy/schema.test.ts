@@ -5,6 +5,7 @@ import {
   pharmacyItemCreateSchema,
   pharmacySaleSchema,
   pharmacyStockReceiveSchema,
+  pharmacyWalkInCustomerSearchSchema,
 } from "@/features/pharmacy/schema";
 
 const itemId = "11111111-1111-4111-8111-111111111111";
@@ -100,12 +101,12 @@ describe("pharmacyDispenseSchema", () => {
 });
 
 describe("pharmacySaleSchema", () => {
-  it("accepts a walk-in sale", () => {
+  it("accepts a walk-in sale with a name and no phone", () => {
     const parsed = pharmacySaleSchema.parse({
       items: [{ itemId, quantity: "3" }],
       patientId: "",
       customerName: "  Walk-in customer  ",
-      paymentMethod: "cash",
+      customerPhone: "",
       discountMinor: "0",
       notes: "",
     });
@@ -113,7 +114,61 @@ describe("pharmacySaleSchema", () => {
     expect(parsed.items[0]?.quantity).toBe(3);
     expect(parsed.patientId).toBeNull();
     expect(parsed.customerName).toBe("Walk-in customer");
+    expect(parsed.customerPhone).toBeNull();
+    expect(parsed.paymentMethod).toBeUndefined();
     expect(parsed.notes).toBeNull();
+  });
+
+  it("accepts an existing walk-in customer without a name", () => {
+    const parsed = pharmacySaleSchema.parse({
+      items: [{ itemId, quantity: 1 }],
+      walkInCustomerId: patientId,
+      discountMinor: 0,
+    });
+
+    expect(parsed.walkInCustomerId).toBe(patientId);
+  });
+
+  it("rejects a walk-in sale without a name or customer", () => {
+    const result = pharmacySaleSchema.safeParse({
+      items: [{ itemId, quantity: 1 }],
+      discountMinor: 0,
+    });
+
+    expect(result.success).toBe(false);
+  });
+
+  it("rejects taking payment for a walk-in sale", () => {
+    const result = pharmacySaleSchema.safeParse({
+      items: [{ itemId, quantity: 1 }],
+      customerName: "Walk-in customer",
+      paymentMethod: "cash",
+      discountMinor: 0,
+    });
+
+    expect(result.success).toBe(false);
+  });
+
+  it("rejects a walk-in discount", () => {
+    const result = pharmacySaleSchema.safeParse({
+      items: [{ itemId, quantity: 1 }],
+      customerName: "Walk-in customer",
+      discountMinor: 100,
+    });
+
+    expect(result.success).toBe(false);
+  });
+
+  it("rejects both a patient and a walk-in customer", () => {
+    const result = pharmacySaleSchema.safeParse({
+      items: [{ itemId, quantity: 1 }],
+      patientId,
+      walkInCustomerId: "44444444-4444-4444-8444-444444444444",
+      paymentMethod: "cash",
+      discountMinor: 0,
+    });
+
+    expect(result.success).toBe(false);
   });
 
   it("accepts a patient-linked card sale", () => {
@@ -125,6 +180,16 @@ describe("pharmacySaleSchema", () => {
     });
 
     expect(parsed.patientId).toBe(patientId);
+  });
+
+  it("rejects a patient sale without a payment method", () => {
+    const result = pharmacySaleSchema.safeParse({
+      items: [{ itemId, quantity: 1 }],
+      patientId,
+      discountMinor: 0,
+    });
+
+    expect(result.success).toBe(false);
   });
 
   it("rejects an empty cart", () => {
@@ -145,5 +210,19 @@ describe("pharmacySaleSchema", () => {
     });
 
     expect(result.success).toBe(false);
+  });
+});
+
+describe("pharmacyWalkInCustomerSearchSchema", () => {
+  it("trims a search term", () => {
+    const parsed = pharmacyWalkInCustomerSearchSchema.parse({ query: "  Amina  " });
+
+    expect(parsed.query).toBe("Amina");
+  });
+
+  it("treats a blank search as empty", () => {
+    const parsed = pharmacyWalkInCustomerSearchSchema.parse({ query: "   " });
+
+    expect(parsed.query).toBeNull();
   });
 });

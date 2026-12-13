@@ -8,6 +8,7 @@ import {
   pharmacyPrepareSchema,
   pharmacySaleSchema,
   pharmacyStockReceiveSchema,
+  pharmacyWalkInCustomerSearchSchema,
 } from "@/features/pharmacy/schema";
 import type {
   PharmacyItem,
@@ -145,10 +146,15 @@ export async function getPharmacySnapshotAction(): Promise<PharmacySnapshotResul
       receiptNo: row.receipt_no,
       customerName: row.customer_name,
       patientId: asNullable(row.patient_id),
-      paymentMethod: row.payment_method,
+      walkInCustomerId: asNullable(row.walk_in_customer_id),
+      customerPhone: asNullable(row.customer_phone),
+      paymentMethod: asNullable(row.payment_method),
       totalMinor: row.total_minor,
       currency: row.currency,
       itemCount: row.item_count,
+      invoiceId: asNullable(row.invoice_id),
+      invoiceNo: asNullable(row.invoice_no),
+      invoiceStatus: asNullable(row.invoice_status),
       createdAt: row.created_at,
     }));
 
@@ -363,8 +369,10 @@ export async function createPharmacySaleAction(input: unknown): Promise<ActionRe
     const { error } = await supabase.rpc("create_pharmacy_sale", {
       p_items: lines as unknown as Json,
       p_patient_id: parsed.data.patientId ?? undefined,
+      p_walk_in_customer_id: parsed.data.walkInCustomerId ?? undefined,
       p_customer_name: parsed.data.customerName ?? undefined,
-      p_payment_method: parsed.data.paymentMethod,
+      p_customer_phone: parsed.data.customerPhone ?? undefined,
+      p_payment_method: parsed.data.patientId ? parsed.data.paymentMethod : undefined,
       p_discount_minor: parsed.data.discountMinor,
       p_notes: parsed.data.notes ?? undefined,
     });
@@ -375,5 +383,38 @@ export async function createPharmacySaleAction(input: unknown): Promise<ActionRe
     return { ok: true };
   } catch {
     return { ok: false, error: NOT_AUTHORIZED };
+  }
+}
+
+export async function searchPharmacyCustomersAction(input?: { query?: string }) {
+  const parsed = pharmacyWalkInCustomerSearchSchema.safeParse(input ?? {});
+  if (!parsed.success) {
+    return {
+      ok: false as const,
+      error: parsed.error.issues[0]?.message ?? "Check the search text.",
+    };
+  }
+
+  try {
+    await requirePermission("pharmacy:sale:create");
+    const supabase = await createSupabaseServerClient();
+    const { data, error } = await supabase.rpc("search_walk_in_customers", {
+      p_query: parsed.data.query ?? undefined,
+    });
+
+    if (error) {
+      return { ok: false as const, error: "Could not search walk-in customers. Try again." };
+    }
+
+    return {
+      ok: true as const,
+      customers: (data ?? []).map((row) => ({
+        id: row.id,
+        name: row.full_name,
+        phone: asNullable(row.phone),
+      })),
+    };
+  } catch {
+    return { ok: false as const, error: "You do not have permission to search walk-in customers." };
   }
 }
