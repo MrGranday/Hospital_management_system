@@ -17,6 +17,7 @@ import {
   requirePermission,
 } from "@/server/auth/require-permission";
 import { createSupabaseServerClient } from "@/server/supabase/server";
+import { labOrderCancelSchema, labOrderStartSchema } from "@/lib/lab/schema";
 import {
   validateWalkInOrderInput,
   walkInSearchSchema,
@@ -177,6 +178,8 @@ export async function listLabOrdersForUi() {
       orders,
       canCreate: hasPermission(context, "lab:order:create"),
       canUpdate: hasPermission(context, "lab:result:create"),
+      canStart: hasPermission(context, "lab:sample:collect"),
+      canCancel: hasPermission(context, "lab:order:cancel"),
       canVerify: hasPermission(context, "lab:result:verify"),
     };
   } catch {
@@ -467,68 +470,80 @@ export async function createWalkInLabOrderForUi(input: {
   }
 }
 
-const statusInputSchema = z.object({
-  orderId: z.string().uuid("Unknown lab order."),
-  version: z.number().int().min(1, "Unknown lab order version."),
-  status: z.enum(["sample_collected", "in_progress", "completed", "cancelled"]),
-});
+function transitionError(message: string, action: "start" | "cancel"): string {
+  if (message === "invalid_order") return "That lab order is no longer available.";
+  if (message === "invalid_status") {
+    return action === "start"
+      ? "Only a sample-collected order can start processing."
+      : "This lab order can no longer be cancelled.";
+  }
+  if (message === "reason_required") return "Enter a cancellation reason.";
+  if (message === "results_exist") {
+    return "Results have already been entered, so this order cannot be cancelled.";
+  }
+  if (message === "not_authorized") {
+    return action === "start"
+      ? "You do not have permission to start lab processing."
+      : "You do not have permission to cancel lab orders.";
+  }
+  return action === "start"
+    ? "Could not start the lab order. Try again."
+    : "Could not cancel the lab order. Try again.";
+}
 
-export async function updateLabOrderStatusForUi(input: {
-  orderId: string;
-  version: number;
-  status: "sample_collected" | "in_progress" | "completed" | "cancelled";
-}) {
-  const parsed = statusInputSchema.safeParse(input);
+export async function startLabOrderForUi(input: { orderId: string }) {
+  const parsed = labOrderStartSchema.safeParse(input);
   if (!parsed.success) {
-    return {
-      ok: false as const,
-      error: parsed.error.issues[0]?.message ?? "Invalid status change.",
-    };
+    return { ok: false as const, error: "Unknown lab order." };
   }
 
   try {
-    const context = await requirePermission("lab:result:create");
-    if (!context.hospitalId) {
-      return { ok: false as const, error: "No hospital is associated with this account." };
-    }
-
-    const updates: {
-      status: string;
-      collected_at?: string;
-      completed_at?: string;
-    } = { status: parsed.data.status };
-
-    if (parsed.data.status === "sample_collected") {
-      updates.collected_at = new Date().toISOString();
-    }
-    if (parsed.data.status === "completed") {
-      updates.completed_at = new Date().toISOString();
-    }
-
+    await requirePermission("lab:sample:collect");
     const supabase = await createSupabaseServerClient();
-    const { data, error } = await supabase
-      .from("lab_orders")
-      .update(updates)
-      .eq("id", parsed.data.orderId)
-      .eq("hospital_id", context.hospitalId)
-      .eq("version", parsed.data.version)
-      .is("deleted_at", null)
-      .select("id")
-      .maybeSingle();
+    const { data, error } = await supabase.rpc("start_lab_order", {
+      p_order_id: parsed.data.orderId,
+    });
 
-    if (error) {
-      return { ok: false as const, error: "Could not update the lab order. Try again." };
-    }
-    if (!data) {
+    if (error || data !== true) {
       return {
         ok: false as const,
-        error: "This lab order was changed by someone else. Refresh and try again.",
+        error: transitionError(error?.message ?? "", "start"),
       };
     }
 
     return { ok: true as const };
   } catch {
-    return { ok: false as const, error: "You do not have permission to update lab orders." };
+    return { ok: false as const, error: "You do not have permission to start lab processing." };
+  }
+}
+
+export async function cancelLabOrderForUi(input: { orderId: string; reason: string }) {
+  const parsed = labOrderCancelSchema.safeParse(input);
+  if (!parsed.success) {
+    return {
+      ok: false as const,
+      error: parsed.error.issues[0]?.message ?? "Check the cancellation details.",
+    };
+  }
+
+  try {
+    await requirePermission("lab:order:cancel");
+    const supabase = await createSupabaseServerClient();
+    const { data, error } = await supabase.rpc("cancel_lab_order", {
+      p_order_id: parsed.data.orderId,
+      p_reason: parsed.data.reason,
+    });
+
+    if (error || data !== true) {
+      return {
+        ok: false as const,
+        error: transitionError(error?.message ?? "", "cancel"),
+      };
+    }
+
+    return { ok: true as const };
+  } catch {
+    return { ok: false as const, error: "You do not have permission to cancel lab orders." };
   }
 }
 

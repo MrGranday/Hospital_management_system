@@ -15,6 +15,8 @@ import {
   AlertTriangle,
   Inbox,
   Library,
+  Play,
+  Ban,
 } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { ModuleSkeleton } from "@/components/shared/module-skeleton";
@@ -33,6 +35,7 @@ import type {
 } from "@/features/lab/lab-types";
 import {
   acknowledgeLabResultForUi,
+  cancelLabOrderForUi,
   collectLabSpecimenForUi,
   createLabTestForUi,
   listLabOrdersForUi,
@@ -40,6 +43,7 @@ import {
   listLabTestsForUi,
   receiveLabSpecimenForUi,
   rejectLabSpecimenForUi,
+  startLabOrderForUi,
   verifyLabOrderForUi,
 } from "@/features/lab/ui-actions";
 
@@ -91,6 +95,8 @@ export default function Lab() {
   const [error, setError] = useState<string | null>(null);
   const [canCreate, setCanCreate] = useState(false);
   const [canUpdate, setCanUpdate] = useState(false);
+  const [canStart, setCanStart] = useState(false);
+  const [canCancel, setCanCancel] = useState(false);
   const [canVerify, setCanVerify] = useState(false);
   const [search, setSearch] = useState("");
   const [activeTab, setActiveTab] = useState<TabKey>("all");
@@ -106,6 +112,8 @@ export default function Lab() {
           setOrders(result.orders);
           setCanCreate(result.canCreate);
           setCanUpdate(result.canUpdate);
+          setCanStart(result.canStart);
+          setCanCancel(result.canCancel);
           setCanVerify(result.canVerify);
           setError(null);
         } else {
@@ -340,6 +348,8 @@ export default function Lab() {
         order={selectedOrder}
         canCreate={canCreate}
         canUpdate={canUpdate}
+        canStart={canStart}
+        canCancel={canCancel}
         canVerify={canVerify}
         onClose={() => setSelectedOrderId(null)}
         onChanged={bumpLabVersion}
@@ -352,6 +362,8 @@ function LabOrderDrawer({
   order,
   canCreate,
   canUpdate,
+  canStart,
+  canCancel,
   canVerify,
   onClose,
   onChanged,
@@ -359,6 +371,8 @@ function LabOrderDrawer({
   order: LabOrderUi | null;
   canCreate: boolean;
   canUpdate: boolean;
+  canStart: boolean;
+  canCancel: boolean;
   canVerify: boolean;
   onClose: () => void;
   onChanged: () => void;
@@ -385,6 +399,8 @@ function LabOrderDrawer({
               order={order}
               canCreate={canCreate}
               canUpdate={canUpdate}
+              canStart={canStart}
+              canCancel={canCancel}
               canVerify={canVerify}
               onClose={onClose}
               onChanged={onChanged}
@@ -400,6 +416,8 @@ function LabOrderDetail({
   order,
   canCreate,
   canUpdate,
+  canStart,
+  canCancel,
   canVerify,
   onClose,
   onChanged,
@@ -407,6 +425,8 @@ function LabOrderDetail({
   order: LabOrderUi;
   canCreate: boolean;
   canUpdate: boolean;
+  canStart: boolean;
+  canCancel: boolean;
   canVerify: boolean;
   onClose: () => void;
   onChanged: () => void;
@@ -415,6 +435,8 @@ function LabOrderDetail({
   const [busy, setBusy] = useState(false);
   const [rejectingId, setRejectingId] = useState<string | null>(null);
   const [rejectReason, setRejectReason] = useState("");
+  const [cancelOpen, setCancelOpen] = useState(false);
+  const [cancelReason, setCancelReason] = useState("");
   const [collectOverride, setCollectOverride] = useState(false);
   const [collectOverrideReason, setCollectOverrideReason] = useState("");
   const [collectError, setCollectError] = useState("");
@@ -450,6 +472,48 @@ function LabOrderDetail({
       details: `${order.number} — ${order.patientName}`,
     });
     pushToast({ title: "Specimen collected", description: order.number, variant: "success" });
+    onChanged();
+  };
+
+  const handleStart = async () => {
+    if (busy) return;
+    setBusy(true);
+    const result = await startLabOrderForUi({ orderId: order.id });
+    setBusy(false);
+
+    if (!result.ok) {
+      pushToast({ title: "Could not start processing", description: result.error, variant: "danger" });
+      return;
+    }
+
+    logActivity({
+      action: "Started lab processing",
+      category: "lab",
+      details: `${order.number} - ${order.patientName}`,
+    });
+    pushToast({ title: "Processing started", description: order.number, variant: "success" });
+    onChanged();
+  };
+
+  const handleCancel = async () => {
+    if (busy || cancelReason.trim().length < 3) return;
+    setBusy(true);
+    const result = await cancelLabOrderForUi({ orderId: order.id, reason: cancelReason });
+    setBusy(false);
+
+    if (!result.ok) {
+      pushToast({ title: "Could not cancel the order", description: result.error, variant: "danger" });
+      return;
+    }
+
+    logActivity({
+      action: "Cancelled lab order",
+      category: "lab",
+      details: `${order.number} - ${cancelReason.trim()}`,
+    });
+    pushToast({ title: "Lab order cancelled", description: order.number, variant: "success" });
+    setCancelOpen(false);
+    setCancelReason("");
     onChanged();
   };
 
@@ -726,12 +790,12 @@ function LabOrderDetail({
           </div>
         )}
 
-        <div className="grid grid-cols-3 gap-2">
+        <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
           <Button
             variant="outline"
             size="sm"
             className="h-10"
-            disabled={!canUpdate || order.status !== "pending" || busy}
+            disabled={!canStart || order.status !== "pending" || busy}
             onClick={() => void handleCollect()}
           >
             Collect Sample
@@ -740,7 +804,17 @@ function LabOrderDetail({
             variant="outline"
             size="sm"
             className="h-10"
-            disabled={!canCreate || busy || (order.status !== "sample-collected" && order.status !== "in-progress")}
+            disabled={!canStart || order.status !== "sample-collected" || busy}
+            onClick={() => void handleStart()}
+          >
+            <Play className="h-4 w-4 mr-1.5" />
+            Start Processing
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            className="h-10"
+            disabled={!canUpdate || busy || (order.status !== "sample-collected" && order.status !== "in-progress")}
             onClick={() => openModal("viewLabResult", { order, canCreate, canVerify })}
           >
             Enter Result
@@ -758,6 +832,62 @@ function LabOrderDetail({
             Verify
           </Button>
         </div>
+
+        {canCancel &&
+          !order.resultReady &&
+          (order.status === "pending" ||
+            order.status === "sample-collected" ||
+            order.status === "in-progress") && (
+            <div className="rounded-lg border border-rose-200 bg-rose-50/50 p-3">
+              {cancelOpen ? (
+                <div className="space-y-2">
+                  <p className="text-xs text-rose-800">
+                    Cancel this order and its outstanding tests? This cannot be undone.
+                  </p>
+                  <Input
+                    value={cancelReason}
+                    onChange={(event) => setCancelReason(event.target.value)}
+                    placeholder="Cancellation reason"
+                    className="h-8 bg-white text-xs"
+                    maxLength={300}
+                  />
+                  <div className="flex justify-end gap-2">
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="h-7 text-xs"
+                      onClick={() => {
+                        setCancelOpen(false);
+                        setCancelReason("");
+                      }}
+                    >
+                      Keep order
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="destructive"
+                      className="h-7 text-xs"
+                      disabled={busy || cancelReason.trim().length < 3}
+                      onClick={() => void handleCancel()}
+                    >
+                      Confirm cancellation
+                    </Button>
+                  </div>
+                </div>
+              ) : (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="h-8 text-xs text-rose-700 border-rose-200 hover:bg-rose-50"
+                  disabled={busy}
+                  onClick={() => setCancelOpen(true)}
+                >
+                  <Ban className="h-3.5 w-3.5 mr-1.5" />
+                  Cancel order
+                </Button>
+              )}
+            </div>
+          )}
 
         {collectOverride && (
           <div className="p-3 rounded-lg border border-amber-200 bg-amber-50 space-y-2">
