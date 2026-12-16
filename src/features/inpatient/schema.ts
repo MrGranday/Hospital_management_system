@@ -15,7 +15,6 @@ export const ARRIVAL_MODE_VALUES = [
   "other",
 ] as const;
 export const EMERGENCY_DISPOSITION_VALUES = [
-  "admitted",
   "discharged",
   "referred",
   "died",

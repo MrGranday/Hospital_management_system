@@ -88,6 +88,17 @@ describe("inpatient schemas", () => {
     expect(parsed.heartRate).toBeUndefined();
   });
 
+  it("rejects closing emergency cases as admitted without the admission workflow", () => {
+    const parsed = emergencyDisposeSchema.safeParse({
+      caseId: patientId,
+      version: 1,
+      status: "admitted",
+      outcomeNotes: "Ward admission bypass",
+    });
+
+    expect(parsed.success).toBe(false);
+  });
+
   it("requires an outcome note on disposition", () => {
     const parsed = emergencyDisposeSchema.safeParse({
       caseId: patientId,
