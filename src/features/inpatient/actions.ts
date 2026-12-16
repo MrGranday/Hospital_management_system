@@ -682,25 +682,13 @@ export async function completeNursingTaskAction(input: unknown): Promise<ActionR
   }
 
   const supabase = await createSupabaseServerClient();
-  const { data, error } = await supabase
-    .from("nursing_tasks")
-    .update({
-      status: "completed",
-      completed_by: actor.userId,
-      completed_at: new Date().toISOString(),
-    })
-    .eq("id", parsed.data.taskId)
-    .eq("hospital_id", actor.hospitalId)
-    .eq("version", parsed.data.version)
-    .select("id")
-    .maybeSingle();
+  const { error } = await supabase.rpc("complete_nursing_task", {
+    p_task_id: parsed.data.taskId,
+    p_version: parsed.data.version,
+  });
 
-  if (error) return { ok: false, error: "Could not complete the task. Try again." };
-  if (!data) {
-    return {
-      ok: false,
-      error: "This task was updated by someone else. Reload and try again.",
-    };
+  if (error) {
+    return { ok: false, error: error.message || "Could not complete the task. Try again." };
   }
 
   revalidateInpatient();

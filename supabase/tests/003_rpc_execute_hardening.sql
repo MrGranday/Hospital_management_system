@@ -6,7 +6,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
 
-select plan(5);
+select plan(6);
 
 select is_empty(
   $$
@@ -23,7 +23,6 @@ select is_empty(
         'calculate_lab_auto_flag',
         'check_billing_clearance_for_discharge',
         'check_expiring_items',
-        'complete_nursing_task',
         'create_credit_note',
         'create_mar_from_dispensed_prescription',
         'create_notification',
@@ -107,6 +106,20 @@ select ok(
     'execute'
   ),
   'the lab cancel transition RPC is authenticated-only'
+);
+
+select ok(
+  not has_function_privilege(
+    'anon',
+    'public.complete_nursing_task(uuid, integer)'::regprocedure,
+    'execute'
+  )
+  and has_function_privilege(
+    'authenticated',
+    'public.complete_nursing_task(uuid, integer)'::regprocedure,
+    'execute'
+  ),
+  'the nursing task transition RPC is authenticated-only'
 );
 
 select * from finish();
