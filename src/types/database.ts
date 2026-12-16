@@ -705,14 +705,14 @@ isOneToOne: false
                   Relationships: []
                 },"radiology_attachments": {
                   Row: {
-                    "created_at": string,"created_by": string | null,"deleted_at": string | null,"file_name": string,"hospital_id": string,"id": string,"mime_type": string,"order_id": string,"size_bytes": number,"storage_path": string,"updated_at": string,"updated_by": string | null,"uploaded_by": string | null,"version": number
+                    "attachment_type": string,"created_at": string,"deleted_at": string | null,"file_name": string,"file_path": string,"file_size": number | null,"hospital_id": string,"id": string,"mime_type": string | null,"order_id": string,"radiology_report_id": string | null,"updated_at": string,"uploaded_by": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"file_name": string,"hospital_id": string,"id"?: string,"mime_type": string,"order_id": string,"size_bytes": number,"storage_path": string,"updated_at"?: string,"updated_by"?: string | null,"uploaded_by"?: string | null,"version"?: number
+                    "attachment_type": string,"created_at"?: string,"deleted_at"?: string | null,"file_name": string,"file_path": string,"file_size"?: number | null,"hospital_id": string,"id"?: string,"mime_type"?: string | null,"order_id": string,"radiology_report_id"?: string | null,"updated_at"?: string,"uploaded_by": string
                   }
                   Update: {
-                    "created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"file_name"?: string,"hospital_id"?: string,"id"?: string,"mime_type"?: string,"order_id"?: string,"size_bytes"?: number,"storage_path"?: string,"updated_at"?: string,"updated_by"?: string | null,"uploaded_by"?: string | null,"version"?: number
+                    "attachment_type"?: string,"created_at"?: string,"deleted_at"?: string | null,"file_name"?: string,"file_path"?: string,"file_size"?: number | null,"hospital_id"?: string,"id"?: string,"mime_type"?: string | null,"order_id"?: string,"radiology_report_id"?: string | null,"updated_at"?: string,"uploaded_by"?: string
                   }
                   Relationships: []
                 },"radiology_reports": {

@@ -37,6 +37,7 @@ import {
   createImagingExamAction,
   createRadiologyOrderAction,
   deleteRadiologyAttachmentAction,
+  getRadiologyAttachmentUrlAction,
   getRadiologySnapshotAction,
   listImagingExamsAction,
   listRadiologyAttachmentsAction,
@@ -789,6 +790,7 @@ function RadiologyReportDialog({
   const [pending, setPending] = useState(false);
   const [attachments, setAttachments] = useState<RadiologyAttachmentUi[]>([]);
   const [uploading, setUploading] = useState(false);
+  const [viewingId, setViewingId] = useState<string | null>(null);
   const [attachmentError, setAttachmentError] = useState("");
 
   const isFinalized = Boolean(order.reportFinalizedAt);
@@ -894,6 +896,31 @@ function RadiologyReportDialog({
     setAttachments((prev) => prev.filter((entry) => entry.id !== attachmentId));
   };
 
+  const viewAttachment = async (attachmentId: string) => {
+    if (viewingId) return;
+    setViewingId(attachmentId);
+    setAttachmentError("");
+    const viewer = window.open("", "_blank");
+    if (viewer) {
+      viewer.opener = null;
+    }
+
+    const result = await getRadiologyAttachmentUrlAction(attachmentId);
+    setViewingId(null);
+
+    if (!result.ok) {
+      viewer?.close();
+      setAttachmentError(result.error);
+      return;
+    }
+
+    if (viewer) {
+      viewer.location.href = result.url;
+    } else {
+      window.open(result.url, "_blank", "noopener,noreferrer");
+    }
+  };
+
   return (
     <Dialog open={!!order} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
@@ -965,11 +992,23 @@ function RadiologyReportDialog({
                     <p className="text-xs font-medium truncate">{attachment.fileName}</p>
                     <p className="text-[10px] text-muted-foreground">{Math.round(attachment.sizeBytes / 1024)} KB</p>
                   </div>
-                  {canUpload && (
-                    <Button size="sm" variant="ghost" className="h-6 px-2 text-[11px] text-rose-600" onClick={() => void removeAttachment(attachment.id)}>
-                      Remove
+                  <div className="flex items-center gap-1">
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      className="h-6 px-2 text-[11px] text-brand-700"
+                      disabled={viewingId === attachment.id}
+                      onClick={() => void viewAttachment(attachment.id)}
+                    >
+                      <Eye className="h-3 w-3 mr-1" />
+                      {viewingId === attachment.id ? "Opening..." : "View"}
                     </Button>
-                  )}
+                    {canUpload && (
+                      <Button size="sm" variant="ghost" className="h-6 px-2 text-[11px] text-rose-600" onClick={() => void removeAttachment(attachment.id)}>
+                        Remove
+                      </Button>
+                    )}
+                  </div>
                 </div>
               ))}
               {attachments.length === 0 && <p className="text-[11px] text-muted-foreground">No files attached.</p>}

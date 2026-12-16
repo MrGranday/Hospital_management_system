@@ -18,6 +18,10 @@ import type {
   RadiologySnapshotResult,
   RadiologyStatus,
 } from "@/features/radiology/radiology-types";
+import {
+  radiologyAttachmentInfo,
+  safeRadiologyFileName,
+} from "@/lib/radiology/attachments";
 import { hasPermission, requirePermission } from "@/server/auth/require-permission";
 import { createSupabaseServerClient } from "@/server/supabase/server";
 
@@ -397,18 +401,6 @@ export async function updateRadiologyOrderAction(input: unknown): Promise<Action
   }
 }
 
-const ATTACHMENT_TYPES: Record<string, string> = {
-  "application/pdf": "pdf",
-  "image/jpeg": "jpg",
-  "image/png": "png",
-  "image/webp": "webp",
-};
-
-function safeFileName(name: string): string {
-  const cleaned = name.replace(/[\\/\u0000-\u001f]/g, " ").trim().slice(0, 160);
-  return cleaned || "attachment";
-}
-
 export async function uploadRadiologyAttachmentAction(
   formData: FormData,
 ): Promise<ActionResult> {
@@ -422,7 +414,8 @@ export async function uploadRadiologyAttachmentAction(
     const file = formData.get("file");
     if (!orderId) return { ok: false, error: "Unknown imaging order." };
     if (!(file instanceof File)) return { ok: false, error: "Choose a file to upload." };
-    if (!ATTACHMENT_TYPES[file.type]) {
+    const attachmentInfo = radiologyAttachmentInfo(file.type);
+    if (!attachmentInfo) {
       return { ok: false, error: "Use a PDF, JPG, PNG or WebP file." };
     }
     if (file.size <= 0 || file.size > 10 * 1024 * 1024) {
@@ -441,7 +434,7 @@ export async function uploadRadiologyAttachmentAction(
 
     if (!order) return { ok: false, error: "Unknown imaging order." };
 
-    const storagePath = `${context.hospitalId}/radiology/${orderId}/${crypto.randomUUID()}.${ATTACHMENT_TYPES[file.type]}`;
+    const storagePath = `${context.hospitalId}/radiology/${orderId}/${crypto.randomUUID()}.${attachmentInfo.extension}`;
     const { error: uploadError } = await supabase.storage
       .from("radiology-attachments")
       .upload(storagePath, file, { contentType: file.type, upsert: false });
@@ -451,10 +444,11 @@ export async function uploadRadiologyAttachmentAction(
     const { error: insertError } = await supabase.from("radiology_attachments").insert({
       hospital_id: context.hospitalId,
       order_id: orderId,
-      file_name: safeFileName(file.name),
+      file_name: safeRadiologyFileName(file.name),
+      file_path: storagePath,
+      file_size: file.size,
       mime_type: file.type,
-      size_bytes: file.size,
-      storage_path: storagePath,
+      attachment_type: attachmentInfo.kind,
       uploaded_by: context.userId,
     });
 
@@ -482,7 +476,7 @@ export async function listRadiologyAttachmentsAction(
     const supabase = await createSupabaseServerClient();
     const { data, error } = await supabase
       .from("radiology_attachments")
-      .select("id, file_name, mime_type, size_bytes, created_at")
+      .select("id, file_name, mime_type, file_size, created_at")
       .eq("order_id", orderId)
       .eq("hospital_id", context.hospitalId)
       .is("deleted_at", null)
@@ -495,11 +489,45 @@ export async function listRadiologyAttachmentsAction(
       attachments: (data ?? []).map((row) => ({
         id: row.id,
         fileName: row.file_name,
-        mimeType: row.mime_type,
-        sizeBytes: row.size_bytes,
+        mimeType: row.mime_type ?? "application/octet-stream",
+        sizeBytes: row.file_size ?? 0,
         createdAt: row.created_at,
       })),
     };
+  } catch {
+    return { ok: false, error: NOT_AUTHORIZED };
+  }
+}
+
+export async function getRadiologyAttachmentUrlAction(
+  attachmentId: string,
+): Promise<{ ok: true; url: string } | { ok: false; error: string }> {
+  try {
+    const context = await requirePermission("radiology:order:read");
+    if (!context.hospitalId) {
+      return { ok: false, error: "No hospital is associated with this account." };
+    }
+
+    const supabase = await createSupabaseServerClient();
+    const { data: attachment } = await supabase
+      .from("radiology_attachments")
+      .select("file_path")
+      .eq("id", attachmentId)
+      .eq("hospital_id", context.hospitalId)
+      .is("deleted_at", null)
+      .maybeSingle();
+
+    if (!attachment) return { ok: false, error: "Unknown attachment." };
+
+    const { data, error } = await supabase.storage
+      .from("radiology-attachments")
+      .createSignedUrl(attachment.file_path, 120);
+
+    if (error || !data?.signedUrl) {
+      return { ok: false, error: "Could not open the attachment. Try again." };
+    }
+
+    return { ok: true, url: data.signedUrl };
   } catch {
     return { ok: false, error: NOT_AUTHORIZED };
   }
@@ -515,9 +543,10 @@ export async function deleteRadiologyAttachmentAction(attachmentId: string): Pro
     const supabase = await createSupabaseServerClient();
     const { data: attachment } = await supabase
       .from("radiology_attachments")
-      .select("id, storage_path")
+      .select("id, file_path")
       .eq("id", attachmentId)
       .eq("hospital_id", context.hospitalId)
+      .is("deleted_at", null)
       .maybeSingle();
 
     if (!attachment) return { ok: false, error: "Unknown attachment." };
@@ -530,7 +559,7 @@ export async function deleteRadiologyAttachmentAction(attachmentId: string): Pro
       return { ok: false, error: "Could not delete the attachment. Try again." };
     }
 
-    await supabase.storage.from("radiology-attachments").remove([attachment.storage_path]);
+    await supabase.storage.from("radiology-attachments").remove([attachment.file_path]);
     revalidateRadiology();
     return { ok: true };
   } catch {
