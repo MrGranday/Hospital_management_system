@@ -297,7 +297,7 @@ Each row: blueprint gap → status → target phase → acceptance.
 | P2-4 | OPD lab `visitId` (§24.5.4) | implemented, live-DB verification pending | 2 (first slice) | order linked to visit |
 | P2-5 | Hardcoded currency / insurance (§4/§18) | defect | 2 (first slice) | tenant currency everywhere |
 | P3-1 | Inventory search/filter/batches (§14, §24.5.8) | verify | 3 | searchable, batch/expiry, movements |
-| P3-2 | Purchasing approval + dead surfaces (§14.2, §24.5.1/2) | partial | 3 | one surface; `po.approve` enforced |
+| P3-2 | Purchasing approval + dead surfaces (§14.2, §24.5.1/2) | implemented, live-DB verification pending | 3 | one inventory surface; canonical purchasing RPC guards |
 | P4-1 | Emergency→IPD admission linkage (§16.1, §24.4.4) | partial | 4 | one admission record |
 | P4-2 | Nursing state enforcement (§16.3, §24.6.4) | verify | 4 | server rejects invalid transitions |
 | P5-1 | Finance/invoice decoupling (§13.6, §24.5.9) | verify | 5 | finance read without billing UI perm |
@@ -527,6 +527,16 @@ prescriptions. Bundle the mock cleanup (§9) here as a gate: no production-facin
 4. [x] Add View and Remove controls to the report dialog attachment list; Remove stays gated on
    `radiology:attachment:upload`.
 5. [ ] Verify the migration, storage policies, signed URLs and attachment audit events against
+   a live database.
+
+**Eleventh implementation slice - purchasing approval and dead surface removal:**
+1. [x] Replace the workflow RPC permission checks with canonical purchasing keys
+   (`inventory:po:create`, `inventory:po:approve`, `inventory:po:cancel`,
+   `inventory:grn:create`, `inventory:return:create`, `inventory:return:approve`) so
+   canonical-only roles can create, approve, cancel, receive and return stock.
+2. [x] Remove the dead server-rendered purchasing feature/actions and redirect `/purchasing`
+   routes to the inventory SPA (`/app/purchases`, `/app/suppliers`).
+3. [ ] Verify the canonical RPC guards, self-approval rejection and stock/ledger effects against
    a live database.
 
 ### Phase 3 — Inventory & procurement (§25 Phase 3; §14)
