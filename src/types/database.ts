@@ -2296,6 +2296,9 @@ isOneToOne: false
         isOneToOne: true
         isSetofReturn: false
       } },
+"complete_nursing_task":
+{ Args: { "p_task_id": string,"p_version": number }; Returns: undefined
+                           },
 "complete_purchase_return":
 { Args: { "p_purchase_return_id": string }; Returns: undefined
                            },

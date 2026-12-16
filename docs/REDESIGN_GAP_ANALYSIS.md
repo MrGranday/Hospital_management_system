@@ -299,7 +299,7 @@ Each row: blueprint gap → status → target phase → acceptance.
 | P3-1 | Inventory search/filter/batches (§14, §24.5.8) | verify | 3 | searchable, batch/expiry, movements |
 | P3-2 | Purchasing approval + dead surfaces (§14.2, §24.5.1/2) | implemented, live-DB verification pending | 3 | one inventory surface; canonical purchasing RPC guards |
 | P4-1 | Emergency→IPD admission linkage (§16.1, §24.4.4) | partial | 4 | one admission record |
-| P4-2 | Nursing state enforcement (§16.3, §24.6.4) | verify | 4 | server rejects invalid transitions |
+| P4-2 | Nursing state enforcement (§16.3, §24.6.4) | implemented, live-DB verification pending | 4 | server rejects invalid transitions |
 | P5-1 | Finance/invoice decoupling (§13.6, §24.5.9) | verify | 5 | finance read without billing UI perm |
 | P5-2 | EMR diagnosis/problem/allergy CRUD (§9.3, §24.5.6) | partial | 5 | full CRUD + signed-note rules |
 | P5-3 | Confidential notes (§9.3, §24.5.7) | verify | 5 | separate access control |
@@ -538,6 +538,15 @@ prescriptions. Bundle the mock cleanup (§9) here as a gate: no production-facin
    routes to the inventory SPA (`/app/purchases`, `/app/suppliers`).
 3. [ ] Verify the canonical RPC guards, self-approval rejection and stock/ledger effects against
    a live database.
+
+**Twelfth implementation slice - nursing task transition enforcement:**
+1. [x] Replace direct nursing task completion updates with a server RPC that derives hospital and
+   user identity, checks `inpatient:task:complete`, requires a pending task and optimistic
+   version match, and only then records completion.
+2. [x] Drop the unused legacy definer overload, remove direct client update RLS/grant access, and
+   update the RPC execute-hardening pgTAP assertions.
+3. [ ] Verify invalid/repeated completion transitions, version conflicts and tenant isolation
+   against a live database.
 
 ### Phase 3 — Inventory & procurement (§25 Phase 3; §14)
 Searchable catalogue, batches/expiry, movements, pharmacy reconciliation, PO lifecycle,
