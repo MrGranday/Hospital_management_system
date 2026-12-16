@@ -300,7 +300,7 @@ Each row: blueprint gap → status → target phase → acceptance.
 | P3-2 | Purchasing approval + dead surfaces (§14.2, §24.5.1/2) | implemented, live-DB verification pending | 3 | one inventory surface; canonical purchasing RPC guards |
 | P4-1 | Emergency→IPD admission linkage (§16.1, §24.4.4) | implemented, live-DB verification pending | 4 | one admission record |
 | P4-2 | Nursing state enforcement (§16.3, §24.6.4) | implemented, live-DB verification pending | 4 | server rejects invalid transitions |
-| P5-1 | Finance/invoice decoupling (§13.6, §24.5.9) | verify | 5 | finance read without billing UI perm |
+| P5-1 | Finance/invoice decoupling (§13.6, §24.5.9) | implemented, live-DB verification pending | 5 | finance read without billing UI perm |
 | P5-2 | EMR diagnosis/problem/allergy CRUD (§9.3, §24.5.6) | partial | 5 | full CRUD + signed-note rules |
 | P5-3 | Confidential notes (§9.3, §24.5.7) | verify | 5 | separate access control |
 | P5-4 | Accounting honesty (§13.6) | non-goal until scoped | 5 | no "full accounting" claims |
@@ -555,6 +555,13 @@ prescriptions. Bundle the mock cleanup (§9) here as a gate: no production-facin
    the admission RPC, or reopen closed cases; add a schema regression test.
 3. [ ] Verify admission creation, bed occupancy, emergency status update, duplicate-admission
    rejection and tenant isolation against a live database.
+
+**Fourteenth implementation slice - finance canonical read access:**
+1. [x] Switch invoice list/detail and payment/receipt/credit-note RLS reads from legacy
+   `billing:read` to canonical `finance:invoice:read`; the bridge still admits legacy holders.
+2. [x] Allow finance dashboard, expense and report readers to load the expense dataset, and
+   align the Finance navigation gate with the dashboard snapshot permission.
+3. [ ] Verify canonical-only finance roles and legacy billing roles against a live database.
 
 ### Phase 3 — Inventory & procurement (§25 Phase 3; §14)
 Searchable catalogue, batches/expiry, movements, pharmacy reconciliation, PO lifecycle,

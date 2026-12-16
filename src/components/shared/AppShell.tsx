@@ -199,7 +199,7 @@ const NAV_GROUPS: NavGroup[] = [
         key: "finance",
         label: "Finance",
         icon: Wallet,
-        permission: "finance:report:read",
+        permission: "finance:dashboard:read",
         requiredModule: "finance",
       },
       {
