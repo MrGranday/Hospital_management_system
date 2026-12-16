@@ -308,7 +308,7 @@ Each row: blueprint gap → status → target phase → acceptance.
 | P6-2 | Appointment week view/day summary (§7, §24.5.3) | implemented | 6 | correct day scope |
 | P6-3 | Dashboard charts real data (§21, §24.6.9) | verify | 6 | charts react to real data |
 | P6-4 | Labs in_progress/cancelled UI (§24.6.2) | implemented, live-DB verification pending | 6 | all valid transitions reachable |
-| P6-5 | Radiology print/attachments (§11, §24.6.3) | partial | 6 | real report output, no fake toast |
+| P6-5 | Radiology print/attachments (§11, §24.6.3) | implemented, live-DB verification pending | 6 | real report output and securely viewable attachments |
 
 Unregistered-but-routed workspaces `emergency`/`nursing` and the `inpatient` vs `ipd` naming
 drift are tracked under Phase 1.8/Phase 4, not as separate work.
@@ -515,6 +515,19 @@ prescriptions. Bundle the mock cleanup (§9) here as a gate: no production-facin
 3. [x] Extract and test the week-boundary helpers, including Sunday and year-boundary cases.
 4. [x] Keep the hover detail card in the day view so appointments still expand with doctor,
    time and next-step context.
+
+**Tenth implementation slice - radiology attachments repair:**
+1. [x] Align upload/list/delete actions and generated types with the phase D4 table schema
+   (`file_path`, `file_size`, `mime_type`, `attachment_type`) and extract tested MIME/filename
+   helpers.
+2. [x] Add a migration restoring the audit trigger, tenant-scoped permission RLS policies,
+   explicit column grants and canonical `radiology:*` storage policies after the table rebuild.
+3. [x] Add a server action that checks read permission and tenant ownership, then returns a
+   short-lived signed URL for an attachment.
+4. [x] Add View and Remove controls to the report dialog attachment list; Remove stays gated on
+   `radiology:attachment:upload`.
+5. [ ] Verify the migration, storage policies, signed URLs and attachment audit events against
+   a live database.
 
 ### Phase 3 — Inventory & procurement (§25 Phase 3; §14)
 Searchable catalogue, batches/expiry, movements, pharmacy reconciliation, PO lifecycle,
