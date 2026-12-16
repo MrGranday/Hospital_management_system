@@ -298,7 +298,7 @@ Each row: blueprint gap → status → target phase → acceptance.
 | P2-5 | Hardcoded currency / insurance (§4/§18) | defect | 2 (first slice) | tenant currency everywhere |
 | P3-1 | Inventory search/filter/batches (§14, §24.5.8) | verify | 3 | searchable, batch/expiry, movements |
 | P3-2 | Purchasing approval + dead surfaces (§14.2, §24.5.1/2) | implemented, live-DB verification pending | 3 | one inventory surface; canonical purchasing RPC guards |
-| P4-1 | Emergency→IPD admission linkage (§16.1, §24.4.4) | partial | 4 | one admission record |
+| P4-1 | Emergency→IPD admission linkage (§16.1, §24.4.4) | implemented, live-DB verification pending | 4 | one admission record |
 | P4-2 | Nursing state enforcement (§16.3, §24.6.4) | implemented, live-DB verification pending | 4 | server rejects invalid transitions |
 | P5-1 | Finance/invoice decoupling (§13.6, §24.5.9) | verify | 5 | finance read without billing UI perm |
 | P5-2 | EMR diagnosis/problem/allergy CRUD (§9.3, §24.5.6) | partial | 5 | full CRUD + signed-note rules |
@@ -547,6 +547,14 @@ prescriptions. Bundle the mock cleanup (§9) here as a gate: no production-facin
    update the RPC execute-hardening pgTAP assertions.
 3. [ ] Verify invalid/repeated completion transitions, version conflicts and tenant isolation
    against a live database.
+
+**Thirteenth implementation slice - emergency-to-IPD admission linkage:**
+1. [x] Close the server-action bypass that allowed emergency disposition to set `admitted`
+   without creating the linked admission; only the atomic admission workflow can admit.
+2. [x] Tighten emergency case insert/update RLS so clients cannot insert admitted cases, bypass
+   the admission RPC, or reopen closed cases; add a schema regression test.
+3. [ ] Verify admission creation, bed occupancy, emergency status update, duplicate-admission
+   rejection and tenant isolation against a live database.
 
 ### Phase 3 — Inventory & procurement (§25 Phase 3; §14)
 Searchable catalogue, batches/expiry, movements, pharmacy reconciliation, PO lifecycle,
