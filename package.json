@@ -15,7 +15,8 @@
     "test:smoke": "playwright test e2e/smoke",
     "test:regression": "vitest run",
     "db:test": "supabase test db",
-    "db:generate": "supabase gen types typescript --local > src/types/database.ts"
+    "db:generate": "supabase gen types typescript --local > src/types/database.ts",
+    "seed": "node scripts/seed.mjs"
   },
   "dependencies": {
     "@radix-ui/react-alert-dialog": "^1.1.14",

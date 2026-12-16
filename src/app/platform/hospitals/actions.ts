@@ -21,19 +21,6 @@ import {
 
 const NOT_AUTHORIZED = "You do not have permission to manage hospitals.";
 
-const moduleListSchema = z.array(z.string()).max(50);
-
-function parseModules(value: FormDataEntryValue | null): string[] {
-  if (typeof value !== "string" || value.trim() === "") return [];
-  try {
-    const parsed: unknown = JSON.parse(value);
-    const result = moduleListSchema.safeParse(parsed);
-    return result.success ? result.data : [];
-  } catch {
-    return [];
-  }
-}
-
 export type CreateHospitalState =
   | { error: string }
   | {
@@ -55,15 +42,13 @@ export async function createHospitalAction(
 
   const parsed = hospitalCreateSchema.safeParse({
     code: formData.get("code"),
-    name: formData.get("name"),
-    country: formData.get("country"),
-    timezone: formData.get("timezone"),
-    currency: formData.get("currency"),
-    taxRate: formData.get("taxRate"),
-    address: formData.get("address"),
-    phone: formData.get("phone"),
-    logoPath: formData.get("logoPath"),
-    modules: parseModules(formData.get("modules")),
+    nameEn: formData.get("nameEn"),
+    nameLocal: formData.get("nameLocal") ?? "",
+    address: formData.get("address") ?? "",
+    phones: formData.get("phones") ?? "",
+    hasIpd: formData.get("hasIpd") === "true",
+    timezone: formData.get("timezone") || "Asia/Kabul",
+    currency: formData.get("currency") || "AFN",
     adminUsername: formData.get("adminUsername"),
     adminFullName: formData.get("adminFullName"),
   });
@@ -95,13 +80,13 @@ export async function updateHospitalAction(formData: FormData): Promise<void> {
 
   const parsed = hospitalUpdateSchema.safeParse({
     hospitalId: formData.get("hospitalId"),
-    name: formData.get("name"),
-    country: formData.get("country"),
-    timezone: formData.get("timezone"),
-    currency: formData.get("currency"),
-    taxRate: formData.get("taxRate"),
+    nameEn: formData.get("nameEn"),
+    nameLocal: formData.get("nameLocal") ?? "",
     address: formData.get("address") ?? "",
-    phone: formData.get("phone") ?? "",
+    phones: formData.get("phones") ?? "",
+    hasIpd: formData.get("hasIpd") === "true",
+    timezone: formData.get("timezone") || "Asia/Kabul",
+    currency: formData.get("currency") || "AFN",
   });
 
   if (!parsed.success) {
@@ -141,14 +126,6 @@ export async function setHospitalStatusAction(formData: FormData): Promise<void>
   });
 
   if (!parsed.success) {
-    const hospitalId = z.string().uuid().safeParse(formData.get("hospitalId"));
-    if (hospitalId.success) {
-      redirect(
-        `/platform/hospitals/${hospitalId.data}?error=${encodeURIComponent(
-          parsed.error.issues[0]?.message ?? "Invalid status change.",
-        )}`,
-      );
-    }
     redirect("/platform/hospitals");
   }
 
@@ -184,24 +161,16 @@ export async function resetAdminPasswordAction(
   if (!context) return { error: NOT_AUTHORIZED };
 
   const hospitalId = z.string().uuid().safeParse(formData.get("hospitalId"));
-  if (!hospitalId.success) return { error: "Unknown hospital." };
+  const userId = z.string().uuid().safeParse(formData.get("userId"));
+  if (!hospitalId.success || !userId.success) {
+    return { error: "Invalid hospital or administrator." };
+  }
 
-  const userIdValue = formData.get("userId");
-  const userId =
-    typeof userIdValue === "string" && userIdValue.length > 0
-      ? z.string().uuid().safeParse(userIdValue)
-      : null;
-  if (userId && !userId.success) return { error: "Unknown administrator." };
-
-  const result = await resetHospitalAdminPassword(
-    hospitalId.data,
-    userId?.success ? userId.data : undefined,
-  );
+  const result = await resetHospitalAdminPassword(hospitalId.data, userId.data);
   if (!result.ok) return { error: result.error };
 
   revalidatePath(`/platform/hospitals/${hospitalId.data}`);
   revalidatePath("/platform/audit");
-
   return { reset: { username: result.username, tempPassword: result.tempPassword } };
 }
 
@@ -228,12 +197,15 @@ export async function createHospitalAdminAction(
     return { error: parsed.error.issues[0]?.message ?? "Check the administrator details." };
   }
 
-  const result = await createHospitalAdmin(hospitalId.data, parsed.data);
+  const result = await createHospitalAdmin(
+    hospitalId.data,
+    parsed.data.username,
+    parsed.data.fullName,
+  );
   if (!result.ok) return { error: result.error };
 
   revalidatePath(`/platform/hospitals/${hospitalId.data}`);
   revalidatePath("/platform");
   revalidatePath("/platform/audit");
-
   return { created: { username: result.username, tempPassword: result.tempPassword } };
 }

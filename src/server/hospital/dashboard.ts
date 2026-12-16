@@ -1,0 +1,114 @@
+import "server-only";
+
+import { getAuthContext } from "@/server/auth/session";
+import { createSupabaseServerClient } from "@/server/supabase/server";
+
+export type RoleDashboardData = {
+  role: string;
+  hospitalName: string;
+  hasIpd: boolean;
+  todayPatientsCount: number;
+  todayIncomeMinor: number;
+  occupiedBedsCount: number;
+  totalBedsCount: number;
+  outstandingMinor: number;
+  unpaidBillsCount: number;
+  pendingLabCount: number;
+  pendingRxCount: number;
+  myQueueCount: number;
+};
+
+export async function getRoleDashboardData(): Promise<RoleDashboardData> {
+  const ctx = await getAuthContext();
+  if (!ctx || !ctx.hospitalId) {
+    return {
+      role: ctx?.role ?? "",
+      hospitalName: "Clinic",
+      hasIpd: false,
+      todayPatientsCount: 0,
+      todayIncomeMinor: 0,
+      occupiedBedsCount: 0,
+      totalBedsCount: 0,
+      outstandingMinor: 0,
+      unpaidBillsCount: 0,
+      pendingLabCount: 0,
+      pendingRxCount: 0,
+      myQueueCount: 0,
+    };
+  }
+
+  const supabase = await createSupabaseServerClient();
+  const today = new Date().toISOString().slice(0, 10);
+  const todayStart = `${today}T00:00:00.000Z`;
+
+  const [
+    { data: hospital },
+    { count: todayVisits },
+    { data: todayPayments },
+    { data: beds },
+    { data: openInvoices },
+    { count: pendingLab },
+    { count: pendingRx },
+    { count: myAppts },
+  ] = await Promise.all([
+    supabase.from("hospitals").select("name_en, has_ipd").eq("id", ctx.hospitalId).single(),
+    supabase
+      .from("visits")
+      .select("id", { count: "exact", head: true })
+      .eq("hospital_id", ctx.hospitalId)
+      .gte("opened_at", todayStart),
+    supabase
+      .from("payments")
+      .select("amount_minor")
+      .eq("hospital_id", ctx.hospitalId)
+      .gte("paid_at", todayStart),
+    ctx.hasIpd
+      ? supabase.from("beds").select("status").eq("hospital_id", ctx.hospitalId)
+      : Promise.resolve({ data: [] as Array<{ status: string }> }),
+    supabase
+      .from("invoices")
+      .select("total_minor, discount_minor, paid_minor, status")
+      .eq("hospital_id", ctx.hospitalId)
+      .in("status", ["unpaid", "partial"]),
+    supabase
+      .from("lab_orders")
+      .select("id", { count: "exact", head: true })
+      .eq("hospital_id", ctx.hospitalId)
+      .in("status", ["new", "waiting_payment", "in_progress"]),
+    supabase
+      .from("prescriptions")
+      .select("id", { count: "exact", head: true })
+      .eq("hospital_id", ctx.hospitalId)
+      .in("status", ["new", "waiting_payment", "ready"]),
+    ctx.role === "doctor"
+      ? supabase
+          .from("appointments")
+          .select("id", { count: "exact", head: true })
+          .eq("hospital_id", ctx.hospitalId)
+          .eq("doctor_id", ctx.userId)
+          .in("status", ["present", "in_consultation"])
+      : Promise.resolve({ count: 0 }),
+  ]);
+
+  const todayIncomeMinor = (todayPayments ?? []).reduce((s, p) => s + p.amount_minor, 0);
+  const outstandingMinor = (openInvoices ?? []).reduce(
+    (s, i) => s + Math.max(0, i.total_minor - i.discount_minor - i.paid_minor),
+    0,
+  );
+  const occupiedBedsCount = (beds ?? []).filter((b) => b.status === "occupied").length;
+
+  return {
+    role: ctx.role,
+    hospitalName: hospital?.name_en ?? "Clinic",
+    hasIpd: hospital?.has_ipd ?? false,
+    todayPatientsCount: todayVisits ?? 0,
+    todayIncomeMinor,
+    occupiedBedsCount,
+    totalBedsCount: (beds ?? []).length,
+    outstandingMinor,
+    unpaidBillsCount: (openInvoices ?? []).length,
+    pendingLabCount: pendingLab ?? 0,
+    pendingRxCount: pendingRx ?? 0,
+    myQueueCount: myAppts ?? 0,
+  };
+}

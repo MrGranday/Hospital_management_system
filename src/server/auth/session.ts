@@ -10,7 +10,7 @@ export type AuthContext = {
   hospitalId: string | null;
   role: string;
   permissions: readonly string[];
-  modules: readonly string[];
+  hasIpd: boolean;
   mustChangePassword: boolean;
   username: string;
   fullName: string;
@@ -20,7 +20,7 @@ export type AuthContext = {
 type FreshAccess = {
   role: string;
   permissions: string[];
-  modules: string[];
+  hasIpd: boolean;
 };
 
 function readStringArray(value: unknown): string[] {
@@ -35,7 +35,7 @@ function parseFreshAccess(value: unknown): FreshAccess | null {
   return {
     role: record.role,
     permissions: readStringArray(record.permissions),
-    modules: readStringArray(record.modules),
+    hasIpd: record.has_ipd === true,
   };
 }
 
@@ -66,7 +66,7 @@ export const getAuthContext = cache(async (): Promise<AuthContext | null> => {
     hospitalId: claims.hospitalId,
     role: fresh?.role ?? claims.role,
     permissions: fresh?.permissions ?? claims.permissions,
-    modules: fresh?.modules ?? claims.modules,
+    hasIpd: fresh?.hasIpd ?? false,
     mustChangePassword: profile?.must_change_password ?? claims.mustChangePassword,
     username: profile?.username ?? claims.username,
     fullName: profile?.full_name ?? claims.username,

@@ -1,0 +1,83 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { z } from "zod";
+
+import {
+  addPatientAllergy,
+  createLabOrderWithBill,
+  createPrescriptionWithBill,
+  getOpdVisitDetail,
+  saveCheckup,
+} from "@/server/hospital/opd";
+
+export async function loadOpdVisitAction(visitId: string) {
+  return getOpdVisitDetail(visitId);
+}
+
+export async function saveCheckupAction(formData: FormData) {
+  const schema = z.object({
+    visitId: z.string().uuid(),
+    complaint: z.string().trim().max(1000).default(""),
+    history: z.string().trim().max(2000).default(""),
+    examination: z.string().trim().max(1000).default(""),
+    diagnosis: z.string().trim().max(1000).default(""),
+    plan: z.string().trim().max(1000).default(""),
+  });
+  const parsed = schema.safeParse({
+    visitId: formData.get("visitId"),
+    complaint: formData.get("complaint") ?? "",
+    history: formData.get("history") ?? "",
+    examination: formData.get("examination") ?? "",
+    diagnosis: formData.get("diagnosis") ?? "",
+    plan: formData.get("plan") ?? "",
+  });
+  if (!parsed.success) return { ok: false as const, error: "Invalid checkup data." };
+
+  const res = await saveCheckup(parsed.data);
+  if (res.ok) revalidatePath("/app/opd");
+  return res;
+}
+
+export async function addAllergyAction(patientId: string, allergy: string, note = "") {
+  if (!allergy.trim()) return { ok: false as const, error: "Enter allergy name." };
+  const res = await addPatientAllergy({ patientId, allergy: allergy.trim(), note });
+  if (res.ok) revalidatePath("/app/opd");
+  return res;
+}
+
+export async function submitPrescriptionAction(input: {
+  visitId: string;
+  patientId: string;
+  items: Array<{
+    medicineId: string | null;
+    medicineName: string;
+    dose: string;
+    frequency: string;
+    days: number;
+    quantity: number;
+    instruction: string;
+  }>;
+}) {
+  const res = await createPrescriptionWithBill(input);
+  if (res.ok) {
+    revalidatePath("/app/opd");
+    revalidatePath("/app/cashier");
+    revalidatePath("/app/pharmacy");
+  }
+  return res;
+}
+
+export async function submitLabOrderAction(input: {
+  visitId: string;
+  patientId: string;
+  testIds: string[];
+}) {
+  const res = await createLabOrderWithBill(input);
+  if (res.ok) {
+    revalidatePath("/app/opd");
+    revalidatePath("/app/cashier");
+    revalidatePath("/app/lab");
+  }
+  return res;
+}

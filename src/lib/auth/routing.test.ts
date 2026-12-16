@@ -76,10 +76,10 @@ describe("resolveRoute", () => {
       expect(resolveRoute(superAdminClaims, "/login")).toEqual({ type: "redirect", target: "/mfa" });
     });
 
-    it("allows hospital_admin on /mfa and redirects other paths to /mfa", () => {
-      expect(resolveRoute(hospitalAdminClaims, "/mfa")).toEqual({ type: "pass" });
-      expect(resolveRoute(hospitalAdminClaims, "/")).toEqual({ type: "redirect", target: "/mfa" });
-      expect(resolveRoute(hospitalAdminClaims, "/patients")).toEqual({ type: "redirect", target: "/mfa" });
+    it("does not require MFA for hospital_admin", () => {
+      expect(resolveRoute(hospitalAdminClaims, "/mfa")).toEqual({ type: "redirect", target: "/" });
+      expect(resolveRoute(hospitalAdminClaims, "/")).toEqual({ type: "pass" });
+      expect(resolveRoute(hospitalAdminClaims, "/app/settings")).toEqual({ type: "pass" });
     });
   });
 

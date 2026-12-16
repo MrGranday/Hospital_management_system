@@ -1,25 +1,21 @@
 import type { Metadata } from "next";
 
-import { PLATFORM_PRESETS } from "@/lib/platform/presets";
-import { getModules } from "@/modules/registry";
-
-import CreateHospitalWizard, { type WizardModule } from "./create-hospital-wizard";
+import NewHospitalForm from "./new-hospital-form";
 
 export const metadata: Metadata = {
-  title: "Create Hospital",
+  title: "Register Hospital",
 };
 
-export default function CreateHospitalPage() {
-  const modules: WizardModule[] = getModules().map((mod) => ({
-    key: mod.key,
-    name: mod.name,
-    description: mod.description,
-    requires: mod.requires,
-    softRequires: mod.softRequires,
-    sort: mod.sort,
-    isDeferred: mod.isDeferred,
-    isCore: mod.isCore,
-  }));
-
-  return <CreateHospitalWizard modules={modules} presets={PLATFORM_PRESETS} />;
+export default function NewHospitalPage() {
+  return (
+    <div className="mx-auto max-w-2xl space-y-6">
+      <div>
+        <h1 className="text-2xl font-bold tracking-tight">Register Hospital / Clinic</h1>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Creates an isolated tenant with AFN currency and Asia/Kabul timezone defaults.
+        </p>
+      </div>
+      <NewHospitalForm />
+    </div>
+  );
 }
