@@ -62,7 +62,9 @@ export function PatientsView({ initialPatients }: { initialPatients: PatientRow[
                     ) : null}
                     <div className="text-xs text-muted-foreground">
                       ID: <span className="font-mono font-semibold">{p.mrn}</span> · Age:{" "}
-                      {p.age_years} · {p.sex === "female" ? "Female" : "Male"} · Phone:{" "}
+                      {p.age_years} ·{" "}
+                      {p.sex === "female" ? "Female" : p.sex === "male" ? "Male" : p.sex} ·
+                      Phone:{" "}
                       {p.phone || "—"}
                     </div>
                   </div>

@@ -192,6 +192,15 @@ export function DashboardView({ data }: { data: RoleDashboardData }) {
             <ArrowRight className="h-4 w-4" />
           </Link>
         )}
+        {data.role === "hospital_admin" && (
+          <Link
+            href="/app/cashier"
+            className="inline-flex h-11 items-center gap-2 rounded-md border border-input bg-card px-5 text-sm font-medium hover:bg-secondary"
+          >
+            Cashier &amp; Approvals
+            <ArrowRight className="h-4 w-4" />
+          </Link>
+        )}
         {(data.role === "finance_manager" || data.role === "hospital_admin") && (
           <Link
             href="/app/finance"

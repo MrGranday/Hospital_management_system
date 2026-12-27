@@ -25,9 +25,7 @@ export async function addWardNoteAction(admissionId: string, note: string) {
 
 export async function dischargeBedAction(admissionId: string, dischargeNote: string) {
   const res = await dischargeAndReleaseBed({ admissionId, dischargeNote });
-  if (res.ok) {
-    revalidatePath("/app/ipd");
-    revalidatePath("/app/cashier");
-  }
+  revalidatePath("/app/ipd");
+  revalidatePath("/app/cashier");
   return res;
 }

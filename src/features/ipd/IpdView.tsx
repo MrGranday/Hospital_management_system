@@ -1,7 +1,9 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 
+import { useAutoRefresh } from "@/lib/hooks/use-auto-refresh";
 import {
   addWardNoteAction,
   admitPatientAction,
@@ -13,12 +15,19 @@ import { Input } from "@/components/ui/input";
 import type { IpdPageData } from "@/server/hospital/ipd";
 
 export function IpdView({ initial }: { initial: IpdPageData }) {
+  const router = useRouter();
+  useAutoRefresh();
   const [selectedVisitId, setSelectedVisitId] = useState(
     initial.openVisitsForAdmission[0]?.visitId ?? "",
   );
   const [pending, startTransition] = useTransition();
   const [message, setMessage] = useState<{ type: "ok" | "err"; text: string } | null>(null);
   const [noteInputs, setNoteInputs] = useState<Record<string, string>>({});
+  const effectiveVisitId = initial.openVisitsForAdmission.some(
+    (v) => v.visitId === selectedVisitId,
+  )
+    ? selectedVisitId
+    : (initial.openVisitsForAdmission[0]?.visitId ?? "");
 
   return (
     <div className="space-y-6">
@@ -53,7 +62,7 @@ export function IpdView({ initial }: { initial: IpdPageData }) {
                 key={v.visitId}
                 type="button"
                 size="sm"
-                variant={selectedVisitId === v.visitId ? "default" : "outline"}
+                variant={effectiveVisitId === v.visitId ? "default" : "outline"}
                 onClick={() => setSelectedVisitId(v.visitId)}
               >
                 {v.patientName} ({v.patientMrn}) · {v.visitType.toUpperCase()}
@@ -99,13 +108,16 @@ export function IpdView({ initial }: { initial: IpdPageData }) {
                     type="button"
                     size="sm"
                     className="w-full"
-                    disabled={pending || !selectedVisitId}
+                    disabled={pending || !effectiveVisitId}
                     onClick={() => {
                       setMessage(null);
                       startTransition(async () => {
-                        const res = await admitPatientAction(selectedVisitId, bed.id);
+                        const res = await admitPatientAction(effectiveVisitId, bed.id);
                         if (!res.ok) setMessage({ type: "err", text: res.error });
-                        else setMessage({ type: "ok", text: `Admitted to ${bed.bed_number}.` });
+                        else {
+                          setMessage({ type: "ok", text: `Admitted to ${bed.bed_number}.` });
+                          router.refresh();
+                        }
                       });
                     }}
                   >
@@ -147,9 +159,13 @@ export function IpdView({ initial }: { initial: IpdPageData }) {
                           const text = noteInputs[bed.admission!.id] ?? "";
                           if (!text.trim()) return;
                           startTransition(async () => {
+                            setMessage(null);
                             const res = await addWardNoteAction(bed.admission!.id, text);
                             if (res.ok) {
                               setNoteInputs((prev) => ({ ...prev, [bed.admission!.id]: "" }));
+                              router.refresh();
+                            } else {
+                              setMessage({ type: "err", text: res.error });
                             }
                           });
                         }}
@@ -171,7 +187,9 @@ export function IpdView({ initial }: { initial: IpdPageData }) {
                         );
                         if (note === null) return;
                         startTransition(async () => {
+                          setMessage(null);
                           const res = await dischargeBedAction(bed.admission!.id, note);
+                          router.refresh();
                           if (!res.ok) setMessage({ type: "err", text: res.error });
                           else {
                             setMessage({

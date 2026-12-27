@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
+import { isValidIsoDate, todayInTimeZone } from "@/lib/time/hospital-time";
 import { requirePermission } from "@/server/auth/require-permission";
 import { getFinanceReport } from "@/server/hospital/finance";
 import { createSupabaseServerClient } from "@/server/supabase/server";
@@ -24,11 +25,14 @@ export async function recordExpenseAction(formData: FormData) {
   const parsed = schema.safeParse({
     categoryId: formData.get("categoryId"),
     amountMinor: formData.get("amountMinor"),
-    expenseDate: formData.get("expenseDate") || new Date().toISOString().slice(0, 10),
+    expenseDate: formData.get("expenseDate") || todayInTimeZone(),
     note: formData.get("note") ?? "",
   });
   if (!parsed.success) {
     return { ok: false as const, error: parsed.error.issues[0]?.message ?? "Invalid expense." };
+  }
+  if (!isValidIsoDate(parsed.data.expenseDate)) {
+    return { ok: false as const, error: "Pick a valid expense date." };
   }
 
   const supabase = await createSupabaseServerClient();

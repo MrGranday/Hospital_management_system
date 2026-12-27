@@ -42,6 +42,10 @@ describe("resolveRoute", () => {
       expect(resolveRoute(null, "/login")).toEqual({ type: "pass" });
     });
 
+    it("allows unauthenticated access to the health endpoint", () => {
+      expect(resolveRoute(null, "/api/health")).toEqual({ type: "pass" });
+    });
+
     it("redirects protected paths to /login", () => {
       expect(resolveRoute(null, "/")).toEqual({ type: "redirect", target: "/login" });
       expect(resolveRoute(null, "/platform")).toEqual({ type: "redirect", target: "/login" });
@@ -109,6 +113,13 @@ describe("resolveRoute", () => {
       expect(resolveRoute(doctorClaims, "/patients")).toEqual({ type: "pass" });
       expect(resolveRoute(doctorClaims, "/mfa")).toEqual({ type: "redirect", target: "/" });
       expect(resolveRoute(doctorClaims, "/platform")).toEqual({ type: "redirect", target: "/" });
+    });
+
+    it("keeps the health endpoint public for signed-in users", () => {
+      expect(resolveRoute(hospitalAdminAal2, "/api/health")).toEqual({ type: "pass" });
+      expect(resolveRoute({ ...superAdminClaims, mustChangePassword: true }, "/api/health")).toEqual({
+        type: "pass",
+      });
     });
   });
 });

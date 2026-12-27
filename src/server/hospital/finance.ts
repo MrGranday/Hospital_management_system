@@ -1,5 +1,10 @@
 import "server-only";
 
+import {
+  dayRangeInTimeZone,
+  isValidIsoDate,
+  todayInTimeZone,
+} from "@/lib/time/hospital-time";
 import { requirePermission } from "@/server/auth/require-permission";
 import { createSupabaseServerClient } from "@/server/supabase/server";
 
@@ -28,11 +33,21 @@ export async function getFinanceReport(
   toDate?: string,
 ): Promise<FinanceReportData> {
   const ctx = await requirePermission("finance:read");
-  const today = new Date().toISOString().slice(0, 10);
-  const from = fromDate || today.slice(0, 8) + "01";
-  const to = toDate || today;
+  const supabase = await createSupabaseServerClient();
+  const { data: hospital } = ctx.hospitalId
+    ? await supabase
+        .from("hospitals")
+        .select("timezone")
+        .eq("id", ctx.hospitalId)
+        .maybeSingle()
+    : { data: null };
+  const timeZone = hospital?.timezone ?? undefined;
+  const today = todayInTimeZone(timeZone);
+  const fallbackFrom = `${today.slice(0, 8)}01`;
+  const from = fromDate && isValidIsoDate(fromDate) ? fromDate : fallbackFrom;
+  const to = toDate && isValidIsoDate(toDate) ? toDate : today;
 
-  if (!ctx.hospitalId) {
+  if (!ctx.hospitalId || from > to) {
     return {
       fromDate: from,
       toDate: to,
@@ -48,9 +63,10 @@ export async function getFinanceReport(
     };
   }
 
-  const supabase = await createSupabaseServerClient();
-  const fromIso = `${from}T00:00:00.000Z`;
-  const toIso = `${to}T23:59:59.999Z`;
+  const fromRange = dayRangeInTimeZone(from, timeZone);
+  const toRange = dayRangeInTimeZone(to, timeZone);
+  const fromIso = fromRange.startIso;
+  const toExclusiveIso = toRange.endExclusiveIso;
 
   const [
     { data: payments },
@@ -65,7 +81,7 @@ export async function getFinanceReport(
       .select("invoice_id, amount_minor, cashier_id, paid_at")
       .eq("hospital_id", ctx.hospitalId)
       .gte("paid_at", fromIso)
-      .lte("paid_at", toIso),
+      .lt("paid_at", toExclusiveIso),
     supabase
       .from("invoices")
       .select("id, category, total_minor, discount_minor, paid_minor, status")
@@ -80,10 +96,11 @@ export async function getFinanceReport(
       .order("spent_on", { ascending: false }),
     supabase
       .from("refunds")
-      .select("amount_minor, created_at")
+      .select("amount_minor, approved_at")
       .eq("hospital_id", ctx.hospitalId)
-      .gte("created_at", fromIso)
-      .lte("created_at", toIso),
+      .eq("status", "approved")
+      .gte("approved_at", fromIso)
+      .lt("approved_at", toExclusiveIso),
     supabase
       .from("expense_categories")
       .select("id, name")

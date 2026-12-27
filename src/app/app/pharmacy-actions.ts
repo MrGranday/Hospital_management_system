@@ -129,7 +129,7 @@ export async function receiveStockAction(formData: FormData) {
 
   if (error || !batch) return { ok: false as const, error: error?.message ?? "Failed." };
 
-  await supabase.from("stock_movements").insert({
+  const { error: movementErr } = await supabase.from("stock_movements").insert({
     hospital_id: ctx.hospitalId,
     item_id: parsed.data.itemId,
     batch_id: batch.id,
@@ -138,6 +138,15 @@ export async function receiveStockAction(formData: FormData) {
     note: parsed.data.supplierName ? `Supplier: ${parsed.data.supplierName}` : "Stock received",
     created_by: ctx.userId,
   });
+
+  if (movementErr) {
+    await supabase
+      .from("item_batches")
+      .delete()
+      .eq("id", batch.id)
+      .eq("hospital_id", ctx.hospitalId);
+    return { ok: false as const, error: movementErr.message };
+  }
 
   revalidatePath("/app/pharmacy");
   return { ok: true as const };

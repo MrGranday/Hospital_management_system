@@ -23,25 +23,42 @@ export async function nextHospitalNumber(
   prefix: string,
 ): Promise<string> {
   const admin = createSupabaseAdminClient();
-  const { data: existing } = await admin
-    .from("hospital_counters")
-    .select("value")
-    .eq("hospital_id", hospitalId)
-    .eq("counter_key", counterKey)
-    .maybeSingle();
 
-  const nextVal = Math.max(1000, Number(existing?.value ?? 1000)) + 1;
+  for (let attempt = 0; attempt < 10; attempt++) {
+    const { data: existing } = await admin
+      .from("hospital_counters")
+      .select("value")
+      .eq("hospital_id", hospitalId)
+      .eq("counter_key", counterKey)
+      .maybeSingle();
 
-  await admin.from("hospital_counters").upsert(
-    {
-      hospital_id: hospitalId,
-      counter_key: counterKey,
-      value: nextVal,
-    },
-    { onConflict: "hospital_id,counter_key" },
-  );
+    if (!existing) {
+      const { error: insertErr } = await admin.from("hospital_counters").insert({
+        hospital_id: hospitalId,
+        counter_key: counterKey,
+        value: 1001,
+      });
+      if (!insertErr) return `${prefix}-1001`;
+      if (insertErr.code !== "23505") throw new Error(insertErr.message);
+      continue;
+    }
 
-  return `${prefix}-${nextVal}`;
+    const currentValue = Math.max(1000, Number(existing.value));
+    const nextVal = currentValue + 1;
+    const { data: updated, error: updateErr } = await admin
+      .from("hospital_counters")
+      .update({ value: nextVal })
+      .eq("hospital_id", hospitalId)
+      .eq("counter_key", counterKey)
+      .eq("value", existing.value)
+      .select("value")
+      .maybeSingle();
+
+    if (updateErr) throw new Error(updateErr.message);
+    if (updated) return `${prefix}-${nextVal}`;
+  }
+
+  throw new Error("Could not allocate a unique hospital number. Please try again.");
 }
 
 export async function createBillForModule(input: {
@@ -98,6 +115,16 @@ export async function createBillForModule(input: {
       })),
     );
     if (linesErr) {
+      await admin
+        .from("invoices")
+        .update({
+          status: "cancelled",
+          cancel_reason: "Bill creation failed",
+          cancelled_at: new Date().toISOString(),
+          cancelled_by: input.actorUserId,
+        })
+        .eq("id", invoice.id)
+        .eq("hospital_id", input.hospitalId);
       throw new Error(linesErr.message);
     }
   }

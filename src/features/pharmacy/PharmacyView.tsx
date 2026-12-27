@@ -1,7 +1,9 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 
+import { useAutoRefresh } from "@/lib/hooks/use-auto-refresh";
 import {
   addMedicineAction,
   createWalkInSaleAction,
@@ -16,6 +18,8 @@ import { Label } from "@/components/ui/label";
 import type { PharmacyPageData } from "@/server/hospital/pharmacy";
 
 export function PharmacyView({ initial }: { initial: PharmacyPageData }) {
+  const router = useRouter();
+  useAutoRefresh();
   const [tab, setTab] = useState<"rx" | "walkin" | "stock">("rx");
   const [pending, startTransition] = useTransition();
   const [message, setMessage] = useState<{ type: "ok" | "err"; text: string } | null>(null);
@@ -106,7 +110,10 @@ export function PharmacyView({ initial }: { initial: PharmacyPageData }) {
                           startTransition(async () => {
                             const res = await dispensePrescriptionAction(rx.id);
                             if (!res.ok) setMessage({ type: "err", text: res.error });
-                            else setMessage({ type: "ok", text: "Prescription dispensed." });
+                            else {
+                              setMessage({ type: "ok", text: "Prescription dispensed." });
+                              router.refresh();
+                            }
                           });
                         }}
                       >
@@ -225,6 +232,7 @@ export function PharmacyView({ initial }: { initial: PharmacyPageData }) {
                           setWalkName("");
                           setWalkPhone("");
                           setWalkCart([]);
+                          router.refresh();
                         }
                       });
                     }}
@@ -274,7 +282,10 @@ export function PharmacyView({ initial }: { initial: PharmacyPageData }) {
                           startTransition(async () => {
                             const res = await handOverWalkInSaleAction(s.id);
                             if (!res.ok) setMessage({ type: "err", text: res.error });
-                            else setMessage({ type: "ok", text: "Medicine handed over." });
+                            else {
+                              setMessage({ type: "ok", text: "Medicine handed over." });
+                              router.refresh();
+                            }
                           });
                         }}
                       >
@@ -302,7 +313,10 @@ export function PharmacyView({ initial }: { initial: PharmacyPageData }) {
                   startTransition(async () => {
                     const res = await addMedicineAction(fd);
                     if (!res.ok) setMessage({ type: "err", text: res.error });
-                    else setMessage({ type: "ok", text: "Medicine added." });
+                    else {
+                      setMessage({ type: "ok", text: "Medicine added." });
+                      router.refresh();
+                    }
                   });
                 }}
                 className="grid gap-3 sm:grid-cols-3"
@@ -333,7 +347,10 @@ export function PharmacyView({ initial }: { initial: PharmacyPageData }) {
                   startTransition(async () => {
                     const res = await receiveStockAction(fd);
                     if (!res.ok) setMessage({ type: "err", text: res.error });
-                    else setMessage({ type: "ok", text: "Stock batch received." });
+                    else {
+                      setMessage({ type: "ok", text: "Stock batch received." });
+                      router.refresh();
+                    }
                   });
                 }}
                 className="space-y-3"

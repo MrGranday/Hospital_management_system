@@ -12,6 +12,7 @@ type AuditRow = {
   table_name: string;
   actor_role: string | null;
   record_id: string | null;
+  reason: string | null;
 };
 
 export function ActivityLogView({ events }: { events: AuditRow[] }) {
@@ -59,7 +60,8 @@ export function ActivityLogView({ events }: { events: AuditRow[] }) {
                     <th className="py-2 pr-4">Action</th>
                     <th className="py-2 pr-4">Table</th>
                     <th className="py-2 pr-4">Role</th>
-                    <th className="py-2">Record</th>
+                    <th className="py-2 pr-4">Record</th>
+                    <th className="py-2">Reason</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -71,9 +73,10 @@ export function ActivityLogView({ events }: { events: AuditRow[] }) {
                       <td className="py-2 pr-4 font-medium">{ev.action}</td>
                       <td className="py-2 pr-4 font-mono text-xs">{ev.table_name}</td>
                       <td className="py-2 pr-4 text-xs">{ev.actor_role ?? "—"}</td>
-                      <td className="py-2 font-mono text-xs text-muted-foreground">
+                      <td className="py-2 pr-4 font-mono text-xs text-muted-foreground">
                         {ev.record_id ?? "—"}
                       </td>
+                      <td className="py-2 text-xs">{ev.reason ?? "—"}</td>
                     </tr>
                   ))}
                 </tbody>

@@ -1,7 +1,7 @@
 import "server-only";
 
 import { requirePermission } from "@/server/auth/require-permission";
-import { createBillForModule } from "@/server/hospital/billing-service";
+import { cancelUnpaidBill, createBillForModule } from "@/server/hospital/billing-service";
 import { createSupabaseAdminClient } from "@/server/supabase/admin";
 import { createSupabaseServerClient } from "@/server/supabase/server";
 
@@ -134,32 +134,41 @@ export async function createWalkInLabOrder(input: {
   const ctx = await requirePermission("lab_walkin:create");
   if (!ctx.hospitalId) return { ok: false, error: "Hospital context missing." };
   if (input.testIds.length === 0) return { ok: false, error: "Select at least one test." };
+  const uniqueTestIds = [...new Set(input.testIds)];
 
+  const hospitalId = ctx.hospitalId;
   const admin = createSupabaseAdminClient();
   const { data: tests } = await admin
     .from("lab_tests")
     .select("id, name, price_minor")
-    .eq("hospital_id", ctx.hospitalId)
-    .in("id", input.testIds);
+    .eq("hospital_id", hospitalId)
+    .in("id", uniqueTestIds);
 
-  if (!tests || tests.length === 0) return { ok: false, error: "Tests not found." };
+  if (!tests || tests.length !== uniqueTestIds.length) {
+    return { ok: false, error: "One or more selected tests were not found in this hospital." };
+  }
 
-  const bill = await createBillForModule({
-    hospitalId: ctx.hospitalId,
-    actorUserId: ctx.userId,
-    walkInName: input.name,
-    category: "lab_walkin",
-    lines: tests.map((t) => ({
-      description: t.name,
-      quantity: 1,
-      unitPriceMinor: t.price_minor,
-    })),
-  });
+  let bill: Awaited<ReturnType<typeof createBillForModule>>;
+  try {
+    bill = await createBillForModule({
+      hospitalId,
+      actorUserId: ctx.userId,
+      walkInName: input.name,
+      category: "lab_walkin",
+      lines: tests.map((t) => ({
+        description: t.name,
+        quantity: 1,
+        unitPriceMinor: t.price_minor,
+      })),
+    });
+  } catch (error) {
+    return { ok: false, error: error instanceof Error ? error.message : "Failed to create bill." };
+  }
 
   const { data: order, error: ordErr } = await admin
     .from("lab_orders")
     .insert({
-      hospital_id: ctx.hospitalId,
+      hospital_id: hospitalId,
       walk_in_name: input.name,
       walk_in_age: input.age,
       walk_in_sex: input.sex,
@@ -171,12 +180,18 @@ export async function createWalkInLabOrder(input: {
     .single();
 
   if (ordErr || !order) {
+    await cancelUnpaidBill({
+      hospitalId,
+      actorUserId: ctx.userId,
+      invoiceId: bill.invoiceId,
+      reason: "Walk-in lab order creation failed",
+    });
     return { ok: false, error: ordErr?.message ?? "Failed to create walk-in order." };
   }
 
   const { error: itemErr } = await admin.from("lab_order_items").insert(
     tests.map((t) => ({
-      hospital_id: ctx.hospitalId!,
+      hospital_id: hospitalId,
       lab_order_id: order.id,
       test_id: t.id,
       status: "pending",
@@ -184,7 +199,20 @@ export async function createWalkInLabOrder(input: {
     })),
   );
 
-  if (itemErr) return { ok: false, error: itemErr.message };
+  if (itemErr) {
+    await admin
+      .from("lab_orders")
+      .update({ status: "cancelled" })
+      .eq("id", order.id)
+      .eq("hospital_id", hospitalId);
+    await cancelUnpaidBill({
+      hospitalId,
+      actorUserId: ctx.userId,
+      invoiceId: bill.invoiceId,
+      reason: "Walk-in lab order creation failed",
+    });
+    return { ok: false, error: itemErr.message };
+  }
   return { ok: true, orderId: order.id, billNo: bill.billNo };
 }
 
@@ -232,14 +260,17 @@ export async function saveLabResult(input: {
     }
   }
 
-  const { error: updErr } = await admin
+  const { data: updatedItem, error: updErr } = await admin
     .from("lab_order_items")
     .update({ result: input.resultText.trim(), status: "done" })
     .eq("id", input.itemId)
     .eq("lab_order_id", order.id)
-    .eq("hospital_id", ctx.hospitalId);
+    .eq("hospital_id", ctx.hospitalId)
+    .select("id")
+    .maybeSingle();
 
   if (updErr) return { ok: false, error: updErr.message };
+  if (!updatedItem) return { ok: false, error: "Test item not found on this order." };
 
   const { data: remaining } = await admin
     .from("lab_order_items")

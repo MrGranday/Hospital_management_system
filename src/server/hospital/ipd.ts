@@ -141,7 +141,29 @@ export async function admitPatientToBed(input: {
   }
 
   const admin = createSupabaseAdminClient();
-  // Atomic bed claim: only update if status = 'free'
+  const [{ data: visit }, { data: activeAdmission }] = await Promise.all([
+    admin
+      .from("visits")
+      .select("id, status")
+      .eq("id", input.visitId)
+      .eq("hospital_id", ctx.hospitalId)
+      .maybeSingle(),
+    admin
+      .from("admissions")
+      .select("id")
+      .eq("hospital_id", ctx.hospitalId)
+      .eq("visit_id", input.visitId)
+      .is("discharged_at", null)
+      .maybeSingle(),
+  ]);
+
+  if (!visit || visit.status !== "open") {
+    return { ok: false, error: "Only open visits from this hospital can be admitted." };
+  }
+  if (activeAdmission) {
+    return { ok: false, error: "Patient already has an active admission." };
+  }
+
   const { data: claimedBed, error: bedErr } = await admin
     .from("beds")
     .update({ status: "occupied" })
@@ -210,7 +232,7 @@ export async function dischargeAndReleaseBed(input: {
   const admin = createSupabaseAdminClient();
   const { data: adm } = await admin
     .from("admissions")
-    .select("id, visit_id, bed_id, admitted_at, discharged_at")
+    .select("id, visit_id, bed_id, admitted_at, discharged_at, discharge_note")
     .eq("id", input.admissionId)
     .eq("hospital_id", ctx.hospitalId)
     .maybeSingle();
@@ -232,43 +254,97 @@ export async function dischargeAndReleaseBed(input: {
       .single(),
   ]);
 
-  const ms = Date.now() - new Date(adm.admitted_at).getTime();
-  const days = Math.max(1, Math.ceil(ms / (1000 * 60 * 60 * 24)));
-  const dailyPrice = bed?.daily_price_minor ?? 0;
+  if (!bed || !visit) return { ok: false, error: "Bed or visit not found." };
 
-  let billNo: string | undefined;
-  if (dailyPrice > 0 && visit) {
-    const bill = await createBillForModule({
-      hospitalId: ctx.hospitalId,
-      actorUserId: ctx.userId,
-      patientId: visit.patient_id,
-      visitId: adm.visit_id,
-      category: "bed_stay",
-      lines: [
-        {
-          description: `Bed ${bed?.bed_number ?? ""} (${days} day${days > 1 ? "s" : ""})`,
-          quantity: days,
-          unitPriceMinor: dailyPrice,
-        },
-      ],
-    });
-    billNo = bill.billNo;
+  const ms = Math.max(0, Date.now() - new Date(adm.admitted_at).getTime());
+  const days = Math.max(1, Math.ceil(ms / (1000 * 60 * 60 * 24)));
+  const dailyPrice = bed.daily_price_minor ?? 0;
+
+  const { data: existingStayBill } = await admin
+    .from("invoices")
+    .select("id, bill_no, status")
+    .eq("hospital_id", ctx.hospitalId)
+    .eq("visit_id", adm.visit_id)
+    .eq("category", "bed_stay")
+    .neq("status", "cancelled")
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+
+  let createdBillNo: string | undefined;
+  if (!existingStayBill && dailyPrice > 0) {
+    try {
+      const bill = await createBillForModule({
+        hospitalId: ctx.hospitalId,
+        actorUserId: ctx.userId,
+        patientId: visit.patient_id,
+        visitId: adm.visit_id,
+        category: "bed_stay",
+        lines: [
+          {
+            description: `Bed ${bed.bed_number} (${days} day${days > 1 ? "s" : ""})`,
+            quantity: days,
+            unitPriceMinor: dailyPrice,
+          },
+        ],
+      });
+      createdBillNo = bill.billNo;
+    } catch (error) {
+      return {
+        ok: false,
+        error: error instanceof Error ? error.message : "Could not create stay bill.",
+      };
+    }
   }
 
-  await admin
+  const { data: bills } = await admin
+    .from("invoices")
+    .select("bill_no, total_minor, discount_minor, paid_minor, status")
+    .eq("hospital_id", ctx.hospitalId)
+    .eq("visit_id", adm.visit_id)
+    .neq("status", "cancelled");
+
+  const unpaidBalance = (bills ?? []).reduce(
+    (sum, b) => sum + Math.max(0, b.total_minor - b.discount_minor - b.paid_minor),
+    0,
+  );
+
+  if (unpaidBalance > 0) {
+    const stayBill =
+      createdBillNo ??
+      existingStayBill?.bill_no ??
+      (bills ?? []).find((b) => b.bill_no)?.bill_no ??
+      "";
+    return {
+      ok: false,
+      error: `Patient has ${unpaidBalance} AFN unpaid${stayBill ? ` (bill ${stayBill})` : ""}. Collect payment at cashier before releasing the bed.`,
+    };
+  }
+
+  const { error: dischargeErr } = await admin
     .from("admissions")
     .update({
       discharged_at: new Date().toISOString(),
       discharge_note: input.dischargeNote.trim(),
     })
     .eq("id", adm.id)
-    .eq("hospital_id", ctx.hospitalId);
+    .eq("hospital_id", ctx.hospitalId)
+    .is("discharged_at", null);
+  if (dischargeErr) return { ok: false, error: dischargeErr.message };
 
-  await admin
+  const { error: bedReleaseErr } = await admin
     .from("beds")
     .update({ status: "free" })
     .eq("id", adm.bed_id)
     .eq("hospital_id", ctx.hospitalId);
+  if (bedReleaseErr) {
+    await admin
+      .from("admissions")
+      .update({ discharged_at: null, discharge_note: adm.discharge_note })
+      .eq("id", adm.id)
+      .eq("hospital_id", ctx.hospitalId);
+    return { ok: false, error: bedReleaseErr.message };
+  }
 
-  return { ok: true, billNo };
+  return { ok: true, billNo: createdBillNo };
 }

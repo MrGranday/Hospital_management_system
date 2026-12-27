@@ -1,5 +1,6 @@
 import "server-only";
 
+import { dayRangeInTimeZone, todayInTimeZone } from "@/lib/time/hospital-time";
 import { getAuthContext } from "@/server/auth/session";
 import { createSupabaseServerClient } from "@/server/supabase/server";
 
@@ -38,11 +39,14 @@ export async function getRoleDashboardData(): Promise<RoleDashboardData> {
   }
 
   const supabase = await createSupabaseServerClient();
-  const today = new Date().toISOString().slice(0, 10);
-  const todayStart = `${today}T00:00:00.000Z`;
+  const { data: hospital } = await supabase
+    .from("hospitals")
+    .select("name_en, has_ipd, timezone")
+    .eq("id", ctx.hospitalId)
+    .single();
+  const todayRange = dayRangeInTimeZone(todayInTimeZone(hospital?.timezone ?? undefined));
 
   const [
-    { data: hospital },
     { count: todayVisits },
     { data: todayPayments },
     { data: beds },
@@ -51,17 +55,18 @@ export async function getRoleDashboardData(): Promise<RoleDashboardData> {
     { count: pendingRx },
     { count: myAppts },
   ] = await Promise.all([
-    supabase.from("hospitals").select("name_en, has_ipd").eq("id", ctx.hospitalId).single(),
     supabase
       .from("visits")
       .select("id", { count: "exact", head: true })
       .eq("hospital_id", ctx.hospitalId)
-      .gte("opened_at", todayStart),
+      .gte("opened_at", todayRange.startIso)
+      .lt("opened_at", todayRange.endExclusiveIso),
     supabase
       .from("payments")
       .select("amount_minor")
       .eq("hospital_id", ctx.hospitalId)
-      .gte("paid_at", todayStart),
+      .gte("paid_at", todayRange.startIso)
+      .lt("paid_at", todayRange.endExclusiveIso),
     ctx.hasIpd
       ? supabase.from("beds").select("status").eq("hospital_id", ctx.hospitalId)
       : Promise.resolve({ data: [] as Array<{ status: string }> }),

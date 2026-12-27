@@ -15,7 +15,7 @@ import { AdminSetupView } from "@/features/settings/AdminSetupView";
 import { StaffView } from "@/features/staff/StaffView";
 import { pageFromSlug } from "@/lib/app-routes";
 import { isMfaSatisfied } from "@/lib/auth/mfa";
-import { getNavForRole } from "@/lib/auth/roles";
+import { getAllowedPagesForRole } from "@/lib/auth/roles";
 import { getAuthContext } from "@/server/auth/session";
 import {
   getAdminSetupData,
@@ -48,7 +48,7 @@ export default async function AppModulePage({
   const page = pageFromSlug(slug);
 
   // Server-side role & IPD guard: redirect if this role cannot access this page
-  const allowedPages = getNavForRole(context.role, context.hasIpd).map((n) => n.page);
+  const allowedPages = getAllowedPagesForRole(context.role, context.hasIpd);
   if (!allowedPages.includes(page)) {
     redirect("/app/dashboard");
   }
@@ -79,6 +79,7 @@ export default async function AppModulePage({
           initialPatients={patients}
           departments={setup.departments}
           initialAppointments={setup.appointments}
+          today={setup.today}
         />
       );
       break;

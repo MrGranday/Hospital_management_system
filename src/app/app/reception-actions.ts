@@ -3,6 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
+import { isValidIsoDate, todayInTimeZone } from "@/lib/time/hospital-time";
+
 import {
   cancelAppointmentAndBill,
   checkInAppointment,
@@ -61,7 +63,7 @@ export async function createAppointmentAction(formData: FormData) {
     departmentId: formData.get("departmentId"),
     doctorId: formData.get("doctorId"),
     visitType: formData.get("visitType") || "opd",
-    appointmentDate: formData.get("appointmentDate") || new Date().toISOString().slice(0, 10),
+    appointmentDate: formData.get("appointmentDate") || todayInTimeZone(),
   });
 
   if (!parsed.success) {
@@ -69,6 +71,9 @@ export async function createAppointmentAction(formData: FormData) {
       ok: false as const,
       error: parsed.error.issues[0]?.message ?? "Check appointment fields.",
     };
+  }
+  if (!isValidIsoDate(parsed.data.appointmentDate)) {
+    return { ok: false as const, error: "Pick a valid date." };
   }
 
   const res = await createAppointmentWithVisitAndBill(parsed.data);

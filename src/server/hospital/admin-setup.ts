@@ -298,7 +298,7 @@ export async function listHospitalAuditLog(limit = 100) {
   const { data } = await supabase
     .schema("audit")
     .from("events")
-    .select("id, occurred_at, action, table_name, actor_role, record_id")
+    .select("id, occurred_at, action, table_name, actor_role, record_id, reason")
     .eq("hospital_id", ctx.hospitalId)
     .order("occurred_at", { ascending: false })
     .limit(limit);

@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 
+import { useAutoRefresh } from "@/lib/hooks/use-auto-refresh";
 import {
   addAllergyAction,
   loadOpdVisitAction,
@@ -27,6 +28,7 @@ type RxDraftItem = {
 };
 
 export function OpdView({ initial }: { initial: OpdPageData }) {
+  useAutoRefresh();
   const [tab, setTab] = useState<"mine" | "all">("mine");
   const [selectedVisit, setSelectedVisit] = useState<OpdVisitDetail | null>(null);
   const [pending, startTransition] = useTransition();
@@ -567,13 +569,24 @@ export function OpdView({ initial }: { initial: OpdPageData }) {
                         <div key={lo.id} className="rounded border border-border p-3 text-xs space-y-1">
                           <div className="flex justify-between font-medium">
                             <span>Order ({lo.status})</span>
-                            <button
-                              type="button"
-                              className="text-primary hover:underline"
-                              onClick={() => window.open(`/app/print/lab/${lo.id}`, "_blank")}
-                            >
-                              Print Slip / Report
-                            </button>
+                            <span className="flex gap-3">
+                              <button
+                                type="button"
+                                className="text-primary hover:underline"
+                                onClick={() =>
+                                  window.open(`/app/print/test-request/${lo.id}`, "_blank")
+                                }
+                              >
+                                Print Test Slip
+                              </button>
+                              <button
+                                type="button"
+                                className="text-primary hover:underline"
+                                onClick={() => window.open(`/app/print/lab/${lo.id}`, "_blank")}
+                              >
+                                Print Report
+                              </button>
+                            </span>
                           </div>
                           {lo.items.map((item) => (
                             <div key={item.id} className="flex justify-between">

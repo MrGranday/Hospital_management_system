@@ -1,5 +1,7 @@
 import "server-only";
 
+import { sanitizeSearchQuery } from "@/lib/search/sanitize-search-query";
+import { isValidIsoDate, todayInTimeZone } from "@/lib/time/hospital-time";
 import { requirePermission } from "@/server/auth/require-permission";
 import {
   cancelUnpaidBill,
@@ -16,7 +18,7 @@ export type PatientRow = {
   father_name: string;
   phone: string;
   age_years: number;
-  sex: "male" | "female";
+  sex: string;
   address: string;
   created_at: string;
 };
@@ -62,28 +64,29 @@ export async function searchPatients(query = ""): Promise<PatientRow[]> {
     .order("created_at", { ascending: false })
     .limit(50);
 
-  const q = query.trim();
-  if (q) {
+  const rawQuery = query.trim();
+  if (rawQuery) {
+    const q = sanitizeSearchQuery(rawQuery);
+    if (!q) return [];
     req = req.or(`full_name.ilike.%${q}%,phone.ilike.%${q}%,mrn.ilike.%${q}%`);
   }
 
   const { data } = await req;
-  return (data ?? []).map((p) => ({
-    ...p,
-    sex: p.sex === "female" ? "female" : "male",
-  }));
+  return data ?? [];
 }
 
 export async function getReceptionSetup(): Promise<{
   departments: DepartmentDoctorOption[];
   appointments: AppointmentRow[];
+  today: string;
 }> {
   const ctx = await requirePermission("appointments:read");
-  if (!ctx.hospitalId) return { departments: [], appointments: [] };
+  if (!ctx.hospitalId) return { departments: [], appointments: [], today: todayInTimeZone() };
 
   const supabase = await createSupabaseServerClient();
 
   const [
+    { data: hospital },
     { data: depts },
     { data: docProfiles },
     { data: docUsers },
@@ -92,6 +95,11 @@ export async function getReceptionSetup(): Promise<{
     { data: visits },
     { data: invoices },
   ] = await Promise.all([
+    supabase
+      .from("hospitals")
+      .select("timezone")
+      .eq("id", ctx.hospitalId)
+      .maybeSingle(),
     supabase
       .from("departments")
       .select("id, name")
@@ -173,7 +181,11 @@ export async function getReceptionSetup(): Promise<{
     };
   });
 
-  return { departments, appointments };
+  return {
+    departments,
+    appointments,
+    today: todayInTimeZone(hospital?.timezone ?? undefined),
+  };
 }
 
 export async function registerPatient(input: {
@@ -208,10 +220,7 @@ export async function registerPatient(input: {
 
   if (error || !data) return { ok: false, error: error?.message ?? "Failed to save patient." };
 
-  return {
-    ok: true,
-    patient: { ...data, sex: data.sex === "female" ? "female" : "male" },
-  };
+  return { ok: true, patient: data };
 }
 
 export async function createAppointmentWithVisitAndBill(input: {
@@ -225,17 +234,48 @@ export async function createAppointmentWithVisitAndBill(input: {
 > {
   const ctx = await requirePermission("appointments:create");
   if (!ctx.hospitalId) return { ok: false, error: "Hospital context missing." };
+  const hospitalId = ctx.hospitalId;
+  if (!isValidIsoDate(input.appointmentDate)) {
+    return { ok: false, error: "Pick a valid appointment date." };
+  }
 
   const admin = createSupabaseAdminClient();
+  const [
+    { data: patient },
+    { data: docProfile },
+    { data: hospital },
+  ] = await Promise.all([
+    admin
+      .from("patients")
+      .select("id, mrn")
+      .eq("id", input.patientId)
+      .eq("hospital_id", ctx.hospitalId)
+      .maybeSingle(),
+    admin
+      .from("doctor_profiles")
+      .select("department_id, consultation_fee_minor")
+      .eq("hospital_id", ctx.hospitalId)
+      .eq("user_id", input.doctorId)
+      .maybeSingle(),
+    admin
+      .from("hospitals")
+      .select("timezone")
+      .eq("id", ctx.hospitalId)
+      .single(),
+  ]);
 
-  const { data: docProfile } = await admin
-    .from("doctor_profiles")
-    .select("consultation_fee_minor")
-    .eq("hospital_id", ctx.hospitalId)
-    .eq("user_id", input.doctorId)
-    .maybeSingle();
+  if (!patient) return { ok: false, error: "Patient not found in this hospital." };
+  if (!docProfile) return { ok: false, error: "Doctor not found in this hospital." };
+  if (docProfile.department_id !== input.departmentId) {
+    return { ok: false, error: "Selected doctor does not belong to the selected department." };
+  }
 
-  const feeMinor = docProfile?.consultation_fee_minor ?? 0;
+  const todayStr = todayInTimeZone(hospital?.timezone ?? undefined);
+  if (input.appointmentDate < todayStr) {
+    return { ok: false, error: "Appointment date cannot be in the past." };
+  }
+
+  const feeMinor = docProfile.consultation_fee_minor ?? 0;
 
   const { data: visit, error: visitErr } = await admin
     .from("visits")
@@ -253,52 +293,88 @@ export async function createAppointmentWithVisitAndBill(input: {
     return { ok: false, error: visitErr?.message ?? "Could not create visit." };
   }
 
-  const { data: existingTokens } = await admin
-    .from("appointments")
-    .select("token_number")
-    .eq("hospital_id", ctx.hospitalId)
-    .eq("doctor_id", input.doctorId)
-    .eq("appointment_date", input.appointmentDate)
-    .order("token_number", { ascending: false })
-    .limit(1);
+  const closeVisit = async () => {
+    await admin
+      .from("visits")
+      .update({ status: "closed", closed_at: new Date().toISOString() })
+      .eq("id", visit.id)
+      .eq("hospital_id", hospitalId);
+  };
 
-  const nextToken = (existingTokens?.[0]?.token_number ?? 0) + 1;
-  const todayStr = new Date().toISOString().slice(0, 10);
   const initialStatus = input.appointmentDate <= todayStr ? "present" : "scheduled";
+  let tokenNumber: number | null = null;
+  let apptErrorMessage = "Could not allocate an appointment token.";
 
-  const { error: apptErr } = await admin.from("appointments").insert({
-    hospital_id: ctx.hospitalId,
-    patient_id: input.patientId,
-    doctor_id: input.doctorId,
-    department_id: input.departmentId,
-    visit_id: visit.id,
-    appointment_date: input.appointmentDate,
-    token_number: nextToken,
-    status: initialStatus,
-    fee_minor: feeMinor,
-    created_by: ctx.userId,
-  });
+  for (let attempt = 0; attempt < 4; attempt++) {
+    const { data: existingTokens } = await admin
+      .from("appointments")
+      .select("token_number")
+      .eq("hospital_id", ctx.hospitalId)
+      .eq("doctor_id", input.doctorId)
+      .eq("appointment_date", input.appointmentDate)
+      .order("token_number", { ascending: false })
+      .limit(1);
 
-  if (apptErr) {
-    return { ok: false, error: apptErr.message };
+    const sameDayMax = (existingTokens ?? []).reduce(
+      (max, t) => Math.max(max, t.token_number),
+      0,
+    );
+    const candidateToken = sameDayMax + 1;
+
+    const { error: apptErr } = await admin.from("appointments").insert({
+      hospital_id: ctx.hospitalId,
+      patient_id: input.patientId,
+      doctor_id: input.doctorId,
+      department_id: input.departmentId,
+      visit_id: visit.id,
+      appointment_date: input.appointmentDate,
+      token_number: candidateToken,
+      status: initialStatus,
+      fee_minor: feeMinor,
+      created_by: ctx.userId,
+    });
+
+    if (!apptErr) {
+      tokenNumber = candidateToken;
+      break;
+    }
+    apptErrorMessage = apptErr.message;
+    if (apptErr.code !== "23505") break;
   }
 
-  const bill = await createBillForModule({
-    hospitalId: ctx.hospitalId,
-    actorUserId: ctx.userId,
-    patientId: input.patientId,
-    visitId: visit.id,
-    category: "appointment",
-    lines: [
-      {
-        description: `Consultation Fee (Token #${nextToken})`,
-        quantity: 1,
-        unitPriceMinor: feeMinor,
-      },
-    ],
-  });
+  if (tokenNumber === null) {
+    await closeVisit();
+    return { ok: false, error: apptErrorMessage };
+  }
 
-  return { ok: true, tokenNumber: nextToken, billNo: bill.billNo };
+  try {
+    const bill = await createBillForModule({
+      hospitalId: ctx.hospitalId,
+      actorUserId: ctx.userId,
+      patientId: input.patientId,
+      visitId: visit.id,
+      category: "appointment",
+      lines: [
+        {
+          description: `Consultation Fee (Token #${tokenNumber})`,
+          quantity: 1,
+          unitPriceMinor: feeMinor,
+        },
+      ],
+    });
+    return { ok: true, tokenNumber, billNo: bill.billNo };
+  } catch (error) {
+    await admin
+      .from("appointments")
+      .update({ status: "cancelled" })
+      .eq("visit_id", visit.id)
+      .eq("hospital_id", ctx.hospitalId);
+    await closeVisit();
+    return {
+      ok: false,
+      error: error instanceof Error ? error.message : "Could not create appointment bill.",
+    };
+  }
 }
 
 export async function checkInAppointment(
@@ -308,13 +384,17 @@ export async function checkInAppointment(
   if (!ctx.hospitalId) return { ok: false, error: "Hospital context missing." };
 
   const supabase = await createSupabaseServerClient();
-  const { error } = await supabase
+  const { data, error } = await supabase
     .from("appointments")
     .update({ status: "present" })
     .eq("id", appointmentId)
-    .eq("hospital_id", ctx.hospitalId);
+    .eq("hospital_id", ctx.hospitalId)
+    .in("status", ["scheduled", "present"])
+    .select("id")
+    .maybeSingle();
 
   if (error) return { ok: false, error: error.message };
+  if (!data) return { ok: false, error: "Appointment not found or cannot be checked in." };
   return { ok: true };
 }
 

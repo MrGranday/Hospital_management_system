@@ -1,7 +1,7 @@
 import "server-only";
 
 import { requirePermission } from "@/server/auth/require-permission";
-import { createBillForModule } from "@/server/hospital/billing-service";
+import { cancelUnpaidBill, createBillForModule } from "@/server/hospital/billing-service";
 import { createSupabaseAdminClient } from "@/server/supabase/admin";
 import { createSupabaseServerClient } from "@/server/supabase/server";
 
@@ -150,7 +150,7 @@ export async function getOpdPageData(): Promise<OpdPageData> {
       fatherName: p?.father_name ?? "",
       mrn: p?.mrn ?? "",
       ageYears: p?.age_years ?? 0,
-      sex: p?.sex ?? "male",
+      sex: p?.sex ?? "",
       visitType: v.type,
       tokenNumber: a?.token_number ?? null,
       appointmentStatus: a?.status ?? null,
@@ -243,7 +243,7 @@ export async function getOpdVisitDetail(visitId: string): Promise<OpdVisitDetail
     fatherName: patient?.father_name ?? "",
     mrn: patient?.mrn ?? "",
     ageYears: patient?.age_years ?? 0,
-    sex: patient?.sex ?? "male",
+    sex: patient?.sex ?? "",
     allergies: allergies ?? [],
     checkup: checkup ?? null,
     prescriptions: (prescriptions ?? []).map((rx) => ({
@@ -352,18 +352,45 @@ export async function createPrescriptionWithBill(input: {
   if (input.items.length === 0) return { ok: false, error: "Add at least one medicine." };
 
   const admin = createSupabaseAdminClient();
-  const medicineIds = input.items
-    .map((i) => i.medicineId)
-    .filter((id): id is string => Boolean(id));
+  const hospitalId = ctx.hospitalId;
+  const [{ data: visit }, { data: patient }] = await Promise.all([
+    admin
+      .from("visits")
+      .select("id, patient_id, status")
+      .eq("id", input.visitId)
+      .eq("hospital_id", hospitalId)
+      .maybeSingle(),
+    admin
+      .from("patients")
+      .select("id")
+      .eq("id", input.patientId)
+      .eq("hospital_id", hospitalId)
+      .maybeSingle(),
+  ]);
+  if (!visit || visit.status !== "open" || !patient || visit.patient_id !== input.patientId) {
+    return { ok: false, error: "Open visit for this patient was not found in this hospital." };
+  }
+
+  const medicineIds = [
+    ...new Set(
+      input.items
+        .map((i) => i.medicineId)
+        .filter((id): id is string => Boolean(id)),
+    ),
+  ];
 
   const { data: catalog } =
     medicineIds.length > 0
       ? await admin
           .from("items")
           .select("id, brand_name, sale_price_minor")
-          .eq("hospital_id", ctx.hospitalId)
+          .eq("hospital_id", hospitalId)
           .in("id", medicineIds)
       : { data: [] };
+
+  if ((catalog ?? []).length !== medicineIds.length) {
+    return { ok: false, error: "One or more selected medicines were not found in this hospital." };
+  }
 
   const priceMap = new Map((catalog ?? []).map((m) => [m.id, m]));
 
@@ -378,22 +405,26 @@ export async function createPrescriptionWithBill(input: {
       };
     });
 
-  const bill =
-    billLines.length > 0
-      ? await createBillForModule({
-          hospitalId: ctx.hospitalId,
-          actorUserId: ctx.userId,
-          patientId: input.patientId,
-          visitId: input.visitId,
-          category: "pharmacy_patient",
-          lines: billLines,
-        })
-      : null;
+  let bill: Awaited<ReturnType<typeof createBillForModule>> | null = null;
+  if (billLines.length > 0) {
+    try {
+      bill = await createBillForModule({
+        hospitalId,
+        actorUserId: ctx.userId,
+        patientId: input.patientId,
+        visitId: input.visitId,
+        category: "pharmacy_patient",
+        lines: billLines,
+      });
+    } catch (error) {
+      return { ok: false, error: error instanceof Error ? error.message : "Failed to create bill." };
+    }
+  }
 
   const { data: rx, error: rxErr } = await admin
     .from("prescriptions")
     .insert({
-      hospital_id: ctx.hospitalId,
+      hospital_id: hospitalId,
       visit_id: input.visitId,
       patient_id: input.patientId,
       doctor_id: ctx.userId,
@@ -405,12 +436,20 @@ export async function createPrescriptionWithBill(input: {
     .single();
 
   if (rxErr || !rx) {
+    if (bill) {
+      await cancelUnpaidBill({
+        hospitalId,
+        actorUserId: ctx.userId,
+        invoiceId: bill.invoiceId,
+        reason: "Prescription creation failed",
+      });
+    }
     return { ok: false, error: rxErr?.message ?? "Failed to create prescription." };
   }
 
   const { error: itemErr } = await admin.from("prescription_items").insert(
     input.items.map((i) => ({
-      hospital_id: ctx.hospitalId!,
+      hospital_id: hospitalId,
       prescription_id: rx.id,
       medicine_id: i.medicineId,
       medicine_name: i.medicineName,
@@ -424,7 +463,22 @@ export async function createPrescriptionWithBill(input: {
     })),
   );
 
-  if (itemErr) return { ok: false, error: itemErr.message };
+  if (itemErr) {
+    await admin
+      .from("prescriptions")
+      .update({ status: "cancelled" })
+      .eq("id", rx.id)
+      .eq("hospital_id", hospitalId);
+    if (bill) {
+      await cancelUnpaidBill({
+        hospitalId,
+        actorUserId: ctx.userId,
+        invoiceId: bill.invoiceId,
+        reason: "Prescription creation failed",
+      });
+    }
+    return { ok: false, error: itemErr.message };
+  }
 
   return { ok: true, prescriptionId: rx.id, billNo: bill?.billNo ?? "" };
 }
@@ -439,33 +493,57 @@ export async function createLabOrderWithBill(input: {
   if (input.testIds.length === 0) return { ok: false, error: "Select at least one test." };
 
   const admin = createSupabaseAdminClient();
-  const { data: tests } = await admin
-    .from("lab_tests")
-    .select("id, name, price_minor")
-    .eq("hospital_id", ctx.hospitalId)
-    .in("id", input.testIds);
+  const hospitalId = ctx.hospitalId;
+  const uniqueTestIds = [...new Set(input.testIds)];
+  const [{ data: visit }, { data: patient }, { data: tests }] = await Promise.all([
+    admin
+      .from("visits")
+      .select("id, patient_id, status")
+      .eq("id", input.visitId)
+      .eq("hospital_id", hospitalId)
+      .maybeSingle(),
+    admin
+      .from("patients")
+      .select("id")
+      .eq("id", input.patientId)
+      .eq("hospital_id", hospitalId)
+      .maybeSingle(),
+    admin
+      .from("lab_tests")
+      .select("id, name, price_minor")
+      .eq("hospital_id", hospitalId)
+      .in("id", uniqueTestIds),
+  ]);
 
-  if (!tests || tests.length === 0) {
-    return { ok: false, error: "Selected tests not found." };
+  if (!visit || visit.status !== "open" || !patient || visit.patient_id !== input.patientId) {
+    return { ok: false, error: "Open visit for this patient was not found in this hospital." };
+  }
+  if (!tests || tests.length !== uniqueTestIds.length) {
+    return { ok: false, error: "One or more selected tests were not found in this hospital." };
   }
 
-  const bill = await createBillForModule({
-    hospitalId: ctx.hospitalId,
-    actorUserId: ctx.userId,
-    patientId: input.patientId,
-    visitId: input.visitId,
-    category: "lab_patient",
-    lines: tests.map((t) => ({
-      description: t.name,
-      quantity: 1,
-      unitPriceMinor: t.price_minor,
-    })),
-  });
+  let bill: Awaited<ReturnType<typeof createBillForModule>>;
+  try {
+    bill = await createBillForModule({
+      hospitalId,
+      actorUserId: ctx.userId,
+      patientId: input.patientId,
+      visitId: input.visitId,
+      category: "lab_patient",
+      lines: tests.map((t) => ({
+        description: t.name,
+        quantity: 1,
+        unitPriceMinor: t.price_minor,
+      })),
+    });
+  } catch (error) {
+    return { ok: false, error: error instanceof Error ? error.message : "Failed to create bill." };
+  }
 
   const { data: order, error: ordErr } = await admin
     .from("lab_orders")
     .insert({
-      hospital_id: ctx.hospitalId,
+      hospital_id: hospitalId,
       patient_id: input.patientId,
       visit_id: input.visitId,
       doctor_id: ctx.userId,
@@ -477,12 +555,18 @@ export async function createLabOrderWithBill(input: {
     .single();
 
   if (ordErr || !order) {
+    await cancelUnpaidBill({
+      hospitalId,
+      actorUserId: ctx.userId,
+      invoiceId: bill.invoiceId,
+      reason: "Lab order creation failed",
+    });
     return { ok: false, error: ordErr?.message ?? "Failed to create lab order." };
   }
 
   const { error: itemErr } = await admin.from("lab_order_items").insert(
     tests.map((t) => ({
-      hospital_id: ctx.hospitalId!,
+      hospital_id: hospitalId,
       lab_order_id: order.id,
       test_id: t.id,
       status: "pending",
@@ -490,7 +574,20 @@ export async function createLabOrderWithBill(input: {
     })),
   );
 
-  if (itemErr) return { ok: false, error: itemErr.message };
+  if (itemErr) {
+    await admin
+      .from("lab_orders")
+      .update({ status: "cancelled" })
+      .eq("id", order.id)
+      .eq("hospital_id", hospitalId);
+    await cancelUnpaidBill({
+      hospitalId,
+      actorUserId: ctx.userId,
+      invoiceId: bill.invoiceId,
+      reason: "Lab order creation failed",
+    });
+    return { ok: false, error: itemErr.message };
+  }
 
   return { ok: true, labOrderId: order.id, billNo: bill.billNo };
 }

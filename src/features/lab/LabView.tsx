@@ -1,7 +1,9 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 
+import { useAutoRefresh } from "@/lib/hooks/use-auto-refresh";
 import {
   addLabTestAction,
   createWalkInLabOrderAction,
@@ -20,6 +22,8 @@ export function LabView({
   orders: LabOrderViewRow[];
   tests: LabTestRow[];
 }) {
+  const router = useRouter();
+  useAutoRefresh();
   const [tab, setTab] = useState<"orders" | "walkin" | "catalog">("orders");
   const [pending, startTransition] = useTransition();
   const [message, setMessage] = useState<{ type: "ok" | "err"; text: string } | null>(null);
@@ -104,14 +108,38 @@ export function LabView({
                         <strong>{ord.billStatus}</strong>) · Order: <strong>{ord.status}</strong>
                       </p>
                     </div>
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      onClick={() => window.open(`/app/print/lab/${ord.id}`, "_blank")}
-                    >
-                      Print Report
-                    </Button>
+                    <div className="flex flex-wrap gap-2">
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={() =>
+                          window.open(`/app/print/test-request/${ord.id}`, "_blank")
+                        }
+                      >
+                        Print Test Slip
+                      </Button>
+                      {ord.isWalkIn ? (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          onClick={() =>
+                            window.open(`/app/print/lab-walkin/${ord.id}`, "_blank")
+                          }
+                        >
+                          Print Walk-in Slip
+                        </Button>
+                      ) : null}
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={() => window.open(`/app/print/lab/${ord.id}`, "_blank")}
+                      >
+                        Print Report
+                      </Button>
+                    </div>
                   </div>
                 </CardHeader>
                 <CardContent className="space-y-2">
@@ -125,7 +153,10 @@ export function LabView({
                         setMessage(null);
                         const res = await saveLabResultAction(ord.id, item.id, text);
                         if (!res.ok) setMessage({ type: "err", text: res.error });
-                        else setMessage({ type: "ok", text: `Saved ${item.testName} result.` });
+                        else {
+                          setMessage({ type: "ok", text: `Saved ${item.testName} result.` });
+                          router.refresh();
+                        }
                       }}
                     />
                   ))}
@@ -226,6 +257,7 @@ export function LabView({
                     });
                     setWalkName("");
                     setWalkTests([]);
+                    router.refresh();
                   }
                 });
               }}
@@ -248,7 +280,10 @@ export function LabView({
                 startTransition(async () => {
                   const res = await addLabTestAction(fd);
                   if (!res.ok) setMessage({ type: "err", text: res.error });
-                  else setMessage({ type: "ok", text: "Test added." });
+                  else {
+                    setMessage({ type: "ok", text: "Test added." });
+                    router.refresh();
+                  }
                 });
               }}
               className="space-y-3 border-b border-border pb-4"

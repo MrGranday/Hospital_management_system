@@ -45,23 +45,46 @@ export function isHospitalRole(value: string): value is HospitalRole {
   return (HOSPITAL_ROLES as readonly string[]).includes(value);
 }
 
+export type AppPage =
+  | "dashboard"
+  | "patients"
+  | "appointments"
+  | "opd"
+  | "cashier"
+  | "pharmacy"
+  | "lab"
+  | "ipd"
+  | "finance"
+  | "settings"
+  | "staff"
+  | "activity-log";
+
 export type AppNavItem = {
-  page:
-    | "dashboard"
-    | "patients"
-    | "appointments"
-    | "opd"
-    | "cashier"
-    | "pharmacy"
-    | "lab"
-    | "ipd"
-    | "finance"
-    | "settings"
-    | "staff"
-    | "activity-log";
+  page: AppPage;
   label: string;
   href: string;
 };
+
+export function getAllowedPagesForRole(role: string, hasIpd: boolean): AppPage[] {
+  if (role === "hospital_admin") {
+    const allPages: AppPage[] = [
+      "dashboard",
+      "patients",
+      "appointments",
+      "opd",
+      "cashier",
+      "pharmacy",
+      "lab",
+      "ipd",
+      "finance",
+      "settings",
+      "staff",
+      "activity-log",
+    ];
+    return allPages.filter((page) => page !== "ipd" || hasIpd);
+  }
+  return getNavForRole(role, hasIpd).map((item) => item.page);
+}
 
 export function getNavForRole(role: string, hasIpd: boolean): AppNavItem[] {
   switch (role) {

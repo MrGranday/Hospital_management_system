@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 
 import {
@@ -22,11 +23,14 @@ export function AppointmentsView({
   initialPatients,
   departments,
   initialAppointments,
+  today,
 }: {
   initialPatients: PatientRow[];
   departments: DepartmentDoctorOption[];
   initialAppointments: AppointmentRow[];
+  today: string;
 }) {
+  const router = useRouter();
   const [patients, setPatients] = useState<PatientRow[]>(initialPatients);
   const [selectedPatient, setSelectedPatient] = useState<PatientRow | null>(null);
   const [selectedDeptId, setSelectedDeptId] = useState<string>(
@@ -36,9 +40,7 @@ export function AppointmentsView({
     departments[0]?.doctors[0]?.userId ?? "",
   );
   const [visitType, setVisitType] = useState<"opd" | "emergency">("opd");
-  const [appointmentDate, setAppointmentDate] = useState<string>(
-    new Date().toISOString().slice(0, 10),
-  );
+  const [appointmentDate, setAppointmentDate] = useState<string>(today);
   const [pending, startTransition] = useTransition();
   const [message, setMessage] = useState<{ type: "ok" | "err"; text: string } | null>(null);
 
@@ -217,6 +219,7 @@ export function AppointmentsView({
                     text: `Booked Token #${res.tokenNumber}. Fee bill ${res.billNo} sent to cashier.`,
                   });
                   setSelectedPatient(null);
+                  router.refresh();
                 }
               });
             }}
@@ -248,7 +251,16 @@ export function AppointmentsView({
                 </div>
               </div>
 
-              <div className="flex gap-2">
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => window.open(`/app/print/token/${a.id}`, "_blank")}
+                >
+                  Print Token
+                </Button>
+
                 {a.status === "scheduled" ? (
                   <Button
                     type="button"
@@ -256,7 +268,13 @@ export function AppointmentsView({
                     disabled={pending}
                     onClick={() =>
                       startTransition(async () => {
-                        await checkInAppointmentAction(a.id);
+                        setMessage(null);
+                        const res = await checkInAppointmentAction(a.id);
+                        if (!res.ok) setMessage({ type: "err", text: res.error });
+                        else {
+                          setMessage({ type: "ok", text: `Checked in token #${a.token_number}.` });
+                          router.refresh();
+                        }
                       })
                     }
                   >
@@ -273,7 +291,16 @@ export function AppointmentsView({
                     onClick={() => {
                       if (!window.confirm(`Cancel appointment for ${a.patient_name}?`)) return;
                       startTransition(async () => {
-                        await cancelAppointmentAction(a.id, "Cancelled at reception");
+                        setMessage(null);
+                        const res = await cancelAppointmentAction(
+                          a.id,
+                          "Cancelled at reception",
+                        );
+                        if (!res.ok) setMessage({ type: "err", text: res.error });
+                        else {
+                          setMessage({ type: "ok", text: `Cancelled token #${a.token_number}.` });
+                          router.refresh();
+                        }
                       });
                     }}
                   >
