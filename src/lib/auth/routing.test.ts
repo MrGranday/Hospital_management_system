@@ -8,6 +8,7 @@ const superAdminClaims: SessionClaims = {
   hospitalId: null,
   role: "super_admin",
   permissions: ["audit:read", "hospitals:manage", "hospitals:read"],
+  modules: [],
   mustChangePassword: false,
   username: "admin",
   aal: "aal1",
@@ -18,6 +19,7 @@ const hospitalAdminClaims: SessionClaims = {
   hospitalId: "a35023d7-05ad-494d-8499-460f71c301c9",
   role: "hospital_admin",
   permissions: ["users:read", "patients:read"],
+  modules: ["reception", "opd"],
   mustChangePassword: false,
   username: "ahmadshah",
   aal: "aal1",
@@ -28,6 +30,7 @@ const doctorClaims: SessionClaims = {
   hospitalId: "a35023d7-05ad-494d-8499-460f71c301c9",
   role: "doctor",
   permissions: ["patients:read"],
+  modules: ["reception", "opd"],
   mustChangePassword: false,
   username: "doctor1",
   aal: "aal1",
@@ -37,6 +40,10 @@ describe("resolveRoute", () => {
   describe("unauthenticated", () => {
     it("allows access to public paths like /login", () => {
       expect(resolveRoute(null, "/login")).toEqual({ type: "pass" });
+    });
+
+    it("allows unauthenticated access to the health endpoint", () => {
+      expect(resolveRoute(null, "/api/health")).toEqual({ type: "pass" });
     });
 
     it("redirects protected paths to /login", () => {
@@ -73,10 +80,10 @@ describe("resolveRoute", () => {
       expect(resolveRoute(superAdminClaims, "/login")).toEqual({ type: "redirect", target: "/mfa" });
     });
 
-    it("allows hospital_admin on /mfa and redirects other paths to /mfa", () => {
-      expect(resolveRoute(hospitalAdminClaims, "/mfa")).toEqual({ type: "pass" });
-      expect(resolveRoute(hospitalAdminClaims, "/")).toEqual({ type: "redirect", target: "/mfa" });
-      expect(resolveRoute(hospitalAdminClaims, "/patients")).toEqual({ type: "redirect", target: "/mfa" });
+    it("does not require MFA for hospital_admin", () => {
+      expect(resolveRoute(hospitalAdminClaims, "/mfa")).toEqual({ type: "redirect", target: "/" });
+      expect(resolveRoute(hospitalAdminClaims, "/")).toEqual({ type: "pass" });
+      expect(resolveRoute(hospitalAdminClaims, "/app/settings")).toEqual({ type: "pass" });
     });
   });
 
@@ -106,6 +113,13 @@ describe("resolveRoute", () => {
       expect(resolveRoute(doctorClaims, "/patients")).toEqual({ type: "pass" });
       expect(resolveRoute(doctorClaims, "/mfa")).toEqual({ type: "redirect", target: "/" });
       expect(resolveRoute(doctorClaims, "/platform")).toEqual({ type: "redirect", target: "/" });
+    });
+
+    it("keeps the health endpoint public for signed-in users", () => {
+      expect(resolveRoute(hospitalAdminAal2, "/api/health")).toEqual({ type: "pass" });
+      expect(resolveRoute({ ...superAdminClaims, mustChangePassword: true }, "/api/health")).toEqual({
+        type: "pass",
+      });
     });
   });
 });

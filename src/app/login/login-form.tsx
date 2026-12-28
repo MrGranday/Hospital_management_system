@@ -1,86 +1,149 @@
 "use client";
 
-import { useActionState } from "react";
-import { LockKeyhole, Stethoscope } from "lucide-react";
+import { useActionState, useState, useTransition, type FocusEvent } from "react";
+import { useRouter } from "next/navigation";
+import { Building2, LockKeyhole, ShieldCheck, Stethoscope } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { signInAction } from "@/server/auth/actions";
+import {
+  preloadHospitalAction,
+  signInAction,
+  type PreloadedHospital,
+} from "@/server/auth/actions";
 
 export default function LoginForm() {
+  const router = useRouter();
   const [state, formAction, pending] = useActionState(signInAction, undefined);
+  const [hospital, setHospital] = useState<PreloadedHospital | null>(null);
+  const [hospitalError, setHospitalError] = useState<string | null>(null);
+  const [preloading, startPreload] = useTransition();
+
+  function handleHospitalBlur(event: FocusEvent<HTMLInputElement>) {
+    const code = event.currentTarget.value.trim();
+    if (!code) {
+      setHospital(null);
+      setHospitalError(null);
+      return;
+    }
+
+    router.prefetch("/app/dashboard");
+
+    startPreload(async () => {
+      const result = await preloadHospitalAction(code);
+      if (!result.ok) {
+        setHospital(null);
+        setHospitalError("Hospital code could not be verified.");
+        return;
+      }
+      setHospital(result.hospital);
+      setHospitalError(null);
+    });
+  }
 
   return (
-    <main className="min-h-screen flex items-center justify-center bg-background px-4">
-      <div className="w-full max-w-sm">
-        <div className="flex items-center gap-3 mb-8">
-          <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-primary text-primary-foreground">
-            <Stethoscope className="h-6 w-6" aria-hidden="true" />
+    <main className="min-h-screen bg-classic-grid flex items-center justify-center px-4 py-10">
+      <div className="w-full max-w-md">
+        <div className="rounded-xl border border-border bg-card shadow-[0_6px_24px_rgba(19,34,41,0.08)] overflow-hidden">
+          {/* Classic top institutional band (solid, zero gradient) */}
+          <div className="bg-[#132229] px-7 py-6 text-white border-b border-[#243944]">
+            <div className="flex items-center gap-3.5">
+              <div className="flex h-11 w-11 items-center justify-center rounded-lg bg-[#1F6B7E] text-white border border-white/15">
+                <Stethoscope className="h-5 w-5" aria-hidden="true" />
+              </div>
+              <div>
+                <p className="text-lg font-semibold tracking-tight leading-tight">MediCore</p>
+                <p className="text-xs text-[#B6C8D0]">Hospital &amp; Clinic Management</p>
+              </div>
+            </div>
           </div>
-          <div>
-            <p className="text-lg font-semibold tracking-tight">MediCore</p>
-            <p className="text-xs text-muted-foreground">Hospital Management System</p>
+
+          <div className="p-7">
+            <h1 className="text-xl font-semibold tracking-tight text-foreground">
+              Staff Sign In
+            </h1>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Enter your hospital code and the username issued by your administrator.
+            </p>
+
+            <form action={formAction} className="mt-6 space-y-4" noValidate>
+              <div className="space-y-1.5">
+                <Label htmlFor="hospitalCode">Hospital code</Label>
+                <Input
+                  id="hospitalCode"
+                  name="hospitalCode"
+                  autoComplete="organization"
+                  autoCapitalize="none"
+                  placeholder="e.g. test-hospital"
+                  spellCheck={false}
+                  onBlur={handleHospitalBlur}
+                  required
+                />
+                {preloading ? (
+                  <p className="text-xs text-muted-foreground">Verifying hospital code...</p>
+                ) : null}
+                {hospital ? (
+                  <div className="flex items-center gap-2 rounded-md border border-[#CFE2D6] bg-[#EDF7F1] px-2.5 py-1.5 text-xs text-[#15623A]">
+                    <Building2 className="h-3.5 w-3.5 shrink-0" />
+                    <span>
+                      Signing in to <strong>{hospital.name}</strong>
+                    </span>
+                  </div>
+                ) : null}
+                {hospitalError ? (
+                  <p className="text-xs text-destructive">{hospitalError}</p>
+                ) : null}
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="username">Username</Label>
+                <Input
+                  id="username"
+                  name="username"
+                  autoComplete="username"
+                  autoCapitalize="none"
+                  placeholder="e.g. test.reception"
+                  spellCheck={false}
+                  required
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="password">Password</Label>
+                <Input
+                  id="password"
+                  name="password"
+                  type="password"
+                  autoComplete="current-password"
+                  required
+                />
+              </div>
+
+              {state?.error ? (
+                <div
+                  role="alert"
+                  className="flex items-start gap-2 rounded-md border border-[#F3C6C3] bg-[#FDF2F2] p-3 text-sm text-destructive"
+                >
+                  <LockKeyhole className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span>{state.error}</span>
+                </div>
+              ) : null}
+
+              <Button type="submit" size="lg" className="w-full" disabled={pending}>
+                {pending ? "Signing in..." : "Sign in"}
+              </Button>
+            </form>
+
+            <div className="mt-6 flex items-start gap-2 border-t border-border pt-4 text-xs text-muted-foreground">
+              <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+              <span>
+                Accounts are managed by your hospital administrator. Data is strictly isolated per
+                facility.
+              </span>
+            </div>
           </div>
         </div>
-
-        <h1 className="text-xl font-semibold tracking-tight">Sign in</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Use the hospital code and username issued by your administrator.
-        </p>
-
-        <form action={formAction} className="mt-6 space-y-4" noValidate>
-          <div className="space-y-2">
-            <Label htmlFor="hospitalCode">Hospital code</Label>
-            <Input
-              id="hospitalCode"
-              name="hospitalCode"
-              autoComplete="organization"
-              autoCapitalize="none"
-              spellCheck={false}
-              required
-            />
-          </div>
-
-          <div className="space-y-2">
-            <Label htmlFor="username">Username</Label>
-            <Input
-              id="username"
-              name="username"
-              autoComplete="username"
-              autoCapitalize="none"
-              spellCheck={false}
-              required
-            />
-          </div>
-
-          <div className="space-y-2">
-            <Label htmlFor="password">Password</Label>
-            <Input
-              id="password"
-              name="password"
-              type="password"
-              autoComplete="current-password"
-              required
-            />
-          </div>
-
-          {state?.error ? (
-            <p role="alert" className="flex items-start gap-2 text-sm text-destructive">
-              <LockKeyhole className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-              {state.error}
-            </p>
-          ) : null}
-
-          <Button type="submit" className="w-full" disabled={pending}>
-            {pending ? "Signing in..." : "Sign in"}
-          </Button>
-        </form>
-
-        <p className="mt-6 text-xs text-muted-foreground">
-          Accounts are created by your hospital administrator. There is no self-service
-          registration or password reset.
-        </p>
       </div>
     </main>
   );

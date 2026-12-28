@@ -9,7 +9,7 @@ export const INVOICE_STATUS_VALUES = [
   "credited",
 ] as const;
 
-export const PAYMENT_METHOD_VALUES = ["cash", "card", "insurance", "transfer"] as const;
+export const PAYMENT_METHOD_VALUES = ["cash", "card", "transfer"] as const;
 
 export const BILLING_PAGE_SIZE = 25;
 
@@ -29,7 +29,6 @@ export const paymentMethodLabel = (method: string): string => {
   const labels: Record<string, string> = {
     cash: "Cash",
     card: "Card",
-    insurance: "Insurance",
     transfer: "Bank Transfer",
   };
   return labels[method] ?? method;

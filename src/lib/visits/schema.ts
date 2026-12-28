@@ -126,6 +126,12 @@ export const vitalsCreateSchema = z.object({
     "Height must be positive",
     "",
   ),
+  painScore: optionalNumber(
+    0,
+    10,
+    "Pain score must be at least 0",
+    "Pain score must be at most 10",
+  ),
   notes: optionalText(1000, "Use 1000 characters or fewer."),
 });
 

@@ -71,6 +71,23 @@ export const labOrderUpdateSchema = labOrderCreateSchema.extend({
 
 export type LabOrderUpdateInput = z.infer<typeof labOrderUpdateSchema>;
 
+export const labOrderStartSchema = z.object({
+  orderId: z.string().uuid("Unknown lab order."),
+});
+
+export type LabOrderStartInput = z.infer<typeof labOrderStartSchema>;
+
+export const labOrderCancelSchema = z.object({
+  orderId: z.string().uuid("Unknown lab order."),
+  reason: z
+    .string()
+    .trim()
+    .min(3, "Enter a cancellation reason.")
+    .max(300, "Use 300 characters or fewer."),
+});
+
+export type LabOrderCancelInput = z.infer<typeof labOrderCancelSchema>;
+
 export const labOrderItemCreateSchema = z.object({
   labOrderId: z.string().uuid("Select a valid lab order."),
   testName: z.string().trim().min(1, "Enter a test name.").max(200, "Use 200 characters or fewer."),

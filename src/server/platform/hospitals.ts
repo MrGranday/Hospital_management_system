@@ -3,29 +3,41 @@ import "server-only";
 import { randomBytes } from "node:crypto";
 
 import { toLoginIdentifier } from "@/lib/auth/identifier";
-import type { HospitalCreateInput } from "@/lib/platform/schema";
+import {
+  HOSPITAL_LOGO_BUCKET,
+  HOSPITAL_LOGO_MAX_BYTES,
+  logoExtensionForMime,
+} from "@/lib/logo";
+import type { HospitalCreateInput, HospitalUpdateInput } from "@/lib/platform/schema";
+import { getSuperAdminContext } from "@/server/platform/guard";
 import { createSupabaseAdminClient } from "@/server/supabase/admin";
 import { createSupabaseServerClient } from "@/server/supabase/server";
 
-const DEFAULT_COUNTERS = [
-  "mrn",
-  "invoice",
-  "lab_order",
-  "purchase_order",
-  "goods_receipt",
-  "expense",
-] as const;
-
-export type HospitalStatus = "active" | "suspended" | "archived";
+export type HospitalStatus = "active" | "suspended";
 
 export type HospitalSummary = {
   id: string;
   code: string;
-  name: string;
+  nameEn: string;
+  nameLocal: string;
   status: HospitalStatus;
-  country: string;
+  hasIpd: boolean;
   timezone: string;
   currency: string;
+  address: string;
+  phones: string[];
+  logoPath: string | null;
+  created_at: string;
+  users_count: number;
+};
+
+export type HospitalUser = {
+  user_id: string;
+  username: string;
+  full_name: string;
+  role: string;
+  is_active: boolean;
+  must_change_password: boolean;
   created_at: string;
 };
 
@@ -37,201 +49,477 @@ export type ResetPasswordResult =
   | { ok: true; username: string; tempPassword: string }
   | { ok: false; error: string };
 
-const HOSPITAL_COLUMNS = "id, code, name, status, country, timezone, currency, created_at";
+export type CreateHospitalAdminResult =
+  | { ok: true; username: string; tempPassword: string }
+  | { ok: false; error: string };
 
-export async function listHospitals(): Promise<HospitalSummary[]> {
-  const supabase = await createSupabaseServerClient();
-  const { data, error } = await supabase
-    .from("hospitals")
-    .select(HOSPITAL_COLUMNS)
-    .order("name");
+export type PlatformAuditEvent = {
+  id: string | number;
+  occurred_at: string;
+  action: string;
+  table_name: string;
+  actor_role: string | null;
+  record_id: string | null;
+  hospital_id: string | null;
+};
 
-  if (error) throw new Error(error.message);
-  return (data ?? []) as HospitalSummary[];
-}
-
-export async function getHospital(id: string): Promise<HospitalSummary | null> {
-  const supabase = await createSupabaseServerClient();
-  const { data, error } = await supabase
-    .from("hospitals")
-    .select(HOSPITAL_COLUMNS)
-    .eq("id", id)
-    .maybeSingle();
-
-  if (error) throw new Error(error.message);
-  return (data as HospitalSummary | null) ?? null;
-}
-
-export async function listPlatformAuditEvents(limit = 100) {
-  const supabase = await createSupabaseServerClient();
-  const { data, error } = await supabase.rpc("list_platform_audit_events", {
-    p_limit: limit,
-  });
-
-  if (error) throw new Error(error.message);
-  return data ?? [];
-}
+export type PlatformDashboardMetrics = {
+  totalHospitals: number;
+  activeHospitals: number;
+  suspendedHospitals: number;
+  totalUsers: number;
+  recentHospitals: HospitalSummary[];
+};
 
 function generateTempPassword(): string {
   return randomBytes(12).toString("base64url");
 }
 
+function normalizeStatus(status: string): HospitalStatus {
+  return status === "suspended" ? "suspended" : "active";
+}
+
+function mapHospitalRow(
+  row: {
+    id: string;
+    code: string;
+    name_en: string;
+    name_local: string;
+    status: string;
+    has_ipd: boolean;
+    timezone: string;
+    currency: string;
+    address: string;
+    phones: string[];
+    logo_path: string | null;
+    created_at: string;
+  },
+  usersCount: number,
+): HospitalSummary {
+  return {
+    id: row.id,
+    code: row.code,
+    nameEn: row.name_en,
+    nameLocal: row.name_local,
+    status: normalizeStatus(row.status),
+    hasIpd: row.has_ipd,
+    timezone: row.timezone,
+    currency: row.currency,
+    address: row.address,
+    phones: row.phones ?? [],
+    logoPath: row.logo_path,
+    created_at: row.created_at,
+    users_count: usersCount,
+  };
+}
+
+export async function getPlatformDashboardMetrics(): Promise<PlatformDashboardMetrics> {
+  const ctx = await getSuperAdminContext();
+  if (!ctx) {
+    return {
+      totalHospitals: 0,
+      activeHospitals: 0,
+      suspendedHospitals: 0,
+      totalUsers: 0,
+      recentHospitals: [],
+    };
+  }
+
+  const admin = createSupabaseAdminClient();
+  const [{ data: hospitals }, { count: usersCount }] = await Promise.all([
+    admin
+      .from("hospitals")
+      .select("id, code, name_en, name_local, status, has_ipd, timezone, currency, address, phones, logo_path, created_at")
+      .order("created_at", { ascending: false }),
+    admin
+      .from("profiles")
+      .select("user_id", { count: "exact", head: true })
+      .not("hospital_id", "is", null),
+  ]);
+
+  const rows = hospitals ?? [];
+  const activeHospitals = rows.filter((h) => h.status === "active").length;
+  const suspendedHospitals = rows.filter((h) => h.status === "suspended").length;
+
+  return {
+    totalHospitals: rows.length,
+    activeHospitals,
+    suspendedHospitals,
+    totalUsers: usersCount ?? 0,
+    recentHospitals: rows.slice(0, 5).map((r) => mapHospitalRow(r, 0)),
+  };
+}
+
+export async function listHospitals(filters?: {
+  search?: string;
+  status?: "all" | HospitalStatus;
+}): Promise<HospitalSummary[]> {
+  const ctx = await getSuperAdminContext();
+  if (!ctx) return [];
+
+  const admin = createSupabaseAdminClient();
+  let query = admin
+    .from("hospitals")
+    .select("id, code, name_en, name_local, status, has_ipd, timezone, currency, address, phones, logo_path, created_at")
+    .order("created_at", { ascending: false });
+
+  if (filters?.status && filters.status !== "all") {
+    query = query.eq("status", filters.status);
+  }
+  if (filters?.search?.trim()) {
+    const q = filters.search.trim();
+    query = query.or(`name_en.ilike.%${q}%,name_local.ilike.%${q}%,code.ilike.%${q}%`);
+  }
+
+  const [{ data: hospitals }, { data: profileRows }] = await Promise.all([
+    query,
+    admin.from("profiles").select("hospital_id").not("hospital_id", "is", null),
+  ]);
+
+  const counts = new Map<string, number>();
+  for (const p of profileRows ?? []) {
+    if (p.hospital_id) {
+      counts.set(p.hospital_id, (counts.get(p.hospital_id) ?? 0) + 1);
+    }
+  }
+
+  return (hospitals ?? []).map((row) => mapHospitalRow(row, counts.get(row.id) ?? 0));
+}
+
+export async function getHospitalDetails(hospitalId: string): Promise<HospitalSummary | null> {
+  const ctx = await getSuperAdminContext();
+  if (!ctx) return null;
+
+  const admin = createSupabaseAdminClient();
+  const [{ data: hospital }, { count }] = await Promise.all([
+    admin
+      .from("hospitals")
+      .select("id, code, name_en, name_local, status, has_ipd, timezone, currency, address, phones, logo_path, created_at")
+      .eq("id", hospitalId)
+      .maybeSingle(),
+    admin
+      .from("profiles")
+      .select("user_id", { count: "exact", head: true })
+      .eq("hospital_id", hospitalId),
+  ]);
+
+  if (!hospital) return null;
+  return mapHospitalRow(hospital, count ?? 0);
+}
+
+export async function listHospitalUsers(hospitalId: string): Promise<HospitalUser[]> {
+  const ctx = await getSuperAdminContext();
+  if (!ctx) return [];
+
+  const admin = createSupabaseAdminClient();
+  const { data } = await admin
+    .from("profiles")
+    .select("user_id, username, full_name, role, is_active, must_change_password, created_at")
+    .eq("hospital_id", hospitalId)
+    .order("created_at", { ascending: false });
+
+  return data ?? [];
+}
+
 export async function provisionHospital(
   input: HospitalCreateInput,
-  actorId: string,
+  actorUserId: string,
 ): Promise<ProvisionResult> {
   const admin = createSupabaseAdminClient();
-  const tempPassword = generateTempPassword();
-  const email = toLoginIdentifier(input.code, input.adminUsername);
 
-  let hospitalId: string | null = null;
-  let createdUserId: string | null = null;
-
-  try {
-    const { data: hospital, error: hospitalError } = await admin
-      .from("hospitals")
-      .insert({
-        code: input.code,
-        name: input.name,
-        country: input.country,
-        timezone: input.timezone,
-        currency: input.currency,
-        created_by: actorId,
-      })
-      .select("id")
-      .single();
-
-    if (hospitalError) throw new Error(hospitalError.message);
-    hospitalId = hospital.id;
-    const newHospitalId = hospital.id;
-
-    const { error: settingsError } = await admin.from("hospital_settings").insert({
-      hospital_id: newHospitalId,
-      currency: input.currency,
-      timezone: input.timezone,
-    });
-    if (settingsError) throw new Error(settingsError.message);
-
-    const { error: countersError } = await admin.from("hospital_counters").insert(
-      DEFAULT_COUNTERS.map((name) => ({ hospital_id: newHospitalId, name })),
-    );
-    if (countersError) throw new Error(countersError.message);
-
-    const { data: createdUser, error: userError } = await admin.auth.admin.createUser({
-      email,
-      password: tempPassword,
-      email_confirm: true,
-    });
-    if (userError) throw new Error(userError.message);
-    createdUserId = createdUser.user.id;
-
-    const { error: profileError } = await admin.from("profiles").insert({
-      user_id: createdUserId,
-      hospital_id: newHospitalId,
-      username: input.adminUsername,
-      full_name: input.adminFullName,
-      must_change_password: true,
-      created_by: actorId,
-    });
-    if (profileError) throw new Error(profileError.message);
-
-    const { data: role, error: roleError } = await admin
-      .from("roles")
-      .select("id")
-      .eq("key", "hospital_admin")
-      .single();
-    if (roleError) throw new Error(roleError.message);
-
-    const { error: grantError } = await admin
-      .from("user_roles")
-      .insert({ user_id: createdUserId, role_id: role.id });
-    if (grantError) throw new Error(grantError.message);
-
-    return {
-      ok: true,
-      hospitalId,
-      code: input.code,
-      username: input.adminUsername,
-      tempPassword,
-    };
-  } catch (error) {
-    if (createdUserId) {
-      await admin.from("user_roles").delete().eq("user_id", createdUserId);
-      await admin.from("profiles").delete().eq("user_id", createdUserId);
-      await admin.auth.admin.deleteUser(createdUserId);
-    }
-    if (hospitalId) {
-      await admin.from("hospital_counters").delete().eq("hospital_id", hospitalId);
-      await admin.from("hospital_settings").delete().eq("hospital_id", hospitalId);
-      await admin.from("hospitals").delete().eq("id", hospitalId);
-    }
-
-    const message = error instanceof Error ? error.message : "Provisioning failed.";
-    if (message.includes("duplicate key") || message.includes("already been registered")) {
-      return { ok: false, error: "That hospital code or administrator username is already in use." };
-    }
-    return { ok: false, error: "Could not create the hospital. Nothing was saved; try again." };
+  const { data: existing } = await admin
+    .from("hospitals")
+    .select("id")
+    .eq("code", input.code)
+    .maybeSingle();
+  if (existing) {
+    return { ok: false, error: "That hospital code is already in use." };
   }
+
+  const { data: hospital, error: hospErr } = await admin
+    .from("hospitals")
+    .insert({
+      code: input.code,
+      name_en: input.nameEn,
+      name_local: input.nameLocal,
+      address: input.address,
+      phones: input.phones,
+      has_ipd: input.hasIpd,
+      timezone: input.timezone,
+      currency: input.currency,
+      status: "active",
+    })
+    .select("id, code")
+    .single();
+
+  if (hospErr || !hospital) {
+    return { ok: false, error: hospErr?.message ?? "Could not create hospital." };
+  }
+
+  await admin.from("hospital_settings").upsert({
+    hospital_id: hospital.id,
+    calendar: "jalali",
+    print_language: "en",
+    created_by: actorUserId,
+  });
+
+  const tempPassword = generateTempPassword();
+  const email = toLoginIdentifier(hospital.code, input.adminUsername);
+  const { data: authData, error: authErr } = await admin.auth.admin.createUser({
+    email,
+    password: tempPassword,
+    email_confirm: true,
+  });
+
+  if (authErr || !authData.user) {
+    await admin.from("hospital_settings").delete().eq("hospital_id", hospital.id);
+    await admin.from("hospitals").delete().eq("id", hospital.id);
+    return { ok: false, error: authErr?.message ?? "Could not create hospital admin account." };
+  }
+
+  const { error: profErr } = await admin.from("profiles").insert({
+    user_id: authData.user.id,
+    hospital_id: hospital.id,
+    username: input.adminUsername,
+    full_name: input.adminFullName,
+    role: "hospital_admin",
+    is_active: true,
+    must_change_password: true,
+    created_by: actorUserId,
+  });
+
+  if (profErr) {
+    await admin.auth.admin.deleteUser(authData.user.id);
+    await admin.from("hospital_settings").delete().eq("hospital_id", hospital.id);
+    await admin.from("hospitals").delete().eq("id", hospital.id);
+    return { ok: false, error: profErr.message };
+  }
+
+  await admin.schema("platform").from("audit_events").insert({
+    action: "hospital_created",
+    table_name: "hospitals",
+    record_id: hospital.id,
+    hospital_id: hospital.id,
+    actor_id: actorUserId,
+    actor_role: "super_admin",
+    details: { code: hospital.code, name_en: input.nameEn, has_ipd: input.hasIpd },
+  });
+
+  return {
+    ok: true,
+    hospitalId: hospital.id,
+    code: hospital.code,
+    username: input.adminUsername,
+    tempPassword,
+  };
+}
+
+export async function updateHospital(
+  input: HospitalUpdateInput,
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  const ctx = await getSuperAdminContext();
+  if (!ctx) return { ok: false, error: "Forbidden" };
+
+  const admin = createSupabaseAdminClient();
+  const { error } = await admin
+    .from("hospitals")
+    .update({
+      name_en: input.nameEn,
+      name_local: input.nameLocal,
+      address: input.address,
+      phones: input.phones,
+      has_ipd: input.hasIpd,
+      timezone: input.timezone,
+      currency: input.currency,
+    })
+    .eq("id", input.hospitalId);
+
+  if (error) return { ok: false, error: error.message };
+
+  await admin.schema("platform").from("audit_events").insert({
+    action: "hospital_updated",
+    table_name: "hospitals",
+    record_id: input.hospitalId,
+    hospital_id: input.hospitalId,
+    actor_id: ctx.userId,
+    actor_role: "super_admin",
+    details: { name_en: input.nameEn, has_ipd: input.hasIpd },
+  });
+
+  return { ok: true };
+}
+
+export async function uploadHospitalLogo(
+  hospitalId: string,
+  file: File,
+): Promise<{ ok: true; logoPath: string } | { ok: false; error: string }> {
+  const ctx = await getSuperAdminContext();
+  if (!ctx) return { ok: false, error: "Forbidden" };
+
+  const ext = logoExtensionForMime(file.type);
+  if (!ext) return { ok: false, error: "Use a PNG, JPEG, or WebP image." };
+  if (file.size <= 0 || file.size > HOSPITAL_LOGO_MAX_BYTES) {
+    return { ok: false, error: "Logo must be 2 MB or smaller." };
+  }
+
+  const admin = createSupabaseAdminClient();
+  const { data: hospital } = await admin
+    .from("hospitals")
+    .select("id, logo_path")
+    .eq("id", hospitalId)
+    .maybeSingle();
+  if (!hospital) return { ok: false, error: "Hospital not found." };
+
+  const path = `${hospitalId}/logo-${Date.now()}.${ext}`;
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  const { error: uploadErr } = await admin.storage
+    .from(HOSPITAL_LOGO_BUCKET)
+    .upload(path, bytes, { contentType: file.type, upsert: false });
+  if (uploadErr) return { ok: false, error: uploadErr.message };
+
+  const { error: updateErr } = await admin
+    .from("hospitals")
+    .update({ logo_path: path })
+    .eq("id", hospitalId);
+  if (updateErr) {
+    await admin.storage.from(HOSPITAL_LOGO_BUCKET).remove([path]);
+    return { ok: false, error: updateErr.message };
+  }
+
+  if (hospital.logo_path && hospital.logo_path !== path) {
+    await admin.storage.from(HOSPITAL_LOGO_BUCKET).remove([hospital.logo_path]);
+  }
+
+  await admin.schema("platform").from("audit_events").insert({
+    action: "hospital_logo_updated",
+    table_name: "hospitals",
+    record_id: hospitalId,
+    hospital_id: hospitalId,
+    actor_id: ctx.userId,
+    actor_role: "super_admin",
+    details: { logo_path: path },
+  });
+
+  return { ok: true, logoPath: path };
 }
 
 export async function setHospitalStatus(
   hospitalId: string,
-  status: "active" | "suspended",
+  status: HospitalStatus,
+  reason = "",
 ): Promise<{ ok: true } | { ok: false; error: string }> {
-  const admin = createSupabaseAdminClient();
-  const { error } = await admin.from("hospitals").update({ status }).eq("id", hospitalId);
+  const ctx = await getSuperAdminContext();
+  if (!ctx) return { ok: false, error: "Forbidden" };
 
-  if (error) return { ok: false, error: "Could not update the hospital status." };
+  const admin = createSupabaseAdminClient();
+  const { error } = await admin
+    .from("hospitals")
+    .update({ status })
+    .eq("id", hospitalId);
+
+  if (error) return { ok: false, error: error.message };
+
+  await admin.schema("platform").from("audit_events").insert({
+    action: status === "suspended" ? "hospital_suspended" : "hospital_activated",
+    table_name: "hospitals",
+    record_id: hospitalId,
+    hospital_id: hospitalId,
+    actor_id: ctx.userId,
+    actor_role: "super_admin",
+    details: { status, reason },
+  });
+
   return { ok: true };
+}
+
+export async function createHospitalAdmin(
+  hospitalId: string,
+  username: string,
+  fullName: string,
+): Promise<CreateHospitalAdminResult> {
+  const ctx = await getSuperAdminContext();
+  if (!ctx) return { ok: false, error: "Forbidden" };
+
+  const admin = createSupabaseAdminClient();
+  const { data: hospital } = await admin
+    .from("hospitals")
+    .select("id, code")
+    .eq("id", hospitalId)
+    .maybeSingle();
+  if (!hospital) return { ok: false, error: "Hospital not found." };
+
+  const tempPassword = generateTempPassword();
+  const email = toLoginIdentifier(hospital.code, username);
+  const { data: authData, error: authErr } = await admin.auth.admin.createUser({
+    email,
+    password: tempPassword,
+    email_confirm: true,
+  });
+  if (authErr || !authData.user) {
+    return { ok: false, error: authErr?.message ?? "Could not create user." };
+  }
+
+  const { error: profErr } = await admin.from("profiles").insert({
+    user_id: authData.user.id,
+    hospital_id: hospital.id,
+    username,
+    full_name: fullName,
+    role: "hospital_admin",
+    is_active: true,
+    must_change_password: true,
+    created_by: ctx.userId,
+  });
+
+  if (profErr) {
+    await admin.auth.admin.deleteUser(authData.user.id);
+    return { ok: false, error: profErr.message };
+  }
+
+  return { ok: true, username, tempPassword };
 }
 
 export async function resetHospitalAdminPassword(
   hospitalId: string,
+  userId: string,
 ): Promise<ResetPasswordResult> {
+  const ctx = await getSuperAdminContext();
+  if (!ctx) return { ok: false, error: "Forbidden" };
+
   const admin = createSupabaseAdminClient();
-
-  const { data: role, error: roleError } = await admin
-    .from("roles")
-    .select("id")
-    .eq("key", "hospital_admin")
-    .single();
-  if (roleError) return { ok: false, error: "Hospital administrator role is missing." };
-
-  const { data: grants, error: grantError } = await admin
-    .from("user_roles")
-    .select("user_id")
-    .eq("role_id", role.id);
-  if (grantError) return { ok: false, error: "Could not load the hospital administrator." };
-
-  const candidateIds = (grants ?? []).map((grant) => grant.user_id);
-  if (candidateIds.length === 0) {
-    return { ok: false, error: "This hospital has no administrator account." };
-  }
-
-  const { data: profile, error: profileError } = await admin
+  const { data: profile } = await admin
     .from("profiles")
-    .select("user_id, username")
+    .select("user_id, username, hospital_id, role")
+    .eq("user_id", userId)
     .eq("hospital_id", hospitalId)
-    .in("user_id", candidateIds)
-    .order("created_at")
-    .limit(1)
     .maybeSingle();
-  if (profileError) return { ok: false, error: "Could not load the administrator profile." };
-  if (!profile?.username) {
-    return { ok: false, error: "This hospital has no administrator account." };
-  }
+
+  if (!profile) return { ok: false, error: "User not found in this hospital." };
 
   const tempPassword = generateTempPassword();
-  const { error: userError } = await admin.auth.admin.updateUserById(profile.user_id, {
+  const { error: authErr } = await admin.auth.admin.updateUserById(userId, {
     password: tempPassword,
   });
-  if (userError) return { ok: false, error: "Could not reset the administrator password." };
+  if (authErr) return { ok: false, error: authErr.message };
 
-  const { error: flagError } = await admin
+  await admin
     .from("profiles")
     .update({ must_change_password: true })
-    .eq("user_id", profile.user_id);
-  if (flagError) return { ok: false, error: "Password reset, but the change flag was not set." };
+    .eq("user_id", userId);
 
   return { ok: true, username: profile.username, tempPassword };
+}
+
+export async function listPlatformAuditEvents(): Promise<PlatformAuditEvent[]> {
+  const ctx = await getSuperAdminContext();
+  if (!ctx) return [];
+
+  const supabase = await createSupabaseServerClient();
+  const { data } = await supabase
+    .schema("platform")
+    .from("audit_events")
+    .select("id, occurred_at, action, table_name, actor_role, record_id, hospital_id")
+    .order("occurred_at", { ascending: false })
+    .limit(100);
+
+  return data ?? [];
 }

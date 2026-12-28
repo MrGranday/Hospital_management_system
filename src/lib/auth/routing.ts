@@ -2,6 +2,7 @@ import type { SessionClaims } from "@/lib/auth/claims";
 import { isMfaSatisfied } from "@/lib/auth/mfa";
 
 export const PUBLIC_PATHS = new Set(["/login"]);
+const ALWAYS_PUBLIC_PATHS = new Set(["/api/health"]);
 
 export type RouteDecision =
   | { type: "pass" }
@@ -11,6 +12,10 @@ export function resolveRoute(
   claims: SessionClaims | null,
   pathname: string,
 ): RouteDecision {
+  if (ALWAYS_PUBLIC_PATHS.has(pathname)) {
+    return { type: "pass" };
+  }
+
   if (!claims) {
     return PUBLIC_PATHS.has(pathname)
       ? { type: "pass" }

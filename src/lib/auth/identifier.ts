@@ -2,8 +2,9 @@ import { z } from "zod";
 
 // Supabase Auth requires an email-shaped identifier. Users only ever enter a
 // hospital code and username, so the server derives the internal address.
-// The `.invalid` TLD can never receive mail (RFC 2606).
-export const LOGIN_IDENTIFIER_DOMAIN = "medicore.invalid";
+// The hospital code keeps usernames globally unique inside Supabase Auth.
+export const LOGIN_IDENTIFIER_DOMAIN = "medicore.binarycode.tech";
+export const LOGIN_USERNAME_SUFFIX = `@${LOGIN_IDENTIFIER_DOMAIN}`;
 export const PLATFORM_HOSPITAL_CODE = "platform";
 export const RESERVED_HOSPITAL_CODES = new Set([PLATFORM_HOSPITAL_CODE]);
 
@@ -11,6 +12,8 @@ export const hospitalCodeSchema = z
   .string()
   .trim()
   .toLowerCase()
+  .min(3, "Hospital code must be at least 3 characters.")
+  .max(30, "Hospital code must be at most 30 characters.")
   .regex(
     /^[a-z0-9](?:[a-z0-9-]{0,30}[a-z0-9])?$/,
     "Hospital code may only contain lowercase letters, digits and dashes.",
@@ -25,9 +28,20 @@ export const usernameSchema = z
     "Username may only contain letters, digits, dots, dashes and underscores.",
   );
 
+export const loginUsernameSchema = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .transform((value) =>
+    value.endsWith(LOGIN_USERNAME_SUFFIX)
+      ? value.slice(0, -LOGIN_USERNAME_SUFFIX.length)
+      : value,
+  )
+  .pipe(usernameSchema);
+
 export const loginInputSchema = z.object({
   hospitalCode: hospitalCodeSchema,
-  username: usernameSchema,
+  username: loginUsernameSchema,
   password: z.string().min(1),
 });
 
@@ -47,4 +61,32 @@ export type PasswordChangeInput = z.infer<typeof passwordChangeSchema>;
 
 export function toLoginIdentifier(hospitalCode: string, username: string): string {
   return `${username}@${hospitalCode}.${LOGIN_IDENTIFIER_DOMAIN}`;
+}
+
+export function toLoginUsername(username: string): string {
+  const local = username.endsWith(LOGIN_USERNAME_SUFFIX)
+    ? username.slice(0, -LOGIN_USERNAME_SUFFIX.length)
+    : username;
+  return `${local}${LOGIN_USERNAME_SUFFIX}`;
+}
+
+export function usernameFromFullName(fullName: string): string {
+  const normalized = fullName
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase();
+
+  let username = normalized
+    .split(/[^a-z0-9]+/)
+    .filter(Boolean)
+    .join(".")
+    .replace(/^[._-]+|[._-]+$/g, "");
+
+  if (username.length > 30) {
+    username = username.slice(0, 30).replace(/[._-]+$/g, "");
+  }
+
+  if (username.length < 3) return "user";
+
+  return username;
 }

@@ -2,8 +2,10 @@ import { describe, expect, it } from "vitest";
 
 import {
   LAB_PAGE_SIZE,
+  labOrderCancelSchema,
   labOrderCreateSchema,
   labOrderItemCreateSchema,
+  labOrderStartSchema,
   labOrderUpdateSchema,
   labQuerySchema,
   labResultCreateSchema,
@@ -47,6 +49,29 @@ describe("lab schema", () => {
     });
     expect(parsed.version).toBe(2);
     expect(parsed.status).toBe("completed");
+  });
+
+  it("accepts a valid start transition", () => {
+    const parsed = labOrderStartSchema.parse({
+      orderId: "5f7b2c1e-5a65-4f6d-9d5e-0d9b1c8a7e66",
+    });
+    expect(parsed.orderId).toBe("5f7b2c1e-5a65-4f6d-9d5e-0d9b1c8a7e66");
+    expect(labOrderStartSchema.safeParse({ orderId: "nope" }).success).toBe(false);
+  });
+
+  it("requires a real cancellation reason", () => {
+    expect(
+      labOrderCancelSchema.safeParse({
+        orderId: "5f7b2c1e-5a65-4f6d-9d5e-0d9b1c8a7e66",
+        reason: "  ",
+      }).success,
+    ).toBe(false);
+
+    const parsed = labOrderCancelSchema.parse({
+      orderId: "5f7b2c1e-5a65-4f6d-9d5e-0d9b1c8a7e66",
+      reason: "  Duplicate order  ",
+    });
+    expect(parsed.reason).toBe("Duplicate order");
   });
 
   it("accepts a complete lab order item", () => {

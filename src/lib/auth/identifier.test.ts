@@ -2,19 +2,51 @@ import { describe, expect, it } from "vitest";
 
 import {
   loginInputSchema,
+  loginUsernameSchema,
   passwordChangeSchema,
   toLoginIdentifier,
+  toLoginUsername,
+  usernameFromFullName,
 } from "@/lib/auth/identifier";
 
 describe("toLoginIdentifier", () => {
   it("builds an internal address from hospital code and username", () => {
     expect(toLoginIdentifier("alnoor", "j.whitfield")).toBe(
-      "j.whitfield@alnoor.medicore.invalid",
+      "j.whitfield@alnoor.medicore.binarycode.tech",
     );
   });
 
-  it("never produces a routable domain", () => {
-    expect(toLoginIdentifier("alnoor", "admin")).toMatch(/\.medicore\.invalid$/);
+  it("uses the configured internal domain", () => {
+    expect(toLoginIdentifier("alnoor", "admin")).toMatch(/\.medicore\.binarycode\.tech$/);
+  });
+});
+
+describe("toLoginUsername", () => {
+  it("builds the email-shaped username users sign in with", () => {
+    expect(toLoginUsername("osman.ghani")).toBe(
+      "osman.ghani@medicore.binarycode.tech",
+    );
+  });
+
+  it("does not duplicate the domain", () => {
+    expect(toLoginUsername("osman.ghani@medicore.binarycode.tech")).toBe(
+      "osman.ghani@medicore.binarycode.tech",
+    );
+  });
+});
+
+describe("usernameFromFullName", () => {
+  it("turns a full name into a login username", () => {
+    expect(usernameFromFullName("Dr. Mona Hassan")).toBe("dr.mona.hassan");
+  });
+
+  it("normalizes accents and punctuation", () => {
+    expect(usernameFromFullName("  José  Álvarez ")).toBe("jose.alvarez");
+  });
+
+  it("keeps usernames short and usable", () => {
+    expect(usernameFromFullName("A")).toBe("user");
+    expect(usernameFromFullName("A".repeat(60)).length).toBeLessThanOrEqual(30);
   });
 });
 
@@ -28,6 +60,30 @@ describe("loginInputSchema", () => {
 
     expect(parsed.hospitalCode).toBe("alnoor");
     expect(parsed.username).toBe("admin");
+  });
+
+  it("accepts the email-shaped username and strips the login domain", () => {
+    const parsed = loginInputSchema.parse({
+      hospitalCode: "alnoor",
+      username: "  Osman.Ghani@MediCore.BinaryCode.Tech ",
+      password: "secret",
+    });
+
+    expect(parsed.username).toBe("osman.ghani");
+  });
+
+  it("rejects usernames from another domain", () => {
+    expect(
+      loginInputSchema.safeParse({
+        hospitalCode: "alnoor",
+        username: "osman.ghani@example.com",
+        password: "secret",
+      }).success,
+    ).toBe(false);
+  });
+
+  it("accepts a bare local username for existing accounts", () => {
+    expect(loginUsernameSchema.parse("ahmadshah")).toBe("ahmadshah");
   });
 
   it("rejects an empty password", () => {

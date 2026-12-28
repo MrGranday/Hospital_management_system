@@ -125,7 +125,7 @@ describe("billing schema", () => {
 
   it("payment method labels", () => {
     expect(paymentMethodLabel("cash")).toBe("Cash");
-    expect(paymentMethodLabel("insurance")).toBe("Insurance");
+    expect(paymentMethodLabel("transfer")).toBe("Bank Transfer");
   });
 
   it("page size constant", () => {

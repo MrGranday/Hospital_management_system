@@ -1,14 +1,8 @@
 import { z } from "zod";
 
-// Roles that must authenticate with a TOTP second factor (docs/SECURITY.md §2).
+// Only super_admin must authenticate with a TOTP second factor.
 export const MFA_REQUIRED_ROLES: ReadonlySet<string> = new Set([
   "super_admin",
-  "hospital_admin",
-  "accountant",
-  "hr_manager",
-  "pharmacist",
-  "inventory_manager",
-  "auditor",
 ]);
 
 export function isMfaRequiredForRole(role: string): boolean {

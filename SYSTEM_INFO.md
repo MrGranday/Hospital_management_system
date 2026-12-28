@@ -1,782 +1,1282 @@
-# MediCore HMS — Complete System Information
+# MediCore HMS - Complete System Information
 
-Generated: 2026-11-21
-Repository: `D:\projects\clinic_system-`
+> Generated: 2026-12-16  
+> Repository: `D:\projects\clinic_system-`  
+> Branch audited: `develop` @ `be1a4aa` (working tree: `info.md` modified)  
+> Basis: source code, migrations, runtime flows, and the documents linked by `AGENTS.md`  
+> Status legend: **Implemented** = wired to Supabase with server checks; **Partial** = some path is real but gaps remain; **Mock** = Zustand/in-memory only; **Designed only** = schema/docs exist without a usable screen; **Missing** = not present.
 
----
-
-## 1. Project Overview
-
-MediCore HMS (Hospital Management System) is an enterprise multi-tenant hospital/clinic management system. It stores patient health data (PHI), money (billing/finance), staff records (HR), and stock (pharmacy/inventory). Correctness, security, and auditability beat speed and visual flash.
-
-**Current state:** A Next.js prototype transitioning to a real Supabase-backed system. ~40% complete per the project audit (~80% as a clickable demo, ~25-35% as a production system). No real backend, persistence, auth, or tests existed originally; the foundation (migrations, RLS, RBAC, architecture docs) has since been laid.
-
-**Primary entry:** `http://localhost:3000` (dev)
+This document describes what the code currently does, not what the roadmap intends. It deliberately separates real database-backed behavior from dead components, mock state, and permission mismatches.
 
 ---
 
-## 2. Tech Stack
+## 1. Executive Summary
 
-| Layer | Technology |
-|---|---|
-| Framework | Next.js 16 (App Router) |
-| React | React 19 |
-| Language | TypeScript (strict) |
-| Styling | Tailwind CSS v4 + shadcn/ui (Radix UI primitives) |
-| Client state | Zustand |
-| Server state | TanStack Query (intended; partially wired) |
-| Forms | React Hook Form + Zod resolver |
-| Validation | Zod |
-| Database target | Supabase Postgres (local dev via Supabase CLI) |
-| Auth | Supabase Auth (hospital code + username + password, TOTP MFA, custom access-token hook) |
-| Deployment | Vercel |
-| Testing | Vitest (unit), pgTAP (DB/RLS), Playwright (E2E), axe (a11y), k6 (load) |
-| Charts | recharts |
-| Motion | framer-motion |
-| Icons | lucide-react |
+MediCore is a multi-tenant hospital and clinic management system built with Next.js 16, React 19, TypeScript, Tailwind v4, shadcn/ui, Supabase, Zod, Vitest, and Playwright.
 
----
+There are four distinct product surfaces:
 
-## 3. Directory Tree (top level)
+1. **Platform console** - super-admin-only hospital provisioning, module control, hospital lifecycle, administrators, audit, and time-limited support sessions.
+2. **Hospital SPA shell** - the main `/app/*` workspace with dashboard, patients, appointments, clinical, diagnostics, pharmacy, inventory, finance, HR, reports, settings, roles, and audit screens.
+3. **Legacy/server-rendered routes** - separate `/patients`, `/lab`, `/staff`, `/appointments`, `/visits`, `/purchasing`, and `/hr` routes that duplicate parts of the SPA.
+4. **Auth screens** - `/login`, `/mfa`, and `/change-password`.
 
-```
-D:\projects\clic_system-\
-├── .cursor/
-├── .editorconfig
-├── .env.example
-├── .env.local           (gitignored, local overrides)
-├── .git/
-├── .github/
-├── .gitignore
-├── .next/
-├── AGENTS.md            (agent/developer rules — read first every session)
-├── CLAUDE.md            ("Follow /AGENTS.md and the documents it links to.")
-├── components.json      (shadcn config)
-├── docs/                (architecture, security, RBAC, coding standards, etc.)
-├── e2e/                 (Playwright E2E tests — placeholder README)
-├── eslint.config.mjs
-├── next.config.ts
-├── next-env.d.ts
-├── package.json
-├── package-lock.json
-├── postcss.config.mjs
-├── public/
-├── README.md
-├── src/
-│   ├── app/             (Next.js App Router routes)
-│   ├── components/      (shared/ + ui/ shadcn primitives)
-│   ├── features/        (23 modules: actions.ts, service.ts, repo.ts, schemas.ts, etc.)
-│   ├── hooks/
-│   ├── lib/             (env, result, money, dates, auth, platform, audit, patients, staff)
-│   ├── proxy.ts         (Next.js middleware — coarse route guard, session refresh)
-│   ├── server/          (supabase clients, auth actions, admin, platform guards)
-│   ├── store/           (Zustand app store)
-│   ├── types/           (generated Supabase DB types)
-│   └── _legacy/         (quarantine: mock-data, scheduled for removal)
-├── supabase/
-│   ├── migrations/      (13 SQL migrations)
-│   ├── config.toml
-│   ├── seed.sql
-│   └── tests/           (pgTAP RLS tests)
-├── tsconfig.json
-├── tsconfig.tsbuildinfo
-├── vitest.config.ts
-└── SYSTEM_INFO.md       (this file)
-```
+### Current state
+
+- The database schema, RLS, audit triggers, tenancy model, module catalogue, provisioning RPCs, billing/cashier RPCs, lab and radiology RPCs, pharmacy RPCs, purchasing RPCs, inpatient/emergency/nursing RPCs, HR RPCs, and archive RPCs are substantially implemented.
+- Most hospital screens load real Supabase data. Core clinical, billing/cashier, lab, radiology, pharmacy, inventory/purchasing, finance, HR, settings, roles, and audit flows are real.
+- Blood bank has been removed from the module registry, navigation, and feature folders; there is no `/app/blood-bank` route.
+- Dead modal branches and mock store slices have been removed from `ModalHost`; only the eight live modal types remain.
+- The separate `Purchases.tsx` and `Suppliers.tsx` pages are gone; the `purchases` and `suppliers` SPA routes render the unified Inventory workspace, and legacy `/purchasing` routes redirect.
+- Permission callsites now use canonical `<module>:<resource>:<action>` keys with a runtime compatibility bridge for seeded legacy grants and DB RLS. Legacy grants and coarse policy predicates still need cleanup before the bridge can be removed.
+- Navigation now uses canonical permission keys, and the sidebar gates are aligned with the actions they open. Server-enforced scope (department/ward/provider/queue) is still not modelled.
+- Recent slices — OPD certificates, walk-in lab/pharmacy, lab transitions, appointment week view, radiology attachments, purchasing canonical workflow, nursing transitions, emergency admission linkage, and finance canonical reads — pass typecheck, lint, and 327 Vitest tests, but their database/RLS/storage behavior still needs live-Supabase verification.
+- The archive edge function is deployed but is not scheduled.
+- The system is not production-complete until the gaps in Section 12 are resolved.
 
 ---
 
-## 4. NPM Scripts
+## 2. Technology and Architecture
 
-```json
-{
-  "dev": "next dev -p 3000 --webpack",
-  "build": "next build --webpack",
-  "start": "next start -p 3000",
-  "lint": "eslint .",
-  "typecheck": "tsc --noEmit",
-  "test": "vitest run"
-}
-```
+### 2.1 Stack
 
----
-
-## 5. Configuration Files
-
-### package.json (key fields)
-- Name: `nextjs_tailwind_shadcn_ts`, version `0.3.0`, private
-- Dependencies include: `@supabase/ssr`, `@supabase/supabase-js`, `zod`, `zustand`, `next`, `react`, `react-dom`, `recharts`, `framer-motion`, `lucide-react`, `class-variance-authority`, `clsx`, `tailwind-merge`, `server-only`, `sharp`
-- Dev deps: `@tailwindcss/postcss`, `tailwindcss` v4, `eslint` v9, `eslint-config-next`, `typescript` v5, `vitest`, `supabase` CLI, `bun-types`, `tw-animate-css`
-
-### tsconfig.json
-- `strict: true`, `noImplicitAny: true`, `noUncheckedIndexedAccess: true`, `noEmit: true`
-- Path alias `@/*` → `./src/*`
-- No `any`, no `@ts-ignore`, no `ignoreBuildErrors`
-
-### next.config.ts
-- `reactStrictMode: true`
-- `experimental.serverActions.bodySizeLimit: "12mb"`
-
-### eslint.config.mjs
-- Flat config extending `eslint-config-next`
-- Ignores `node_modules`, `.next`, `out`, `build`, `dist`, `next-env.d.ts`, `*.orig`
-
-### vitest.config.ts
-- Node environment, includes `src/**/*.test.ts`, `@` alias → `./src`
-
-### components.json (shadcn)
-- Style: `new-york`, RSC: true, TSX: true
-- Tailwind CSS: `src/app/globals.css`, baseColor `neutral`, CSS variables: true
-- Aliases: components `@/components`, utils `@/lib`, ui `@/components/ui`, lib `@/lib`, hooks `@/hooks`
-- Icon library: `lucide`
-
-### supabase/config.toml
-- Project ID: `clinic_system-`
-- Postgres major version 17, API port 54321, DB port 54322, Studio port 54323
-- Realtime enabled, Storage enabled (50MiB limit), S3 protocol enabled, Vector enabled
-- Auth: JWT expiry 3600s, refresh token rotation on, signup enabled, email provider enabled, SMS disabled, TOTP MFA disabled in local config
-- Rate limits configured for sign-in, token refresh, OTP verification, etc.
-
----
-
-## 6. Documentation (docs/)
-
-| File | Purpose |
-|---|---|
-| `AGENTS.md` | Agent/developer rules, non-negotiable rules, definition of done |
-| `docs/SCOPE.md` | What is/isn't in scope; module list by phase; i18n decision |
-| `docs/ARCHITECTURE.md` | Principles, system overview, layering, folder structure, data access, state, error handling, observability |
-| `docs/DATABASE.md` | Migration rules, naming, standard columns, money/quantities, core entities, RLS, audit, seeds, retention |
-| `docs/SECURITY.md` | Threat model, compliance position, auth, authorization, data protection, financial integrity, hardening, Supabase checklist, CI/CD, audit/monitoring, incident response, pre-launch gate |
-| `docs/MULTI_TENANCY.md` | Tenant model, data model, two admin levels, provisioning, login without email, JWT/RLS, isolation checklist, hospital lifecycle, per-hospital config |
-| `docs/RBAC.md` | Permission model (`module:action`), 11 roles + 1 reserved, permission matrix, rules for adding permissions, anti-patterns |
-| `docs/CODING_STANDARDS.md` | TypeScript rules, naming, feature module template, Server Actions pattern, React/Next rules, data rules, error handling, imports, tooling, performance, a11y, review checklist |
-| `docs/UI_GUIDELINES.md` | Clinical UI principles, tokens, remove list (AI slop purge), layout/navigation, components, clinical safety UI, a11y (WCAG 2.2 AA), writing rules, UI refactor plan |
-| `docs/TESTING.md` | Strategy (testing trophy), rules, critical E2E journeys, coverage targets, CI pipeline |
-| `docs/GIT_WORKFLOW.md` | Branch model, day-to-day flow, release flow, hotfix, commits/PRs, release checklist, branch protection, environments map, AI agent rules |
-| `docs/DEPLOYMENT.md` | Environments, env vars, Vercel setup, DB deployment, backups/recovery, release/rollback, monitoring, go-live checklist |
-| `docs/ROADMAP.md` | Phase 0 (stabilize, 1 wk), Phase 1 (foundation + OPD MVP, 6-8 wks), Phase 2 (hospital ops, 6-8 wks), Phase 3 (hardening/launch, 4-6 wks), Phase 4 (optional modules) |
-| `docs/audit/2026-11-14-project-audit.md` | Full project audit (scorecard, feature matrix, security issues S1-S16, P0 bugs, gap analysis, remaining work ~180-280 dev-days) |
-| `docs/archive/errors.md` | Git remote setup & file reorganization task instructions |
-
-### AGENTS.md Non-negotiable rules (summary)
-1. Never trust the client — all permission checks + validation on server
-2. Every table has RLS enabled + policies in the same migration
-3. No PHI/billing/HR/stock data in localStorage/sessionStorage/cookies/URLs (theme only)
-4. No mock/seed data in production code paths
-5. All input validated with Zod at server boundary; same schema reused by form
-6. Money = integer minor units + currency code; never floats
-7. Finalized financial records and stock movements are append-only
-8. Every write to PHI/money/stock/users/permissions produces an audit event (DB trigger, not UI)
-9. No `service_role` key in client code or `src/app`; only in `src/server/admin/*` with `import "server-only"`
-10. No `any`, no `@ts-ignore`, no `ignoreBuildErrors`; use `unknown` and narrow
-11. No compliance/marketing claims in UI unless legally verified
-12. No new dependency without justification in PR
-13. Never edit a merged migration; add a new one
-14. Do not invent features — check SCOPE.md
-15. Tenant isolation: `hospital_id NOT NULL` on every domain table; RLS policy; `hospital_id` from session never client input
-16. No outbound messaging (no email/SMS/push/chat)
-
-### Definition of done (every task)
-Layering (UI → action → service → repository), server-side permission check tested, Zod schema on input, RLS policy tested if data access changed, loading/empty/error/forbidden states, keyboard accessible + axe, unit/integration tests; `npm run lint`, `typecheck`, `test` pass; no `console.log`, no commented-out code, no TODO without issue number; PR < 400 lines targeting `develop`.
-
----
-
-## 7. Architecture
-
-### System overview
-```
-Browser ── HTTPS ──> Vercel (Next.js 16)
-                        ├─ proxy.ts            (session refresh, coarse route guard, security headers)
-                        ├─ Server Components   (read data, render)
-                        ├─ Server Actions      (mutations)
-                        ├─ Route Handlers      (webhooks, exports, cron)
-                        └─ services → repositories
-                                               │  user JWT (RLS enforced)
-                                               ▼
-                                         Supabase
-                                           ├─ Postgres (RLS, triggers, functions, pg_cron)
-                                           ├─ Auth (hospital code + username + password, TOTP MFA, custom access token hook; sends no email)
-                                           ├─ Storage (private buckets, signed URLs)
-                                           └─ Realtime (queues, bed board only)
-```
-
-### Layering (strict, one direction)
-```
-UI (components) → Action / Route Handler → Service → Repository → Supabase
-```
-
-| Layer | Location | Responsibility | May NOT |
-|---|---|---|---|
-| UI | `src/features/<module>/components` | Render, local state, call actions | Call Supabase, hold business rules |
-| Action | `src/features/<module>/actions.ts` | `"use server"`. Auth, authorize, Zod-parse, call service, revalidate, return `Result` | Contain SQL or business logic |
-| Service | `src/features/<module>/service.ts` | Business rules, state transitions, orchestration, RPCs for atomic multi-row work | Import React or Next APIs |
-| Repository | `src/features/<module>/repo.ts` | Typed queries via Supabase client; only place that knows table names | Check permissions (RLS does) |
-| Shared | `src/lib`, `src/server` | Supabase clients, auth helpers, audit helpers, errors, money, dates | Depend on features |
-
-### Folder structure
-```
-src/
-  app/
-    (auth)/login, mfa, reset-password
-    (app)/                       # authenticated shell
-      layout.tsx                 # AppShell, loads session + permissions once
-      dashboard/page.tsx
-      patients/ (page, [id]/, new/)
-      appointments/ visits/ pharmacy/ inventory/ lab/ billing/ ...
-      admin/users, audit-log, settings        # hospital_admin: own hospital only
-    (platform)/hospitals         # super_admin only: list, create, suspend, reset admin password
-    api/                         # webhooks, exports, cron only
-    error.tsx global-error.tsx not-found.tsx
-  features/<module>/
-    components/ actions.ts service.ts repo.ts schemas.ts types.ts permissions.ts *.test.ts
-  components/ui/                 # shadcn primitives (only those in use)
-  components/shared/             # DataTable, PageHeader, EmptyState, ConfirmDialog, StatusBadge
-  lib/                           # money.ts, dates.ts, result.ts, errors.ts, utils.ts
-  server/
-    supabase/ (server.ts, browser.ts, admin.ts)   # admin.ts is server-only
-    auth/ (session.ts, require-permission.ts)
-    audit/ (context.ts)
-supabase/
-  migrations/ seed.sql tests/ (pgTAP RLS tests) config.toml
-```
-
-### Data access rules
-- Server code creates Supabase client **with caller's JWT** so RLS applies (default for everything)
-- `service_role` (bypasses RLS) only for: hospital/user provisioning, cron, migrations/seeds, system tasks — in `src/server/admin/` with `import "server-only"`
-- Multi-row business operations are Postgres functions via `supabase.rpc()` in one transaction, `SELECT … FOR UPDATE`, write movements + audit rows
-- Types from `supabase gen types typescript`; regenerate in every schema-changing PR
-
-### State management
-- Server state: Server Components + Server Actions + `revalidatePath`/`revalidateTag`; TanStack Query for client-heavy lists
-- Client UI state: `useState`/`useReducer` first; Zustand only for cross-component UI state (sidebar, command palette, POS cart) — **never domain data as source of truth**
-- Forms: React Hook Form + Zod resolver; schema in `schemas.ts` shared with action
-
-### Performance rules (from ARCHITECTURE §7)
-- Keyset/cursor pagination for large tables; `OFFSET` only for small admin tables
-- Patient search: `pg_trgm` GIN indexes + `unaccent`, debounce 250ms, min 2 chars
-- Every FK and `hospital_id` first in indexes; `EXPLAIN ANALYZE` for queries > 100k rows
-- Append-only tables (`audit_events`, `stock_movements`, `vitals`, `payments`): partition by month
-- Dashboards: summary tables / materialized views refreshed by `pg_cron`, never aggregate raw tables on page load
-- Connection pooling via Supavisor transaction mode for runtime; direct connection only for migrations
-- Realtime only for OPD queue, bed board, lab worklist, critical alerts; `hospital_id` filter
-- Cache reference data with `unstable_cache`; never cache PHI across users
-- `pg_cron` for nightly jobs (expiry scan, stock alerts, partition maintenance, KPI refresh); idempotent
-- Files: Supabase Storage private buckets, signed URLs ≤ 60s, size/MIME limits
-- Exports: streamed from Route Handler or background job; never 100k-row array in memory
-- Bundle: route-level code splitting; `next/dynamic` for charts/heavy modals; < 200 KB JS first load per route
-- `version` integer on editable aggregates; `UPDATE … WHERE id=$1 AND version=$2` for optimistic concurrency
-- Document numbers (MRN, invoice no, PO no) from database sequences, never client
-
----
-
-## 8. Source Code — `src/` details
-
-### `src/app/` (App Router routes)
-- `audit/`, `change-password/`, `home-client.tsx`, `layout.tsx`, `loading.tsx`, `login/`, `mfa/`, `not-found.tsx`, `page.tsx`, `patients/`, `platform/`, `staff/`
-- `error.tsx`, `global-error.tsx` (implied by architecture)
-
-### `src/features/` — 23 modules
-`appointments`, `audit-log`, `auth`, `billing`, `blood-bank`, `dashboard`, `emergency`, `emr`, `finance`, `hr`, `inventory`, `ipd`, `lab`, `nursing`, `opd`, `patients`, `pharmacy`, `purchases`, `radiology`, `reports`, `settings`, `suppliers`, `users-roles`
-
-Each module follows: `components/`, `actions.ts` (`"use server"`), `service.ts`, `repo.ts`, `schemas.ts` (Zod), `types.ts`, `permissions.ts`, `*.test.ts`
-
-### `src/components/`
-- `shared/` — App shell and cross-module components
-- `ui/` — shadcn/ui primitives (only those in use: alert, avatar, badge, button, card, dialog, dropdown-menu, input, label, select, switch, textarea, toast, toaster)
-
-### `src/lib/`
-- `env.ts` — Zod-validated public + server env (`NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`)
-- `result.ts` — `Result<T>` type (`{ok: true, data}` | `{ok: false, error: {code, message, fields?}}`) + `ok()`/`fail()` helpers
-- `dates.ts` — date utilities (UTC storage, `Intl` display in hospital timezone)
-- `ids.ts` — ID helpers
-- `print.ts` — print utilities
-- `rbac.ts` + `rbac.test.ts` — RBAC helpers
-- `storage.ts` — storage helpers
-- `theme.ts` — theme system
-- `utils.ts` — utilities
-- `auth/` — `claims.ts`, `identifier.ts`, `mfa.ts`, `routing.ts` (+ tests)
-- `platform/` — `schema.ts`, `schema.test.ts`
-- `patients/` — `schema.ts`, `schema.test.ts`
-- `staff/` — `schema.ts`, `schema.test.ts`
-- `audit/` — `query.ts`, `query.test.ts`
-
-### `src/server/`
-- `supabase/` — `server.ts` (client with caller's JWT), `browser.ts`, `admin.ts` (`server-only`, service_role)
-- `auth/` — `actions.ts`, `mfa-actions.ts`, `mfa.ts`, `require-permission.ts`, `session.ts`
-- `admin/` — `staff.ts`
-- `platform/` — `guard.ts`, `hospitals.ts`
-
-### `src/store/`
-- `app-store.ts` — Zustand store (1,885 lines originally; being decomposed)
-
-### `src/types/`
-- `database.ts` — Generated Supabase DB types (`Database`, `Tables`, `TablesInsert`, `TablesUpdate`, `Enums`, `CompositeTypes`, `Json`)
-
-### `src/hooks/`
-- `use-mobile.ts`, `use-toast.ts`
-
-### `src/_legacy/`
-- `mock-data/data.ts` — 48 static datasets (1,286 lines), the old fake database
-- `README.md` — "Scheduled for removal per docs/SCOPE.md. Do not import from here in new code."
-
-### `src/proxy.ts`
-- Next.js middleware (coarse gate): creates Supabase server client, parses session claims, resolves route, redirects unauthenticated/unauthorized users. Never replaces per-action checks.
-
----
-
-## 9. Database — `supabase/migrations/`
-
-13 migrations (all timestamped, immutable after merge):
-
-| # | File | Purpose |
+| Layer | Technology | Notes |
 |---|---|---|
-| 1 | `20261115090000_tenancy.sql` | `private` + `audit` schemas; `touch_updated_at` trigger; `hospitals`, `profiles`, `hospital_settings`, `hospital_counters` tables; RLS; `current_hospital_id()`, `current_role()`, `is_super_admin()`, `has_permission()` helper functions; RLS policies |
-| 2 | `20261115090100_rbac.sql` | `roles`, `permissions`, `role_permissions`, `user_roles` tables; seeded 13 roles + permissions + grants; RLS; `custom_access_token_hook` (puts `hospital_id`, `role`, `permissions[]` in JWT) |
-| 3 | `20261115090200_audit.sql` | Audit infrastructure |
-| 4 | `20261115090300_audit_hospital_fk.sql` | Audit hospital FK |
-| 5 | `20261115090400_platform_audit.sql` | Platform audit |
-| 6 | `20261115090500_tighten_grants.sql` | Tighten grants |
-| 7 | `20261115090600_platform_audit_rpc.sql` | Platform audit RPC |
-| 8 | `20261115100000_audit_user_roles_scope.sql` | Audit user roles scope |
-| 9 | `20261115100100_audit_events_rpc.sql` | Audit events RPC |
-| 10 | `20261115110000_patients.sql` | `patients` table (MRN allocation, soft delete, optimistic concurrency, audit trigger); `register_patient()`, `archive_patient()`, `list_patients()` RPCs |
-| 11 | `20261115120000_patient_merge.sql` | Patient merge |
-| 12 | `20261115120100_patient_merge_allow_archive.sql` | Patient merge allow archive |
-| 13 | `20261115130000_patient_documents.sql` | Patient documents |
+| Framework | Next.js 16 App Router | Server Components, Server Actions, Route Handlers, `proxy.ts` |
+| UI | React 19, TypeScript strict, Tailwind v4, shadcn/ui | Radix primitives; framer-motion; lucide-react; recharts |
+| Validation | Zod 4 | Server-boundary schemas reused by forms |
+| Client state | Zustand 5 | UI state plus remaining legacy/mock domain state |
+| Server state | TanStack Query 5 | Used in the patient list and selected client flows |
+| Database | Supabase Postgres 17 | Migrations, RLS, triggers, RPCs, RPC-only writes |
+| Auth | Supabase Auth | Hospital code + username + password; TOTP MFA |
+| Storage | Supabase Storage | Private patient documents and archive bucket |
+| Realtime | Supabase Realtime | Available; not a primary data path in most modules |
+| Deployment | Vercel | Target environment |
+| Unit tests | Vitest 3 | `src/**/*.test.ts` |
+| E2E tests | Playwright | `e2e/` and smoke scripts |
+| DB tests | pgTAP | `supabase/tests/` |
 
-### Database rules (DATABASE.md)
-- Schema defined **only** by SQL migrations (Supabase CLI); Prisma removed
-- One migration = one logical change, timestamped, immutable after merge
-- Every table: RLS enabled, policies, indexes, audit trigger, `updated_at` trigger — in same migration
-- Local dev: `supabase start`, `supabase db reset` (migrations + seed). Staging/prod: migrations via CI only
-- Destructive changes: expand → migrate → contract across ≥ 2 releases
-- Naming: `snake_case`, plural tables, singular columns, FKs as `<table>_id`, booleans `is_/has_`, timestamps `*_at`
-- Standard columns on every domain table: `id` (uuid PK), `hospital_id` (uuid NOT NULL), `created_at/updated_at`, `created_by/updated_by`, `deleted_at` (soft delete), `version` (optimistic concurrency)
-- Money: `bigint` minor units + `char(3)` currency; quantities `numeric(14,3)`; tax rates `numeric(5,2)`
-- Human-readable numbers (MRN, invoice no, PO no) from per-hospital `hospital_counters` in a function
+### 2.2 Runtime layers
 
-### Core entity groups (planned)
-Identity/tenancy: `hospitals`, `profiles`, `roles`, `permissions`, `role_permissions`, `user_roles`, `hospital_settings`, `hospital_counters`, `departments`
-Patients: `patients`, `patient_contacts`, `patient_identifiers`, `patient_documents`, `patient_merges`
-Care: `appointments`, `provider_schedules`, `visits`, `vitals`, `clinical_notes`, `diagnoses`, `allergies`, `problems`, `prescriptions`, `prescription_items`
-Orders: `lab_orders`, `lab_order_items`, `lab_results`, `imaging_orders`, `imaging_reports`
-Money: `services`, `price_lists`, `invoices`, `invoice_lines`, `payments`, `credit_notes`, `expenses`
-Stock: `items`, `item_batches`, `stock_locations`, `stock_movements` (append-only), `stock_adjustments`
-Purchasing: `suppliers`, `purchase_orders`, `po_lines`, `goods_receipts`, `purchase_returns`, `supplier_ledger`
-Inpatient: `wards`, `beds`, `admissions`, `bed_transfers`, `discharge_summaries`
-HR: `departments`, `staff`, `shifts`, `attendance`, `leave_requests`
-System: `audit.events` (partitioned), `access_grants` (break-glass), `settings`
-
-### RLS pattern (every domain table)
-```sql
-alter table public.<table> enable row level security;
-create policy <table>_select on public.<table> for select to authenticated
-using (
-  hospital_id = (select private.current_hospital_id())
-  and private.has_permission('<module>:read')
-  and deleted_at is null
-);
+```mermaid
+flowchart TD
+  Browser[React 19 client components] --> SPA[Next.js 16 App Router and proxy]
+  SPA --> Actions[Server Actions / Route Handlers]
+  Actions --> Auth[Session and permission guards]
+  Auth --> Services[Server services and Supabase clients]
+  Services --> RPC[Postgres RPCs]
+  Services --> Tables[RLS-protected tables]
+  RPC --> Tables
+  Tables --> Audit[Audit triggers]
+  Tables --> Storage[Supabase Storage]
 ```
-- `anon` role: no table access
-- Sensitive tables (`audit.events`, `payments`, `stock_movements`): INSERT only via security-definer functions; REVOKE UPDATE/DELETE from `authenticated` and `anon`
-- Every policy tested with pgTAP: allowed role, wrong role, other hospital, anon
 
-### Audit
-`audit.events(id, occurred_at, hospital_id, actor_id, actor_role, action, table_name, record_id, before jsonb, after jsonb, request_id, ip, reason)`. Generic trigger on every sensitive table; append-only, partitioned monthly; optional hash chain for tamper evidence.
+Expected layering from `ARCHITECTURE.md` is UI to action to service to repository. Current code often combines action and query logic in `actions.ts`, `ui-actions.ts`, or `workflow-actions.ts`; not every module has a separate repository layer.
 
----
+### 2.3 Main routes
 
-
-
----
-
-## 11. Authentication & Multi-tenancy
-
-### Login (no email)
-- Form: Hospital code + Username + Password (+ TOTP if MFA)
-- Server maps to internal identifier `username@code.medicore.invalid` (`.invalid` TLD, never receives mail)
-- Signups off, email confirmation off, no SMTP configured
-- Users created only by admins via `auth.admin.createUser(email_confirm: true)`; temporary password, forced change at first login
-- No self-service password reset; hospital admin resets staff, super admin resets hospital admins
-- MFA: TOTP required for super_admin, hospital_admin, accountant, hr_manager, pharmacist, inventory_manager; recommended for all
-- Sessions: access token ≤ 1 h, refresh rotation on, idle timeout 15–30 min, absolute max 12 h
-- Lockout: 5 failed logins → progressive delay + alert; rate-limit at edge
-- Generic login errors only
-
-### Tenant model
-- Platform = whole system (run by `super_admin`)
-- Hospital = tenant; super admin creates it; gets every module; flat (no branches in v1)
-- User belongs to exactly one hospital; `super_admin` belongs to none
-- Every row has `hospital_id`; RLS isolates hospitals (database-enforced, not app-only)
-- `super_admin` cannot read any hospital's clinical/billing/HR/stock data
-- Hospital lifecycle: `active` → `suspended` (logins blocked, data kept) → `active` or `archived` (read-only)
-- No outbound messaging of any kind
-
-### RBAC (11 roles + super_admin)
-| Role | Can | Cannot |
+| Surface | Path | Implementation |
 |---|---|---|
-| super_admin | Create/suspend/reactivate hospitals, create first hospital admin, reset hospital-admin passwords, platform audit log | Read any hospital's patient/billing/HR/stock data |
-| hospital_admin | Dashboards, reports, approvals, user accounts/password resets for own hospital, staff/department mgmt, settings | Edit clinical records, post payments |
-| doctor | Patients (read/update in care), visits, notes, prescriptions, lab/imaging orders, results read, own schedule | Billing void, stock, HR, user admin |
-| nurse | Vitals, nursing tasks, medication admin, bed board, patient read, nursing notes | Prescribe, billing, stock adjust |
-| receptionist | Register/search/edit demographics, appointments, queue, create invoice drafts | Clinical notes, results, void, discounts |
-| cashier | Create invoices from orders, take payments, print receipts, daily close | Edit price list, void without approval, clinical data beyond invoice needs |
-| pharmacist | Read prescriptions, dispense, POS sale, pharmacy stock, batch/expiry, returns | Edit diagnoses, post payments outside POS, HR |
-| lab_technician | Lab worklist, sample status, enter results, verify (senior), print reports | Prescriptions, billing, full chart |
-| radiology_technician | Imaging worklist, upload report, status | Everything else |
-| inventory_manager | Items, batches, receipts, POs (create), adjustments (request), supplier records | Approve own PO, clinical data, payments |
-| accountant | Invoices read, payments read, expenses, supplier payables, financial reports, PO approval (finance) | Clinical data, stock edits |
-| hr_manager | Staff records, shifts, attendance, leave approvals | Clinical data, finance, user permissions |
-| auditor (read-only) | Audit log, reports, read-only across modules | Any write |
+| Root/SPA entry | `/`, `/app/[[...slug]]` | `src/app/page.tsx`, `src/app/home-client.tsx`, `src/lib/app-routes.ts` |
+| Platform | `/platform`, `/platform/hospitals`, `/platform/hospitals/new`, `/platform/hospitals/[id]`, `/platform/audit` | Super-admin console |
+| Login | `/login` | Hospital preload + credentials |
+| MFA | `/mfa` | TOTP enrol/verify |
+| Forced password change | `/change-password` | Minimum 12 characters |
+| Legacy patients | `/patients` | Server-rendered list |
+| Legacy laboratory | `/lab` | Server-rendered list |
+| Legacy staff | `/staff`, `/staff/roles` | Server-rendered staff and roles |
+| Legacy appointments | `/appointments` | Server-rendered list |
+| Legacy visits | `/visits` | Server-rendered visits |
+| Purchasing | `/purchasing`, `/purchasing/suppliers` | Redirects to the unified Inventory SPA (`/app/purchases`, `/app/suppliers`) |
+| HR | `/hr` | Server-rendered HR surface |
 
-Permissions are atomic `module:action` strings. Separation of duties: PO creator ≠ approver; invoice creator ≠ voider; stock adjuster ≠ approver above threshold.
+### 2.4 SPA page map
 
----
+`src/lib/app-routes.ts` defines these routes:
 
-## 12. Security model
+| Page key | Path |
+|---|---|
+| dashboard | `/app/dashboard` |
+| patients | `/app/patients` |
+| appointments | `/app/appointments` |
+| opd | `/app/opd` |
+| emergency | `/app/emergency` |
+| ipd | `/app/ipd` |
+| emr | `/app/emr` |
+| nursing | `/app/nursing` |
+| billing | `/app/billing` |
+| cashier | `/app/cashier` |
+| pharmacy | `/app/pharmacy` |
+| lab | `/app/lab` |
+| radiology | `/app/radiology` |
+| inventory | `/app/inventory` |
+| finance | `/app/finance` |
+| hr | `/app/hr` |
+| reports | `/app/reports` |
+| settings | `/app/settings` |
+| activity-log | `/app/activity-log` |
+| services | `/app/services` |
+| roles | `/app/roles` |
+| staff | `/app/staff` |
+| purchases | `/app/purchases` |
+| suppliers | `/app/suppliers` |
 
-### Threat model (top threats)
-Stolen credentials, privilege abuse by insiders, financial fraud, data exfiltration, web attacks (XSS/CSRF/injection/SSRF/IDOR), supply chain, misconfiguration, data loss.
+`purchases` and `suppliers` both render the unified `Inventory` workspace. `services` is backed by the service catalogue; blood bank and insurance routes no longer exist in the SPA.
 
-### Compliance position
-- Compliance regime depends on country (HIPAA US, GDPR EU/UK, local health-data laws). Owner must confirm jurisdiction.
-- Do not store real patient data until contracts/BAAs in place (Supabase HIPAA add-on + Vercel Enterprise BAA — verify with vendors).
-- Never display "HIPAA compliant", "SOC 2", "encrypted end-to-end", etc. in the UI.
-- Choose Supabase region based on data-residency law.
+### 2.5 Sidebar navigation
 
-### Application hardening
-- Headers: CSP (nonce-based, no unsafe-eval, frame-ancestors 'none'), HSTS, X-Content-Type-Options, Referrer-Policy, Permissions-Policy (camera/mic/geolocation off), COOP same-origin
-- Input: Zod at every boundary, `.strict()`, length limits, no `dangerouslySetInnerHTML`, no SQL string building, parameterized queries/RPC
-- CSRF: Server Actions same-origin; Route Handlers verify `Origin` + auth; no state-changing GET
-- Secrets: only in Vercel/Supabase env settings; `NEXT_PUBLIC_*` only Supabase URL + anon key; `.env*` gitignored; `.env.example` has no real values
-- Error pages never show stack traces or SQL
-- Rate limiting on auth, search, export, PHI bulk endpoints
+`src/components/shared/AppShell.tsx` groups navigation as follows:
 
-### Supabase security checklist
-- RLS on every table; CI fails if any table has RLS off
-- No policy with `using (true)` on non-reference table
-- `anon` role cannot read any table or call any function
-- Security-definer functions set `search_path = ''`, live in `private` schema
-- `service_role` key only in server-side env on Vercel, never in `NEXT_PUBLIC_*`
-- Storage buckets private; policies mirror table access
-- Public signups disabled; no email provider used
-- PITR enabled on production; restore drill quarterly
-- Separate Supabase projects for staging/production
+| Group | Items and gates |
+|---|---|
+| Clinical | Dashboard; Patients (`reception:patient:read`, reception); Appointments (`reception:appointment:read`, reception); OPD (`opd:visit:read`, opd); Emergency (`inpatient:emergency:read`, inpatient); IPD (`inpatient:admission:read`, inpatient); EMR (`opd:visit:read`, opd); Nursing (`inpatient:task:read`, inpatient) |
+| Revenue & Supply | Billing (`finance:invoice:read`, finance); Cashier (`finance:payment:create`, finance); Services & Pricing (`finance:invoice:read`, finance); Pharmacy (`pharmacy:prescription:read`, pharmacy); Laboratory (`lab:order:read`, lab); Radiology (`radiology:order:read`, radiology); Inventory (`inventory:item:read`, inventory); Purchases & Returns (`inventory:dashboard:read`, inventory); Suppliers (`inventory:supplier:read`, inventory) |
+| Operations | Finance (`finance:dashboard:read`, finance); Human Resources (`hr:staff:read`, hr); Reports (`reports:read`) |
+| Administration | Staff accounts (`users:read`); Settings (`settings:read`); Roles & Permissions (`roles:read`); Activity Log (`audit:read`) |
 
-### Audit & monitoring
-- Logged: logins/logouts/failures, MFA events, role/permission changes, every create/update/void on PHI/money/stock/HR, PHI reads (chart open, print, export), break-glass, config changes, exports
-- Logs append-only, readable only by `auditor` and `super_admin`, cannot be cleared from UI
-- Alerts: login failure spikes, new admin, role escalation, bulk export, break-glass use, RLS/policy changes, backup failure, 5xx spike
-
-### Incident response (minimum)
-Detect → Contain (revoke sessions, rotate keys, disable account) → Assess (audit events) → Notify (legal/regulatory, within deadlines — HIPAA/GDPR 72h examples) → Recover (PITR if needed) → Review (post-mortem within 5 working days)
-
-### Pre-launch security gate (all must be true)
-BAAs/DPAs signed; fake auth/demo credentials/false claims removed; RLS tests green; no `service_role` in client bundle (CI grep); MFA enforced for privileged roles; audit log append-only and verified; restore drill performed and timed; pen test done; incident plan + contact list printed.
-
----
-
-## 13. Audit findings (2026-11-14)
-
-### Overall score: ~38.8% (~40% complete, ~60% remaining)
-| Dimension | Weight | Completion | Weighted |
-|---|---|---|---|
-| UI/design system | 15% | 85% | 12.8 |
-| Module screens/breadth | 15% | 80% | 12.0 |
-| Functional depth/workflows | 20% | 55% | 11.0 |
-| Data persistence | 15% | 5% | 0.8 |
-| Backend/API | 10% | 2% | 0.2 |
-| Auth & session | 10% | 10% | 1.0 |
-| Security & compliance | 5% | 10% | 0.5 |
-| QA/testing | 5% | 0% | 0.0 |
-| DevOps/docs | 5% | 10% | 0.5 |
-
-### P0 critical bugs
-P0-1 No persistence of operational data (lost on refresh)
-P0-2 Any non-empty credentials authenticate (total auth bypass)
-P0-3 `src/pages` exposes 25 unauthenticated routes (auth bypass via URL) — since restructured to `src/features`
-P0-4 Backup restore lost after reload
-P0-5 RBAC role mismatch disables nav for two demo roles
-P0-6 PHI in unencrypted localStorage + false HIPAA claims
-P0-7 Client-only authorization (bypassable via devtools)
-P0-8 No error boundaries (one render error can blank app)
-P0-9 Type checks skipped at build (`ignoreBuildErrors: true`) — since fixed
-P0-10 Prisma/database entirely unused — since replaced by Supabase migrations
-P0-11 Auto-backup never executes
-P0-12 Login screen claims SSO/SAML/LDAP supported
-
-### Security issues S1–S16
-Includes fake auth, hardcoded demo credentials, no session/token, RBAC only in browser, PHI in localStorage, false compliance claims ("HIPAA Compliant", "SOC 2", "99.99% uptime", "Trusted by 240+ hospitals"), no input validation, no CSRF/CSP/headers/rate limiting, no audit immutability, no secrets management, TypeScript errors ignored, public unauthenticated routes, downloadable JSON backup with all PHI, no dependency scanning.
-
-### Remaining work estimate: ~180–280 developer-days (~8–13 months for one developer, 4–6 months for small team)
+The sidebar is filtered client-side. That is cosmetic; server actions and RLS remain authoritative. There is no Blood Bank navigation item.
 
 ---
 
-## 14. Git workflow
+## 3. Authentication, Identity, and Tenancy
 
-### Branch model
-```
-main ← production (protected, deployable, only from develop or hotfix)
- └─ develop ← integration + staging (protected, all features land here first)
-     ├─ feature/<issue>-short-name
-     ├─ fix/<issue>-short-name
-     ├─ chore/<short-name>
-     └─ refactor/<short-name>
-main ← hotfix/<issue>-short-name (urgent production fix; merged to main AND back to develop)
+### 3.1 Hospital and username identity
+
+- Users do not log in with an email address.
+- The user enters a **hospital code**, a **username**, and a **password**.
+- The internal Supabase Auth identity is derived as:
+
+```text
+<username>@<hospital-code>.medicore.binarycode.tech
 ```
 
-### Flow
-1. `git checkout develop && git pull`
-2. `git checkout -b feature/<issue>-short-name`
-3. Small commits, rebase on develop regularly
-4. Push, open PR into `develop` (PR template: what/why, screenshots, how tested, DB changes, permissions changed, security impact, checklist)
-5. CI: lint, typecheck, unit, DB pgTAP, build, e2e smoke, secret scan, dependency audit
-6. Vercel preview against staging Supabase
-7. Review (1 approval min; 2 for security/money/RBAC/migration)
-8. Squash merge into `develop`
-9. `develop` auto-deploys to staging
+- The displayed username suffix is `@medicore.binarycode.tech`.
+- Example login display: `s.hassan@medicore.binarycode.tech`.
+- Duplicate usernames within a hospital must be rejected.
+- Hospital codes are lowercase, 3-30 characters, and may contain letters, digits, and dashes.
+- The reserved hospital code `platform` is used for the super-admin identity.
+- There is no self-service registration or password recovery UI.
 
-### Release flow
-Freeze → release checklist on staging → PR `develop → main` titled `release: vX.Y.Z` → all checks green + owner approval + migration review → merge commit (not squash) → tag `vX.Y.Z` → CI applies production migrations (manual approval) → Vercel promotes to production → smoke test → rollback if broken → merge main back into develop
+### 3.2 Login flow
 
-### Commit convention: Conventional Commits
-`feat(billing): add credit note`, `fix(pharmacy): block dispensing expired batch`, `chore(deps): bump zod`, etc. Subject ≤ 72 chars, imperative, no period. One logical change per PR, target < 400 changed lines.
+1. User enters the hospital code.
+2. On blur, `preloadHospitalAction` verifies the code and returns the hospital name.
+3. User enters username and password.
+4. `signInAction` derives the internal identifier and calls Supabase Auth.
+5. If the account must change its temporary password, the user is redirected to `/change-password`.
+6. If the role requires MFA and the session is not `aal2`, the user is redirected to `/mfa`.
+7. A verified `super_admin` goes to `/platform`; every other role goes to `/`.
+8. Non-super-admin users cannot open `/platform/*`; super admins cannot open hospital routes.
 
-### AI agent rules
-- Branch from `develop` for each task; never work on `main`/`develop`
-- Never force-push, rewrite shared history, or merge own PR
-- No unrelated changes bundled
-- If PR needs migration, say so at top of PR description
-- Do not modify CI, branch protection, `docs/SECURITY.md`, or `docs/RBAC.md` unless explicitly asked
+### 3.3 MFA
 
----
+MFA is required for these roles:
 
-## 15. Deployment
+`super_admin`, `hospital_admin`, `accountant`, `hr_manager`, `pharmacist`, `inventory_manager`, `auditor`.
 
-### Environments
-| Env | App | Database | Purpose |
-|---|---|---|---|
-| Local | `next dev` | `supabase start` | Development |
-| Preview | Vercel preview per PR | Staging Supabase | Review |
-| Staging | `develop` → stable domain | Staging Supabase project | Integration, UAT, demos |
-| Production | `main` → production domain | Production Supabase project | Real use |
+TOTP only. The code is exactly six digits. `/mfa` supports enrolment when no verified factor exists and verification when a factor exists.
 
-Two separate Supabase projects (staging, production). Different keys, users, buckets. Staging never contains real patient data.
+### 3.4 Password policy
 
-### Env vars
-- `NEXT_PUBLIC_SUPABASE_URL` (public)
-- `NEXT_PUBLIC_SUPABASE_ANON_KEY` (public — safe only because RLS enforced)
-- `SUPABASE_SERVICE_ROLE_KEY` (server only, bypasses RLS, production scope only)
-- `DATABASE_URL` (pooler, server/CI only)
-- `DIRECT_URL` (CI only, migrations)
-- `SENTRY_DSN`, `SENTRY_AUTH_TOKEN` (mixed)
-- `APP_ENV` (`local\|staging\|production`)
+- Minimum length: 12 characters.
+- Password and confirmation must match.
+- Temporary passwords are generated server-side and shown once.
+- `must_change_password` forces the password-change screen before normal access.
 
-### Vercel
-- Framework: Next.js; Production branch: `main`; `develop` → staging domain; Preview Authentication on
-- Region: closest to Supabase region
-- Firewall/WAF rate limits on `/login`, `/api/*`, export routes
-- Cron: `vercel.json` crons call `/api/cron/*` routes secured with secret; jobs idempotent
+### 3.5 Route protection
 
-### Backups & recovery
-- Production: PITR + daily backups; retention per legal requirement
-- Restore drill every quarter into scratch project; RPO ≤ 15 min, RTO ≤ 4 h (suggested)
-- Storage objects backed up separately
-- No in-app backup/restore (do not add one)
+`src/lib/auth/routing.ts` enforces:
 
-### Rollback order
-1. Vercel instant rollback to previous deployment
-2. Suspend affected hospital or disable affected action
-3. Forward-fix migration
-4. PITR restore only for data corruption
+| Condition | Result |
+|---|---|
+| No session on a non-public path | `/login` |
+| `mustChangePassword` | `/change-password` |
+| MFA required and not satisfied | `/mfa` |
+| Logged-in user opens auth pages | Their home path |
+| Super admin opens non-platform path | `/platform` |
+| Non-super-admin opens platform path | `/` |
+| Otherwise | Pass |
 
-### Monitoring
-- Uptime check on `/api/health` (no PHI, checks DB reachability)
-- Alerts per SECURITY.md §9
-- Dashboards: error rate, p95 latency, DB CPU/connections, slow queries, auth failures, storage size
+`src/proxy.ts` also applies security headers and login/MFA rate limiting. Current POST limit: 20 requests per 5 minutes per IP for login and MFA endpoints.
 
-### Go-live checklist
-Security gate, load test passed, restore drill done, UAT sign-off by each department head, staff training done, downtime procedure (paper fallback) printed, support contact/on-call defined, data migration rehearsed twice on staging.
+### 3.6 Tenancy
 
----
+- Every domain table has `hospital_id NOT NULL`.
+- `hospital_id` comes from the authenticated session, never client input.
+- RLS policies call private helpers such as `private.current_hospital_id()` and `private.has_permission(...)`.
+- A super admin sees no hospital business data outside an audited support session.
+- Support sessions are time-limited, reason-bound, audited, and can be view-only or act mode.
+- Act mode requires hospital-administrator approval.
 
-## 16. Testing
-
-### Strategy (testing trophy)
-| Layer | Tool | What | Required for |
-|---|---|---|---|
-| Static | TS strict, ESLint, Prettier | Types, a11y lint, hooks rules | Every PR |
-| Unit | Vitest | Money, dates, state machines, Zod schemas, service rules (repo mocked) | Every service |
-| Database | pgTAP | RLS policies, constraints, triggers, Postgres functions | Every migration |
-| Integration | Vitest + local Supabase | Actions → service → DB with real RLS and real users per role | Every module |
-| E2E | Playwright | Critical journeys by role; axe a11y scan | Every release |
-| Security | gitleaks, CodeQL, npm audit, ZAP baseline | Secrets, vulns, headers | CI + pre-release |
-| Load | k6 | Search, OPD queue, POS, dashboard at concurrency | Before go-live, per major release |
-
-### Rules
-- RLS/permission tests most important: allowed role can, other roles cannot, another hospital cannot, anon cannot
-- Every Server Action tested: unauthenticated, forbidden, invalid input, success, conflict
-- Financial/stock functions: rounding, concurrency (two simultaneous dispenses of last unit), idempotency (double submit), reversal
-- State machines: every valid + sample invalid transitions
-- Tests deterministic: no real time, no random, no network; inject clock and ids
-- Tenant-isolation test mandatory: seed hospitals A + B with rows in every table, sign in as A, assert zero rows from B everywhere (including storage and RPCs); discovers tables from catalog automatically
-- Test data synthetic; never copy production data to non-production
-- Bug fix PRs include a test that fails before the fix
-- Coverage: services/utils ≥ 85% lines; Zod schemas 100% of branches that matter; every RLS policy tested
-
-### Critical E2E journeys (smoke set)
-0. Super admin creates hospitals A and B; A's admin logs in with temp password, forced to change, creates users, cannot see B
-1. Login with MFA → role-appropriate menu → forbidden route shows 403
-2. Receptionist: register patient → book appointment → check in
-3. Doctor: open visit → vitals visible → note + prescription + lab order
-4. Pharmacist: dispense prescription → stock decreases → batch FEFO respected
-5. Cashier: invoice → partial payment → receipt → void blocked without approval
-6. Lab: result entry → verify → doctor sees result
-7. Inventory: PO create → approve by other user → receive goods → stock up
-8. Auditor: sees audit events; cannot edit anything
-
-### CI pipeline
-`install → lint → typecheck → unit → supabase start → db tests → integration → build → e2e smoke → gitleaks/codeql/audit → report`. Required to merge. Nightly: full E2E + ZAP baseline against staging.
-
----
-
-## 17. Scope (SCOPE.md)
-
-### Product statement
-Web-based, multi-tenant hospital/clinic management system. Platform owner (`super_admin`) creates hospitals; each hospital is an isolated tenant getting every module. Target ~500 staff users per hospital. Manages patient journey (register → appointment → visit → orders → dispense/bill → follow-up), money, stock, staff, with full audit trail.
-
-**NOT** a chat platform, telehealth platform, PACS/imaging viewer, or full ERP.
-
-### Phase 1 (MVP) module list
-0. Platform: super admin creates/suspends/reactivates hospitals
-1. Auth (hospital code + username + password + MFA), users, roles, permissions
-2. Patients (register, edit, search, merge duplicates, archive, documents)
-3. Appointments (schedule, reschedule, cancel, doctor availability, conflicts)
-4. Visits/OPD (queue, vitals, consultation, orders, completion)
-5. EMR-lite (notes, diagnoses, allergies, problem list, prescriptions, history timeline)
-6. Billing (service catalog, invoices, payments, void/credit note, receipts)
-7. Pharmacy (prescription → dispense, POS sale, batches, expiry)
-8. Inventory (one stock engine shared with pharmacy: items, batches, movements, adjustments, reorder alerts)
-9. Lab (orders, sample status, result entry, verify, print)
-10. Audit log (read-only viewer, filters, export)
-11. Dashboard (real, per-role) and Settings
-
-### Phase 2
-IPD (wards, beds, admit/transfer/discharge, discharge summary) · Emergency (triage, disposition) · Nursing (task board, vitals, MAR) · Radiology (order/report) · Purchases and Suppliers (PO, goods receipt, return, supplier ledger) · HR-lite · Finance-lite · Real reports.
-
-### Phase 3 (optional)
-Blood Bank · Insurance/claims · Payroll · FHIR/HL7 export.
-
-### Functionality to increase
-Real persistence, real auth, server-side authorization, immutable audit; edit/soft-delete/merge for patients; state machines with enforced transitions; stock ledger (every stock change is a movement row); atomic multi-step operations in Postgres functions; server-side pagination/search/filtering; optimistic concurrency (`version` column); approvals with separation of duties; break-glass access; user invitation, password reset, session list/revoke, forced MFA; printing/export permission-gated and audited; URL-based routing; clinical safety basics (allergy warning at prescribing, critical value flags, duplicate-patient warning).
-
-### Reports (Phase 2)
-Daily collections · Outstanding invoices (aging) · Revenue by service/department/doctor · OPD/IPD census · Top diagnoses · Stock on hand and valuation · Expiring and low stock · Purchases by supplier · Lab turnaround time · Attendance and leave summary · Audit export.
-
-### Non-functional
-Increase: security, auditability, data integrity, backup/restore testing, test coverage, WCAG 2.2 AA a11y, observability, error handling, performance budgets, documentation, CI/CD.
-Decrease/do not build: PWA/offline, multi-region active-active, microservices, custom theming engine, realtime-everything, multi-currency accounting, full i18n catalog, SOC 2 program.
-
-### i18n decision needed early
-Prototype defaults to AFN currency; may need RTL (Dari/Pashto/Arabic). Minimum now: no hardcoded currency symbols, no hardcoded hospital name, all dates/numbers via `Intl`, use logical Tailwind classes (`ms-`, `ps-`, `text-start`) instead of `ml-`, `pl-`, `text-left`.
-
----
-
-## 18. UI guidelines (UI_GUIDELINES.md)
-
-### Principles
-1. Information first — data is the design; chrome stays quiet
-2. One accent color (brand) for primary actions and selection; otherwise neutral gray; color reserved for meaning (red=critical, amber=warning, green=success, blue=info)
-3. Solid surfaces — no gradients, glass, glow, mesh; hierarchy from spacing, type weight, 1px borders
-4. Density with order — compact but aligned; 4px spacing scale
-5. Plain words — sentence case, active verbs, specific labels; no marketing copy
-6. Truthful UI — nothing labelled "live", "connected", "encrypted", "AI", "certified" unless true and verified
-
-### Tokens
-- Neutral scale: 11 steps, slightly cool gray
-- Brand: one hue, 3 steps (restrained teal or blue-green appropriate to healthcare)
-- Status: danger/warning/success/info with foreground, background, border; contrast ≥ 4.5:1 text, ≥ 3:1 borders/icons
-- Radius: one value for controls, one for containers (e.g. 6px/8px)
-- Shadow: at most two levels (none, subtle for popovers/dialogs)
-- Type: one sans family (Inter, Geist, or system UI); scale 12/13/14/16/20/24/30; body 14px in data screens; `tabular-nums` for all numbers; mono only for IDs/MRN/codes
-- Themes: light and dark only; both pass contrast
-
-### Layout
-- App shell: left sidebar (grouped by workflow: Front desk, Clinical, Diagnostics, Pharmacy & Stores, Finance, Admin), top bar with hospital name, global search, alerts, user menu
-- Sidebar shows only modules user has permission for
-- One URL per screen; breadcrumbs on detail pages; back button works
-- List screens: filters on top, table, pagination footer; row click opens detail page or side sheet
-- Detail screens: persistent patient banner (name, age/sex, MRN, allergies, alerts) on every clinical screen
-- Forms: single column, labels above fields, required marked, inline errors, primary action bottom-right, destructive actions separated and confirmed
-- Responsive: desktop-first for clinical stations; tablets for nurses/wards; phones for dashboards/approvals only
-
-### Clinical safety UI
-- Allergies and critical alerts always visible in patient banner (red, text + icon, not color alone)
-- Abnormal lab values flagged with text (H, L, Critical) plus color
-- Destructive/irreversible actions require confirmation saying exactly what will happen
-- Never auto-dismiss clinical warnings
-- Show units next to every number; never truncate drug names or doses
-
-### Accessibility (WCAG 2.2 AA target)
-Keyboard reachable + visible focus ring; logical tab order; labels + `aria-describedby` for errors; contrast ≥ 4.5:1; don't rely on color alone; hit targets ≥ 24×24 CSS px (prefer 32+); skip link; `prefers-reduced-motion` honored; landmarks (`header`, `nav`, `main`); axe checks in E2E for every module.
-
----
-
-## 19. Coding standards highlights
-
-- TypeScript strict; no `any`, `as any`, `@ts-ignore`; `@ts-expect-error` only with comment + issue link
-- Prefer `type` for data shapes, `interface` only for extendable contracts; derive types from Zod (`z.infer`) and generated DB types
-- Discriminated unions for state; exhaustive `switch` with `never` check; no enums (use `as const` objects/unions)
-- Files: kebab-case.ts; components PascalCase.tsx; functions/variables camelCase; constants UPPER_SNAKE_CASE; DB snake_case; Zod schemas `createXSchema`; actions verb-first
-- Feature module template: `components/`, `actions.ts` (`"use server"`), `service.ts`, `repo.ts`, `schemas.ts`, `permissions.ts`, `types.ts`, `*.test.ts`
-- Server Action pattern: authorize → validate → service → revalidate → return `Result`
-- Server Components by default; `"use client"` only for state/effects/handlers/browser APIs
-- Fetch in Server Components, not `useEffect`; no `Date.now()`/`Math.random()` during render; stable `key` props
-- Dates: UTC `timestamptz` storage; `Intl.DateTimeFormat` display in hospital timezone
-- Money: `lib/money.ts` (`Money = {amount, currency}`); format with `Intl.NumberFormat` and hospital currency; no hardcoded `$`
-- Hospital name/currency/timezone/tax from `hospital_settings`, never constants; `hospital_id` always from session
-- IDs: UUID from database; never generate IDs or document numbers on client
-- State machines: explicit `transitions` map in `service.ts` + `CHECK` in DB
-- Soft-delete only; list queries filter `deleted_at is null`
-- No business rule lives only in a component
-- Expected failures → `Result` objects; unexpected → `AppError` subclasses caught at boundary
-- Never log PHI, tokens, full request bodies; log IDs; no `console.log` (lint error)
-- Absolute imports via `@/`; order: node/react → third party → `@/lib`, `@/server` → `@/features` → relative
-- Feature may import another feature only through its `index.ts` public API
-- Prettier (printWidth 100), ESLint (`eslint-config-next`, `@typescript-eslint/strict`, `jsx-a11y`, `import/order`), Husky + lint-staged
-- Comments explain **why**, not what; no commented-out code; TODOs require issue number `// TODO(#123): …`
-- Performance: query only needed columns; paginate; avoid N+1; debounce search; virtualize beyond ~200 rows; bundle < 200 KB JS first load per route
-- a11y: shadcn Dialog/AlertDialog (Radix) for modals; every input has label; every icon-only button has `aria-label`; interactive elements are `button`/`a`
-
----
-
-## 20. Running locally
-
-```bash
-npm install
-cp .env.example .env.local
-# fill in Supabase values
-npm run db:generate        # (if Prisma/types needed)
-supabase start             # local Supabase
-supabase db reset          # runs migrations + seed
-npm run dev                # http://localhost:3000
-npm run build
-npm run start
-npm run lint
-npm run typecheck
-npm run test
+```mermaid
+sequenceDiagram
+  participant U as User
+  participant L as /login
+  participant S as Supabase Auth
+  participant P as proxy.ts
+  U->>L: hospital code
+  L->>L: preloadHospitalAction
+  U->>L: username + password
+  L->>S: signIn with derived identifier
+  S-->>P: session claims
+  P->>P: mustChangePassword? MFA? role?
+  P-->>U: /change-password, /mfa, /platform, or /app/dashboard
 ```
 
 ---
 
-## 21. Key files created by the audit (docs/archive/errors.md lists these)
-- `.gitignore` — ignores node_modules, .next, build output, env files, databases, logs, coverage, editors, OS files, `*.orig`, `*.tsbuildinfo`
-- `.env.example` — documents DATABASE_URL and optional auth/AI/integration variables
-- `eslint.config.mjs` — flat ESLint config using `eslint-config-next`
-- `.editorconfig` — UTF-8, LF, 2-space indentation, final newline
-- `AGENTS.md`, `CLAUDE.md` — agent rules
+## 4. Roles, Permissions, and Modules
+
+### 4.1 Database role templates
+
+The RBAC migration seeds these role keys:
+
+| Role key | Display intent | MFA |
+|---|---|---|
+| `super_admin` | Platform owner | Required |
+| `hospital_admin` | Hospital administrator | Required |
+| `doctor` | Clinical provider | No |
+| `nurse` | Nursing | No |
+| `receptionist` | Reception and appointments | No |
+| `cashier` | Billing and payments | No |
+| `pharmacist` | Pharmacy | Required |
+| `lab_technician` | Laboratory | No |
+| `radiology_technician` | Radiology | No |
+| `inventory_manager` | Inventory and purchasing | Required |
+| `accountant` | Displayed as Finance Manager | Required |
+| `hr_manager` | Human resources | Required |
+| `auditor` | Read-only audit access | Required |
+
+A consolidation migration merges local variants into these global templates and renames `accountant` to "Finance Manager". Custom hospital roles may be created from templates or from a permission matrix.
+
+### 4.2 Module registry
+
+Only nine module configs are registered:
+
+| Module | Name | Hard requirements | Soft dependencies | Canonical permission namespace |
+|---|---|---|---|---|
+| `reception` | Reception | None | None | `reception:patient:*`, `reception:appointment:*`, `reception:visit:*`, `reception:allergy:*` |
+| `opd` | Outpatient | None | lab, radiology, pharmacy, finance | `opd:visit:*`, `opd:note:*`, `opd:diagnosis:*`, `opd:prescription:*`, `opd:vitals:*`, `opd:certificate:*` |
+| `lab` | Laboratory | None | opd, finance | `lab:order:*`, `lab:sample:*`, `lab:result:*`, `lab:catalog:*` |
+| `radiology` | Radiology | None | opd, finance | `radiology:order:*`, `radiology:exam:*`, `radiology:report:*`, `radiology:attachment:*` |
+| `pharmacy` | Pharmacy | None | opd, finance, inventory | `pharmacy:prescription:*`, `pharmacy:catalog:*`, `pharmacy:dispense:*`, `pharmacy:sale:*`, `pharmacy:stock:*` |
+| `inventory` | Inventory and purchasing | None | finance, pharmacy | `inventory:item:*`, `inventory:stock:*`, `inventory:po:*`, `inventory:grn:*`, `inventory:return:*`, `inventory:supplier:*`, `inventory:requisition:*` |
+| `finance` | Finance and billing | None | None | `finance:dashboard:*`, `finance:invoice:*`, `finance:payment:*`, `finance:discount:*`, `finance:price:*`, `finance:expense:*`, `finance:report:*`, `finance:waiver:*` |
+| `hr` | Human resources | None | finance | `hr:staff:*`, `hr:department:*`, `hr:shift:*`, `hr:attendance:*`, `hr:leave:*` |
+| `inpatient` | Inpatient, nursing, emergency | None | opd, pharmacy, lab, finance | `inpatient:admission:*`, `inpatient:ward:*`, `inpatient:task:*`, `inpatient:emergency:*`, `inpatient:discharge:*` |
+
+There is **no** module config for reports, settings, audit, roles, staff, EMR, services, or insurance. Blood bank is removed and no longer registered.
+
+### 4.3 Permission vocabulary transition
+
+The project now uses canonical `<module>:<resource>:<action>` permissions for server actions, UI actions, sidebar gates, and role-editor declarations. Seeded database role grants are still largely legacy two-part keys (`visits:read`, `billing:read`, `lab:create`, etc.).
+
+A compatibility layer bridges the two vocabularies:
+
+- `src/lib/permissions/catalog.ts` maps legacy checks to canonical keys and provides `permissionSatisfied` / `anyPermissionSatisfied`.
+- `requirePermission`, `hasPermission`, sidebar gates, and prefetch use the canonical keys.
+- `20261211100000_phase1_rls_permission_bridge.sql` teaches `private.has_permission(...)` to resolve canonical requirements through `private.permission_equivalents`, so existing legacy grants still satisfy canonical checks.
+- Additive migrations seed missing canonical keys and derive canonical grants from legacy grants; legacy rows are retained for backward compatibility.
+- `supabase/tests/002_permission_vocabulary.sql` checks policy expressions and function bodies for canonical permission literals.
+
+Remaining work:
+
+- Rewrite coarse database policy predicates to canonical keys, then remove legacy grants, `permission_equivalents`, and the client compatibility map.
+- Enforce scope (department/ward/provider/queue) as a separate authorization dimension.
+- Some legacy-shaped permission names (`purchasing:*` in older objects) remain in migration history; new callsites and purchasing RPCs use `inventory:*` canonical keys.
 
 ---
 
-*End of system information. This file aggregates AGENTS.md, all docs/, the project audit, package.json, tsconfig.json, next.config.ts, components.json, supabase config/migrations, and src/ structure.*
+## 5. Platform Console (Super Admin)
+
+### 5.1 Shell
+
+- Sidebar-only shell: no top navigation bar.
+- Navigation: Dashboard, Hospitals, Create hospital, Platform audit.
+- Account card and sign-out.
+- Collapsible desktop sidebar and a mobile drawer.
+- Super-admin sessions are checked server-side.
+
+### 5.2 Platform dashboard
+
+Path: `/platform`
+
+| Area | Content |
+|---|---|
+| KPI cards | Total hospitals, Active, Suspended, Archived, Total users |
+| Hospital management | Link to tenant search/provisioning |
+| Platform audit log | Link to immutable platform events |
+| Recent hospitals | Name, status badge |
+| Module adoption | Number of hospitals with each module enabled |
+| Recent platform actions | Latest provisioning/module/lifecycle events |
+
+### 5.3 Hospitals list
+
+Path: `/platform/hospitals`
+
+- Search label `Search`; placeholder `Hospital name or code`.
+- Status filter: `All statuses`, `Active`, `Suspended`, `Archived`.
+- Table columns: Hospital, Status, Modules, Users, Last activity, action.
+- Row action: open hospital detail.
+- Primary action: `Create hospital`.
+- Empty states distinguish no hospitals from no filter matches.
+
+### 5.4 Create hospital wizard
+
+Path: `/platform/hospitals/new`
+
+Four steps:
+
+1. **Hospital details**
+   - Hospital name, placeholder `Al Noor Hospital`.
+   - Hospital code, placeholder `alnoor`; cannot be changed later.
+   - Country code, placeholder `EG`; two-letter uppercase ISO code.
+   - Timezone, placeholder `Africa/Cairo`; validated as an IANA timezone.
+   - Currency code, placeholder `EGP`; three-letter uppercase ISO code.
+   - Tax rate (%), 0-100.
+   - Hospital phone, placeholder `+20 2 1234 5678`.
+   - Address, placeholder `Street, city, governorate`.
+2. **Modules and presets**
+   - Presets:
+     - Small clinic: OPD, pharmacy.
+     - Clinic with diagnostics: OPD, pharmacy, lab.
+     - General hospital: OPD, inpatient, lab, radiology, pharmacy, inventory, finance.
+     - Full suite: all modules including HR.
+   - Core modules are always selected.
+   - Hard dependencies are enforced; disabling a required module is blocked.
+3. **First administrator**
+   - Full name, placeholder `Dr. Sarah Hassan`.
+   - Username, placeholder `s.hassan`.
+   - A temporary password is generated server-side.
+4. **Review and create**
+   - Shows hospital, code, locale, modules, administrator.
+   - Creates hospital, settings, module rows, roles, and first administrator transactionally.
+   - Shows credentials once with a copy button.
+
+### 5.5 Hospital detail tabs
+
+Path: `/platform/hospitals/[id]`
+
+Tabs: `Overview`, `Modules`, `Users`, `Support sessions`, `Status`.
+
+#### Overview tab
+
+- Usage cards: Patients, Visits, Invoices, Lab orders.
+- Read-only status, code, created timestamp.
+- Hospital profile form:
+  - Hospital name (2-120).
+  - Country code (2 letters).
+  - Timezone (valid IANA).
+  - Currency code (3 letters).
+  - Tax rate (%) 0-100.
+  - Hospital phone (optional, valid phone format).
+  - Address (optional, max 200).
+  - Submit: `Save hospital profile`.
+- Footprint: enabled modules, user accounts, prescriptions, last activity.
+- Administrator password card: reset first administrator password.
+- Recent platform actions table: When, Action, Target.
+
+#### Modules tab
+
+- Mandatory `Reason for change` textarea, minimum 3 characters in the client.
+- Switch per module.
+- Core modules are disabled from toggling.
+- Missing hard dependencies are shown; missing soft dependencies are shown as "Works best with".
+- Every change is audited.
+- Optional/deferred badges.
+
+#### Users tab
+
+- Create additional hospital administrator:
+  - Username.
+  - Full name.
+  - Submit: `Create administrator`.
+  - Returns one-time temporary password.
+- Table: User, Role, Status, Created, action.
+- Status: `active` or `disabled`; a `password change` marker appears when required.
+- Only hospital administrators can have their password reset here; other accounts are "Managed by hospital".
+
+#### Support sessions tab
+
+- Start support session:
+  - Mode: `View only` or `Act (make changes)`.
+  - Reason mandatory, minimum 20 characters.
+  - View mode starts immediately for 60 minutes.
+  - Act mode requires hospital-administrator approval.
+- Session history table: Requested, Requested by, Mode, Status, Reason, Expires, action.
+- Session statuses: `requested`, `approved`, `active`, `denied`, `ended`, `expired`.
+- End action for requested, approved, or active sessions.
+
+#### Status tab
+
+- Current status notes:
+  - Suspend blocks new sessions.
+  - Archive makes the hospital read-only.
+  - Data is never deleted.
+- Active to suspended:
+  - `Reason for suspension`, required, minimum 10 characters.
+  - Submit: `Suspend hospital`.
+- Suspended to active:
+  - `Reason for reactivation`, optional.
+  - Submit: `Reactivate hospital`.
+- Any non-archived hospital to archived:
+  - `Reason for archiving`, required, minimum 10 characters.
+  - Submit: `Archive hospital`.
+
+### 5.6 Platform audit
+
+Path: `/platform/audit`
+
+- Immutable platform events.
+- Includes hospital lifecycle, account provisioning, module changes, and support-session events.
+- Does not show clinical, billing, HR, or stock details.
+
+---
+
+## 6. Hospital Modules
+
+### 6.1 Dashboard
+
+Route: `/app/dashboard`  
+Status: **Implemented**, limited to counts and module cards.
+
+- Greeting, hospital name, date, Refresh, `Open OPD queue`.
+- KPI cards are conditionally added by module:
+  - Reception: patient and appointment counts.
+  - OPD: queue and consultation counts.
+  - Lab: pending and ready orders.
+  - Radiology: ordered and in-progress studies.
+  - Pharmacy: stock and pending prescriptions.
+  - Finance: revenue and outstanding.
+  - Inventory: low stock and open orders.
+  - HR: staff and attendance.
+- Module cards: Reception, OPD, Lab, Radiology, Pharmacy, Inventory, Finance, HR.
+- Data path: `getDashboardOverview()` calls `hospital_dashboard_overview`, `hospital_radiology_overview`, and reads `dashboard_summaries`.
+- The whole payload is Zod-validated; mismatch returns the unavailable state.
+- Radiology disappears silently if its dashboard RPC permission fails.
+
+### 6.2 Patients
+
+Route: `/app/patients`  
+Status: **Implemented** for list and create; **Partial** for statuses and export.
+
+- Mini stats: Total, Active, Admitted, Critical.
+- Search: name, MRN, or phone.
+- Collapsible filters: status and gender.
+- Table: Patient, MRN, Age/Gender, Contact, Last Visit, Balance, Status, Action.
+- Local pagination of 8 rows plus keyset `Load more`.
+- `Export` produces client-side CSV from loaded rows only.
+- Drawer: contact, insurance, allergies, chronic conditions, balance; `New Visit` and `Collect Payment`.
+- Create form: Full Name, Date of Birth, Gender (M/F), Phone, Email, Blood Type, Address.
+- Server validation: name 2-120, sex enum, real non-future DOB, phone max 32, email max 160 and valid, address max 240, blood group enum or null, notes max 1000.
+- Real data: `listPatientsPageForUi`, `listPatientsForUi`, `createPatientForUi`; RPC `register_patient`.
+- Gaps: patient status is always `active` from DB; non-female sex maps to `M`; stats cover only loaded rows; admitted/critical appear only through legacy local state.
+
+### 6.3 Appointments
+
+Route: `/app/appointments`  
+Status: **Implemented** for day/week calendars, hover details, and scoped summaries; **Partial** for status changes.
+
+- Header: Appointment Scheduling / Calendar.
+- Actions: `New Appointment`.
+- Controls: Day, Week, Previous day/week, Next day/week.
+- Day view: fixed hour rows 08:00-16:00 with hover cards showing doctor, time, duration, type, and `Next: ...`.
+- Week view: Monday-start seven-day grid with per-day counts, compact appointment cards (time, duration, patient, doctor, next step), and click-through to the day view.
+- Side panels: Doctors on Schedule, Day/Week Summary (Total, Completed, In Progress, Scheduled), Appointment Types; counts are scoped to the visible day or week.
+- Appointment detail: Patient, Doctor, Date, Time, Next step, Close, New Appointment.
+- Create form: Patient, Doctor, Type (New Visit, Follow-up, Emergency), Date, Time, Reason.
+- Duration is fixed at 30 minutes; reason defaults to `General consultation`.
+- Server validation: patient/provider UUID, future start, end after start, type enum, reason 3-200, notes max 1000.
+- Status enum: `scheduled`, `checked-in`, `in-progress`, `completed`, `cancelled`, `no-show`.
+- Real RPCs: `list_appointments`, `list_providers`, `create_appointment`, `check_in_appointment`, `set_appointment_status`; week-boundary helpers are unit tested.
+- Gaps: RPC caps at 100; update/cancel/archive actions are not wired in the appointment UI; creating an appointment does not create a visit.
+
+### 6.4 OPD
+
+Route: `/app/opd`  
+Status: **Implemented** for queue, vitals, and status; **Partial** for workflow.
+
+- Header: Outpatient Department / OPD Queue.
+- Actions: `Walk-in Registration`.
+- KPIs: In Queue, In Consultation, Vitals, Completed Today.
+- Tabs: Today's Queue, Waiting, Vitals, In Consultation, Completed.
+- Detail panel: Reason for Visit, Vital Signs, Assigned To, primary status action, Rx, Labs, Notes.
+- Vitals form: Temperature (C), Heart rate, Respiratory rate, SpO2, Systolic BP, Diastolic BP, Weight, Height, Notes.
+- Vitals validation: temperature 20-45; HR 20-220; RR 5-60; SpO2 50-100; systolic 50-300; diastolic 20-200; weight and height >= 0; notes max 1000.
+- Workflow: waiting or vitals -> `Start Consultation` -> consultation -> `Mark Completed`.
+- Real RPCs: `list_opd_queue`, `record_vitals`; direct versioned visit update; certificates use `create_clinical_document`, `list_clinical_documents`, and `mark_clinical_document_printed`.
+- Permissions: canonical `opd:visit:read`, `opd:visit:update`, `opd:visit:complete`, `opd:vitals:create`, `opd:vitals:update`, `opd:certificate:create`, `opd:certificate:print` (legacy grants bridge through the compatibility layer).
+- Gaps: vitals do not advance status; queue is today-only and excludes cancelled. OPD-lab visit linkage is wired (`visitId` forwarded to `createLabOrderForUi`) and awaits live-DB verification.
+
+### 6.5 EMR
+
+Route: `/app/emr`  
+Status: **Implemented** for chart, notes, diagnosis/allergy/problem entry, and lab-result review; **Partial** for full EMR CRUD and confidentiality controls.
+
+- Header: Electronic Medical Record / Patient Chart.
+- Patient selector: `Select patient`.
+- Actions: `Export`, `New Note`.
+- Tabs: Overview, Timeline, Medications, Vitals, Clinical Notes, Lab Results.
+- KPI labels: Total Visits, Active Problems, Active Medications, Clinical Notes.
+- Overview sections: Active Problems, Allergies, Recent Diagnoses.
+- Vitals table: Recorded, Temp, HR, RR, BP, SpO2, Weight.
+- Clinical note form:
+  - Visit (required).
+  - Type: Consultation, Progress, Discharge, Procedure.
+  - Confidential checkbox.
+  - Title (required, max 200).
+  - Note (required).
+  - Save: `Save Note`.
+- Server validation: visit UUID, note type enum, title 1-200, content minimum 1, confidentiality boolean.
+- Chart reads: patient, allergies, problems, diagnoses, prescriptions and items, visits, notes, vitals, and verified unacknowledged lab results, all tenant-scoped and soft-delete aware.
+- Real actions: `getPatientChartAction`, `createEmrNoteAction`, diagnosis/allergy/problem create and deactivate/reactivate actions, and lab-result acknowledgement; `create_prescription_with_item`. The chart refreshes in place rather than navigating to a legacy patient page.
+- Lab Results tab: verified results not yet acknowledged, with flag, value, reference range, order number, priority, verification time, and an Acknowledge action; loaded only when the viewer holds `lab:order:read`.
+- Permissions: canonical `opd:note:*`, `opd:diagnosis:create`, `opd:visit:read`, `opd:prescription:*`, `reception:allergy:*`, `lab:order:read` (legacy bridge still maps older grants).
+- Gaps: prescription review still uses the legacy modal path; confidential notes lack a separate access gate; note form's visit does not update when patient changes; live-DB verification of the diagnosis/allergy/problem and lab-review queue behavior is pending.
+
+### 6.6 Emergency
+
+Route: `/app/emergency`  
+Status: **Implemented** for triage, disposition, and emergency-to-IPD admission linkage; live-DB verification pending.
+
+- Header: Emergency Department / Triage Board.
+- Actions: Refresh, `Register Arrival`.
+- KPIs: Active Cases, Critical, Waiting, Closed Today.
+- Fields in register dialog: Patient, Arrival mode, Triage level 1-5, Chief complaint, Temp, HR, RR, BP systolic, BP diastolic, SpO2, Notes.
+- Arrival modes: `walk_in`, `ambulance`, `referral`, `police`, `other`.
+- Triage labels: Resuscitation, Emergent, Urgent, Less urgent, Non-urgent.
+- Disposition dialog: Disposition (Admit to ward, Discharge home, Refer to another facility, Record death), required outcome note; `Admit to ward` also requires an available bed, admitting diagnosis, condition, expected stay, and optional admission notes.
+- `Admit to ward` calls `admitEmergencyCaseAction` / `admit_emergency_case` and atomically creates the linked IPD admission. The generic disposition schema accepts only `discharged`, `referred`, and `died`.
+- RLS on `emergency_cases` blocks direct client inserts into `admitted`, restricts updates to active cases, and prevents reopening closed cases; the admission RPC is the only path to `admitted`.
+- Status enum: `waiting`, `in_treatment`, `admitted`, `discharged`, `referred`, `died`.
+- Permissions: `inpatient:emergency:triage`, `inpatient:emergency:dispose`; `admitEmergencyCaseAction` and `admit_emergency_case` require `inpatient:admission:create`.
+- Gaps: the emergency UI does not expose a post-triage `in_treatment` transition; Closed Today uses arrival time; admission creation, bed occupancy, duplicate-admission rejection, and tenant isolation still need live-DB verification.
+
+### 6.7 IPD
+
+Route: `/app/ipd`  
+Status: **Implemented** for wards, beds, admissions, discharge.
+
+- Header: Inpatient Department / Ward & Bed Board.
+- Actions: Refresh, `Add Ward`, `Add Bed`, `Admit Patient`.
+- KPIs: Total Beds, Occupied, Available, Pending Tasks.
+- Bed board filter: `All wards`; bed shows price per day, `Admit here`, `Discharge`, `Not available`.
+- Active admissions table: Patient, Bed, Diagnosis, Condition, Admitted, Action.
+- Add Ward: Ward name, Type (general, private, icu, maternity, pediatric).
+- Add Bed: Ward, Bed number, Daily price (minor units), Currency.
+- Admit: Patient, Available bed, Admitting diagnosis, Condition (stable, observation, serious, critical), Expected stay (days), Notes.
+- Discharge: Discharge summary.
+- Validation: ward name 1-80; currency 3 uppercase letters; diagnosis 1-500; expected stay 0-365; notes/summary max 2000.
+- RPCs: `admit_patient`, `discharge_admission`, `transfer_admission`, `post_inpatient_bed_charges`, `generate_daily_bed_charges`, `discharge_patient`, `check_billing_clearance_for_discharge`, `print_discharge_summary`; bed is locked and status changes transactionally.
+- Permissions: canonical `inpatient:admission:read`, `inpatient:admission:create`, `inpatient:discharge:create`, `inpatient:ward:manage` (plus the relevant admission/transfer RPC guards); AppShell gate is `inpatient:admission:read`.
+- Gaps: `Admit here` does not preselect the bed; all available beds are listed; no transfer or bed-status UI in the SPA; live-DB verification of bed clocks, charge posting, and discharge clearance is pending.
+
+### 6.8 Nursing
+
+Route: `/app/nursing`  
+Status: **Implemented** for tasks with server-enforced completion transitions; live-DB verification pending.
+
+- Header: Nursing Station / Nursing Tasks.
+- Actions: Refresh, `New Task`.
+- KPIs: Pending, Overdue, Completed Today, Admitted Patients.
+- Filters: pending, completed, all.
+- Table: Patient, Task, Type, Due, Status, Action.
+- New task: Admitted patient, Task, Type (Vitals, Medication, Care, Observation, Other), Due, Instructions.
+- Complete action calls `completeNursingTaskAction` → `complete_nursing_task(p_task_id, p_version)`.
+- Completion is a `SECURITY DEFINER` RPC: derives hospital and user from the session, checks `inpatient:task:complete`, locks the task, requires `status = 'pending'` and a matching optimistic `version`, then records `completed`, `completed_by`, and `completed_at`.
+- Direct table update access is revoked: the legacy `complete_nursing_task(uuid, uuid, text)` overload and `nursing_tasks_update` policy were dropped, and `UPDATE` on `public.nursing_tasks` was revoked. `inpatient:task:*` permissions are declared in the `inpatient` module config and checked in `supabase/tests/003_rpc_execute_hardening.sql`.
+- Permissions: `inpatient:task:read`, `inpatient:task:create`, `inpatient:task:complete`, `inpatient:admission:read`.
+- Gaps: no cancel action; invalid/repeated completion, version conflicts, and tenant isolation need live-DB verification.
+
+### 6.9 Billing
+
+Route: `/app/billing`  
+Status: **Implemented** for invoices, payments, void, print.
+
+- Header: Billing.
+- Status chips: All, Paid, Partial, Unpaid, Overdue.
+- KPIs: Total Billed, Collected, Outstanding, Overdue.
+- Search: patient, invoice number, or MRN.
+- Table: Invoice #, Patient, Service, Date, Amount, Paid, Balance, Status.
+- Drawer: line items, subtotal, tax, paid, credits, balance; Print, Collect, Void.
+- Create Invoice dialog:
+  - Service type grid: Consultation, Laboratory, Pharmacy, Dental, Procedure, Room Charge, Other.
+  - Patient, Description, Quantity, Unit Price (AFN), Tax (AFN).
+  - Server currency: AFN in the current modal.
+- Collect Payment: methods cash, card, insurance, transfer; amount defaults to balance; reference optional.
+- Validation: amount > 0 and <= balance.
+- Statuses: `draft`, `issued`, `paid`, `voided`, `credited`; UI derives `partial`, `unpaid`, `overdue`.
+- RPCs: `list_invoices`, `create_invoice`, `create_invoice_v2`, `create_invoice_from_charges`, `record_invoice_payment`, `record_split_payment`, `void_invoice`, `create_credit_note`, `process_credit_note`, `apply_credit_note`, `create_refund`, `process_refund`, `process_refund_payment`; cashier detail reads use `list_cashier_invoices` / `get_cashier_invoice`.
+- Cashier workspace `/app/cashier` lets permitted users collect payments, split tender, view/print receipts, and manage invoice clearance; Billing keeps invoice list/payment/void/print.
+- Finance credit-note/refund approval and cash-shift/rate panels live under Finance's "Shifts, Credit & Rates" tab.
+- Permissions: canonical `finance:invoice:read/create/issue/void/print`, `finance:payment:create/print`, `finance:discount:apply/approve`, `finance:price:manage`, and `finance:dashboard:read` where applicable; legacy `billing:*` grants bridge through the compatibility layer.
+- Gaps: some credit-note/refund/cash-shift database behavior is unverified against a live DB; one legacy FormData action layer remains alongside SPA UI actions; print output is browser-based.
+
+### 6.10 Pharmacy
+
+Route: `/app/pharmacy`  
+Status: **Implemented** for catalog, stock, prescriptions, sales; **Partial** for POS UI.
+
+- Header: Pharmacy Management.
+- Actions: Purchases, Receive Stock, New Sale.
+- KPIs: Stock Units, Stock Value, Low Stock, Pending Rx.
+- Chart: Pharmacy Sales - This Week, daily revenue and transaction count.
+- Tabs: Inventory, Prescriptions, Point of Sale, Suppliers.
+- Inventory search: `Search medicines, SKU or strength...`; category buttons; `Add Medicine`; medicine cards show name, generic, strength, form, category, controlled badge, stock, price, expiry, SKU, reorder level, Receive, Reorder.
+- Prescription statuses: active -> Pending, completed -> Dispensed, cancelled -> Cancelled, discontinued -> Discontinued.
+- Dispense is enabled only when active, remaining quantity exists, catalog name matches, and stock is sufficient.
+- POS table: Receipt, Customer, Items, Payment, Time, Total, Status.
+- Add Medicine fields: SKU, medicine name, generic name, strength, dosage form, category, unit (default tablet), reorder level (default 10), Requires prescription (default checked), Controlled medicine.
+- Receive Stock: Medicine, batch, expiry, quantity, cost per unit, sale price, notes.
+- New Sale: medicine search, cart quantity controls, optional patient, walk-in customer search/create, payment method cash/card/insurance/other for patient sales, note. Walk-in sales hide payment collection and create an issued unpaid cashier invoice.
+- Dispense: quantity, optional instructions.
+- RPCs: `list_pharmacy_inventory`, `list_pharmacy_prescriptions`, `list_pharmacy_prescription_items`, `list_pharmacy_sales`, `list_pharmacy_suppliers`, `create_pharmacy_item`, `receive_pharmacy_stock`, `create_pharmacy_sale`, `dispense_prescription_item`, `prepare_prescription`; walk-in `create_pharmacy_sale` creates a real `walk_in_customers` row, an issued unpaid walk-in invoice with lines/charges, and FEFO stock movements in one transaction.
+- Permissions: canonical `pharmacy:prescription:read`, `pharmacy:catalog:manage`, `pharmacy:stock:adjust`, `pharmacy:dispense:create`, `pharmacy:sale:create`, `reception:patient:read`, `inventory:supplier:read`, `inventory:stock:adjust`; legacy grants bridge through the compatibility layer.
+- Gaps: patient prescription sales and partial-dispense/clearance visibility remain unverified against a live DB; live-DB verification is pending for walk-in customer/charge/invoice/stock reconciliation; sidebar gate is `pharmacy:prescription:read`; there are no `/pharmacy/*` App Router routes.
+
+### 6.11 Laboratory
+
+Route: `/app/lab`  
+Status: **Implemented** for orders, results, verify, and start/cancel transitions; live-DB verification pending.
+
+- Header: Laboratory.
+- Tabs: All Orders, Pathology, Radiology. The Radiology tab is a name-based classification, not the imaging module.
+- KPIs: Pending Orders, Completed Today, STAT Orders, Verified Results.
+- Search: patient, order number, MRN, or test.
+- Order list shows order number, priority, result-ready flag, patient, tests, ordered by/time, status.
+- Result dialog per test: Result, Reference range, Flag (Normal/High/Low).
+- Actions: Collect Sample, Enter Result, Verify, Print.
+- Workflow: pending -> sample_collected -> in_progress -> result entry -> verified; cancellation is allowed from active states when no results have been entered and a reason is supplied.
+- Status enum: `pending`, `sample-collected`, `in-progress`, `completed`, `verified`, `cancelled`.
+- Priority: routine, urgent, stat.
+- RPCs: `list_lab_orders`, `list_lab_providers`, `create_lab_order`, `verify_lab_result`, `collect_lab_specimen`, `save_lab_result_by_test`, `verify_lab_order_with_policy`, `acknowledge_lab_item`, `list_lab_results_inbox`, `start_lab_order`, `cancel_lab_order`, walk-in `create_walk_in_lab_order`; result rows insert into `lab_results`.
+- Start Processing requires `lab:sample:collect` and a `sample_collected` order; Cancel requires `lab:order:cancel`, a reason, and no entered results, storing `cancel_reason`, `cancelled_at`, and `cancelled_by`. Both are tenant-safe definer RPCs.
+- Permissions: canonical `lab:order:read/create/cancel`, `lab:sample:collect`, `lab:result:create/verify`, `lab:catalog:*`; legacy grants bridge through the compatibility layer.
+- Gaps: walk-in charge-to-invoice/reconciliation, permission bridge, RPC guards, and tenant isolation remain unverified against a live DB; lab result entry and verify UI paths still depend on the underlying definer RPC policies; the lab "Radiology" tab is unrelated to `orders.kind='radiology'`.
+
+### 6.12 Radiology
+
+Route: `/app/radiology`  
+Status: **Implemented** for orders, reports, print, and attachments; live-DB verification pending.
+
+- Header: Radiology.
+- Tabs: All, Ordered, In Progress, Completed, Cancelled.
+- KPIs: Total Studies, Waiting, In Progress, Completed.
+- Search: patient, MRN, exam, modality, body part, accession.
+- Table: Accession, Patient, Exam, Modality, Ordered By, Time, Priority, Status, Actions.
+- Create dialog: Patient, Exam name, Modality, Body part, Priority, Clinical note.
+- Modalities: X-Ray, CT, MRI, Ultrasound, Mammography, Fluoroscopy, Other.
+- Report dialog: findings and impression; impression required; finalized reports can be printed through `printRadiologyReport`.
+- Attachments: report dialog lists attachments with View and Remove controls; upload accepts supported image/PDF types and stores under `${hospitalId}/radiology/${orderId}/...` in the private `radiology-attachments` bucket. View requests a 120-second signed URL through `getRadiologyAttachmentUrlAction`; Remove calls `delete_radiology_attachment` and removes the storage object. Upload/remove are gated on `radiology:attachment:upload`, while listing/viewing require read access and tenant ownership.
+- Workflow: ordered -> in_progress -> report -> completed; cancel from ordered/in_progress.
+- Statuses: `ordered`, `in_progress`, `completed`, `cancelled`; priority routine/urgent/stat.
+- Actions: `getRadiologySnapshotAction`, `listRadiologyPatientsAction`, `createRadiologyOrderAction`, `updateRadiologyOrderAction`, `uploadRadiologyAttachmentAction`, `listRadiologyAttachmentsAction`, `getRadiologyAttachmentUrlAction`, `deleteRadiologyAttachmentAction`.
+- Permissions: canonical `radiology:order:read/create/update`, `radiology:report:print`, `radiology:attachment:upload`, and `radiology:exam:*`; legacy grants bridge through the compatibility layer.
+- Gaps: metrics are computed from the limited RPC result; attachment table schema now matches the phase D4 table, but storage policies, signed URLs, audit events, and the repair migration remain unverified against a live DB; `newImagingOrder` has no live ModalHost branch.
+
+### 6.13 Inventory, Purchasing, and Suppliers
+
+Routes: `/app/inventory`, `/app/purchases`, `/app/suppliers`, legacy `/purchasing` redirects  
+Status: **Implemented** for inventory and purchasing in the unified `Inventory.tsx`; the separate Purchases and Suppliers components and legacy purchasing server routes have been removed.
+
+- Header: Inventory Control.
+- KPIs: Items, Stock Value, Low Stock, Open Orders.
+- Tabs: Items, Stock, Suppliers, Purchase Orders, Receipts, Returns.
+- Items table: Item, Category, Stock, Reorder, Cost, Value, Batches, Status, Action.
+- Stock table: Date, Item, Batch, Type, Quantity, Location, By, Notes.
+- Suppliers table: Supplier, Contact, Terms, Balance, Status, Action.
+- Purchase Orders: Order, Supplier, Date, Total, Received, Status, Action.
+- Receipts: Receipt, Purchase Order, Supplier, Received, Lines, Received By, Notes.
+- Returns: Return, Purchase Order, Supplier, Reason, Credit, Status, Action.
+- Add Inventory Item: Name, SKU, category, unit, reorder, description.
+- Add Stock Location: Location name, type (ward, pharmacy, warehouse, clinic).
+- Receive Stock: Item, location, batch number, expiry date, quantity, cost, sale price, notes.
+- Record Stock Movement: Item, batch, location, movement type, quantity, reason/notes.
+- Add/Edit Supplier: name, contact, email, phone, address, payment terms (Net 15, Net 30, Net 60, Cash on delivery), default net30.
+- New Purchase Order: supplier, line items with item, description, quantity, unit cost, add/remove line, notes.
+- Receive PO: stock location, per open line quantity/batch/expiry/unit cost, notes.
+- New Purchase Return: purchase order, reason, per received line batch/quantity/unit cost, notes.
+- PO statuses in DB: `draft`, `pending_approval`, `sent`, `approved`, `partially_received`, `received`, `closed`, `cancelled`.
+- Return statuses: `draft`, `submitted`, `approved`, `completed`, `rejected`, `cancelled`.
+- RPCs: `create_inventory_item`, `receive_inventory_stock`, `record_inventory_movement`, `transfer_inventory_stock`, `create_stock_request`, `process_stock_request`, `issue_stock_request`, `create_purchase_order`, `approve_purchase_order`, `cancel_purchase_order`, `receive_purchase_order`, `create_purchase_return`, `approve_purchase_return`, `complete_purchase_return`.
+- Purchasing workflow RPCs now authorize with canonical keys: `inventory:po:create`, `inventory:po:approve`, `inventory:po:cancel`, `inventory:grn:create`, `inventory:return:create`, and `inventory:return:approve`, so canonical-only roles can create, approve, cancel, receive, and return stock.
+- Permissions: canonical `inventory:item:read/manage`, `inventory:stock:in/out/transfer/adjust`, `inventory:po:*`, `inventory:grn:create`, `inventory:return:*`, `inventory:supplier:read/manage`, `inventory:requisition:*`; legacy grants bridge through the compatibility layer.
+- Gaps: no search/filter on inventory tables; `blocked` supplier status collapses to inactive; self-approval rejection, canonical RPC guards, and stock/ledger effects need live-DB verification; the old `purchasing:approve` legacy name remains only in historical migrations/grants.
+
+### 6.14 Blood Bank
+
+Status: **Removed**.
+
+- The blood-bank feature folder is absent, the module is not in `src/modules/registry.ts`, there is no `/app/blood-bank` route, and there is no sidebar navigation entry.
+- No Zustand blood-bank state or UI is reachable from the application. Adding it in future requires a real schema, RLS, RPCs, and scoped requirements.
+
+### 6.15 Finance
+
+Route: `/app/finance`  
+Status: **Implemented** for the finance dashboard, expenses, reports, and cash-operations panel.
+
+- Tabs: Overview, Expenses, Reports, Shifts, Credit & Rates.
+- KPIs: Revenue This Month, Collected Today, Expenses This Month, Net This Month.
+- Overview charts: revenue, expense, profit; collections; categories; receivables aging. Charts use the snapshot data returned by `getFinanceSnapshotAction`.
+- Expense search: `Search expenses...`.
+- Record Expense:
+  - Category (free text, default `Supplies`).
+  - Amount in hospital currency.
+  - Description, placeholder `Diesel for backup generator`.
+  - Vendor.
+  - Payment method: cash, card, transfer, cheque, other.
+  - Expense date.
+  - Notes.
+- Expense statuses: pending, paid, overdue, void.
+- Shifts, Credit & Rates panel: cash shifts, pending/recorded credit notes with approve/reject decisions, expense categories, and exchange rates.
+- Actions: `getFinanceSnapshotAction`, `createExpenseAction`, `payExpenseAction`, `decideCreditNoteAction`, `createExpenseCategoryAction`, and finance completion actions for invoice void/discount/payment/price/payable operations.
+- RPCs: `create_expense`, `pay_expense`, `list_invoices`, `create_credit_note`, `process_credit_note`, `apply_credit_note`, `create_refund`, `process_refund`, `process_refund_payment`.
+- Permissions: snapshot requires `finance:dashboard:read`; invoice reads require `finance:invoice:read`; expense queries load for finance dashboard/expense/report readers. Actions check `finance:expense:create/approve`, `finance:report:export`, `finance:invoice:void`, `finance:discount:approve`, `finance:payment:create`, `finance:price:manage`, and `finance:payable:pay` as appropriate. `expenses_select` RLS allows `finance:dashboard:read`, `finance:expense:create`, or `finance:report:read`. Legacy grants bridge through the compatibility layer.
+- Gaps: a dashboard-only finance role lacks `finance:invoice:read`, so invoice/payment metrics in the snapshot are intentionally gated and may show zeros; invoice creation remains in Billing/Cashier; some exports are client-side; live-DB verification of canonical-only finance roles and legacy billing roles is pending.
+
+### 6.16 Human Resources
+
+Route: `/app/hr`  
+Status: **Implemented** for staff, departments, attendance, shifts, leave.
+
+- Tabs: Staff Directory, Attendance, Shifts, Leave, Reports.
+- KPIs: Total Staff, Present Today, On Leave Today, Monthly Payroll.
+- Staff search: `Search staff, employee ID or job title...`.
+- Department filter.
+- Add Department: Department name, Description.
+- Add Staff: Login account, Employee ID, Job title, Department, Employment type (full-time, part-time, contract, temporary), Hire date, Annual salary, Currency, Active staff member.
+- Schedule Shift: Staff member, Date, Start, End, Break minutes, Status (scheduled, confirmed).
+- Record Attendance: Staff member, Date, Status (present, absent, late, leave, holiday), Clock in, Clock out.
+- Request Leave: Staff member, Leave type (sick, vacation, personal, emergency, other), Start date, End date, Days, Reason.
+- Leave approval actions: Approve, Reject.
+- Statuses: leave pending/approved/rejected/cancelled; shift scheduled/confirmed/completed/cancelled.
+- Permissions: canonical `hr:staff:read/create/update/archive`, `hr:department:manage`, `hr:shift:manage`, `hr:attendance:read/record`, `hr:leave:read/request/approve`, `hr:document:read/upload`, `hr:report:read/export`, `hr:dashboard:read`; legacy grants bridge through the compatibility layer.
+- Gaps: parallel `/hr` server routes; `/hr/staff/new` is linked but missing; permission keys in module config differ from runtime.
+
+### 6.17 Reports
+
+Route: `/app/reports`  
+Status: **Implemented**; section-gated.
+
+- Tabs: Overview, Clinical Quality, Operational, Financial, Workforce.
+- KPIs: Total Patients, Appointments Today, Revenue This Month, Bed Occupancy.
+- Clinical Quality:
+  - Completed visits this month.
+  - Average wait time.
+  - Emergency active cases.
+  - Completed visits, average wait, pending lab orders, pending imaging.
+  - Top Diagnoses.
+  - Provider Workload.
+  - Patient Age Distribution.
+- Operational:
+  - Bed occupancy, average length of stay, emergency active, appointments today.
+  - Bed Occupancy by Ward.
+  - Admissions and Discharges.
+  - Emergency Triage Mix.
+- Financial:
+  - Revenue this month, expenses this month, net this month, outstanding.
+  - Revenue and Expenses.
+  - Accounts Receivable Aging.
+  - Collections by Method.
+  - Expenses by Category.
+- Workforce: Headcount, Present Today, On Leave Today, Pending Leave; staff by department.
+- Real data via `getReportsSnapshotAction`.
+- Permission: `reports:read`, with section-level capability checks.
+- Gaps: appointment labels may not match DB statuses (`checked_in`/`no_show` versus `checked-in`/`no-show`); no module config.
+
+### 6.18 Settings
+
+Route: `/app/settings`  
+Status: **Implemented**.
+
+- Tabs: Users & Roles, Security, Notifications, Appearance, Hospital Profile, System.
+- Users & Roles:
+  - Search: `Search users...`.
+  - Table: User, Username, Role, Password, Status.
+  - `Manage Roles` opens `/app/roles`.
+- Security:
+  - Your role.
+  - Two-factor authentication.
+  - Password change state.
+  - Granted permissions count.
+  - Audit logging.
+  - Session management.
+- Notifications (in-app only; no email/SMS/push):
+  - Critical Patient Alerts.
+  - Low Stock Warnings.
+  - New Appointment Bookings.
+  - Payment Receipts.
+  - Lab Results Ready.
+  - Staff Schedule Changes.
+  - `Save Preferences`.
+- Appearance: Light, Dark. Stored in browser only.
+- Hospital Profile:
+  - Hospital Name, Address, Phone, Country, Currency, Timezone, Tax Rate.
+  - Currency options: AFN, USD, EUR, GBP, PKR, INR, AED, SAR.
+  - `Save Changes`; requires `settings:update`.
+- System:
+  - System Version, Data Storage, Modules Enabled, Accounts.
+  - Module list with Enabled/Deferred/Disabled badges.
+  - Quick Actions: View Activity Log, Manage Roles & Permissions.
+- Permissions: `settings:read`, `settings:update`.
+
+### 6.19 Roles and Staff Accounts
+
+Routes: `/app/roles`, `/app/staff`  
+Status: **Implemented**.
+
+#### Roles
+
+- Tabs: Hospital roles, Create role (only with manage permission).
+- System and custom role cards, key, description, permission chips.
+- Template section disables templates whose key already exists.
+- Create role: role name (max 80), description (max 240), permissions grouped by module, at least one permission.
+- Server guardrails: cannot grant platform/admin permissions, disabled-module permissions, clinical authoring unless allowed, or permissions the actor does not hold.
+- Permissions: `roles:read`, `roles:manage`.
+
+#### Staff accounts
+
+- Add staff form: Full name, Role, Password (min 12), `Create account`.
+- Username generated from full name and displayed with `@medicore.binarycode.tech`.
+- Temporary password shown once; change required at first sign-in.
+- Table: Name, Username, Role, Status, Actions.
+- Row actions: change role, activate/deactivate, reset password.
+- Permissions: `users:read`, `users:create`, `users:manage`.
+
+### 6.20 Activity Log
+
+Route: `/app/activity-log`  
+Status: **Implemented**.
+
+- KPIs: Total Events, Today, Categories, Tables.
+- Search: `Search actions, users, tables, or details...`.
+- Filters: Category, Change, User.
+- Table: Time, User, Action, Category, Table, Details, Change.
+- Export CSV.
+- Latest 100 events loaded; footer states "Showing X of N events".
+- Records are append-only.
+- RPC: `list_hospital_audit_events`; permission `audit:read`.
+
+### 6.21 Services and Insurance
+
+- `/app/services`: **Implemented** service catalogue and pricing workspace (`Services.tsx`) backed by `listServicesForUi`, `createServiceForUi`, `updateServiceForUi`, and service price history, gated on `finance:price:manage` for edits and `finance:invoice:read` for reads.
+- Insurance: **Missing**. There is no insurance module or route; DB enums may retain historical insurance values for existing records. Do not claim insurance support.
+
+---
+
+## 7. Global Modal Host
+
+`src/components/shared/ModalHost.tsx` now renders only eight live modal types. The removed dead/mock branches (POS, return, purchase order, receive goods, purchase return, supplier, restock, adjust stock, admit patient, expense, staff, blood bank, imaging/inventory stubs) and their mock constants/store consumers are no longer present.
+
+| `activeModal` | Title / purpose | Real data path |
+|---|---|---|
+| `newPrescription` | New Prescription; opened from OPD | `createPrescriptionForUi` |
+| `newPatient` | Register New Patient; opened from Patients/OPD | `createPatientForUi` |
+| `newInvoice` | Create Invoice; opened from Patients/Billing | `createInvoiceForUi` |
+| `newAppointment` | Book Appointment; opened from Appointments/Patients | `createAppointmentForUi` |
+| `newLabOrder` | New Lab Order; opened from OPD/Lab, including walk-in mode | `createLabOrderForUi` / `create_walk_in_lab_order` |
+| `newNote` | Write Clinical Note; opened from OPD | `createEmrNoteAction`; requires visit context |
+| `collectPayment` | Collect Payment; opened from Billing | `recordPaymentForUi` |
+| `viewLabResult` | Lab Results; opened from Lab | `saveLabResultsForUi`, `verifyLabOrderForUi` |
+
+`newImagingOrder` and `newInventoryItem` are not present as live ModalHost branches.
+
+---
+
+## 8. Database and Backend
+
+### 8.1 Table groups
+
+| Domain | Tables |
+|---|---|
+| Tenancy and identity | `hospitals`, `hospital_settings`, `hospital_counters`, `profiles`, `roles`, `permissions`, `role_permissions`, `user_roles` |
+| Platform | `modules`, `hospital_modules`, `support_sessions`, `platform.audit_events` |
+| Patients | `patients`, `patient_documents`, `patient_merges` |
+| Scheduling and visits | `appointments`, `visits`, `vitals`, `clinical_documents`, `notifications` |
+| EMR | `allergies`, `problems`, `diagnoses`, `clinical_notes`, `prescriptions`, `prescription_items`, `prescription_templates`, `prescription_print_log` |
+| Orders and charges | `orders`, `order_status_history`, `charges`, `services`, `service_price_history`, `walk_in_customers`, `specimens`, `dashboard_summaries`, `outbox_events` |
+| Billing | `invoices`, `invoice_lines`, `payments`, `receipts`, `credit_notes`, `refunds`, `patient_deposits`, `cash_shifts` |
+| Laboratory | `lab_orders`, `lab_order_items`, `lab_results`, `lab_tests`, `lab_test_reference_ranges`, `lab_result_versions`, `lab_report_templates` |
+| Radiology | `imaging_exams`, `radiology_attachments`, `radiology_reports`, `radiology_report_templates`; imaging work also uses `orders` with radiology kind |
+| Pharmacy and stock | `items`, `item_batches`, `stock_locations`, `stock_movements`, `stock_adjustments`, `stock_requests`, `stock_request_lines`, `stock_counts`, `stock_count_sheets`, `stock_count_lines`, `controlled_drug_register`, `dispensations`, `pharmacy_sales`, `pharmacy_sale_items`, `pharmacy_dispense_batches`, `pharmacy_returns`, `pharmacy_return_lines` |
+| Purchasing | `suppliers`, `purchase_orders`, `po_lines`, `goods_receipts`, `grn_lines`, `purchase_returns`, `purchase_return_lines`, `supplier_ledger`, `supplier_payments` |
+| Inpatient | `wards`, `beds`, `admissions`, `nursing_tasks`, `emergency_cases`, `inpatient_vital_signs`, `inpatient_intake_output`; Phase E MAR/inpatient-vitals RPCs operate on the inpatient tables |
+| HR | `departments`, `staff`, `shifts`, `attendance`, `leave_requests` |
+| Finance | `expenses`, `expense_categories`, `exchange_rates` |
+| Audit and archive | `audit.events`, `audit.retention_policies`, `audit.archive_manifest` |
+
+### 8.2 Core relationships
+
+```mermaid
+erDiagram
+  HOSPITALS ||--o{ PROFILES : employs
+  HOSPITALS ||--o{ PATIENTS : owns
+  HOSPITALS ||--o{ VISITS : records
+  PATIENTS ||--o{ APPOINTMENTS : books
+  PATIENTS ||--o{ VISITS : attends
+  PATIENTS ||--o{ ADMISSIONS : admitted
+  PATIENTS ||--o{ INVOICES : billed
+  PATIENTS ||--o{ PRESCRIPTIONS : receives
+  VISITS ||--o{ VITALS : has
+  VISITS ||--o{ CLINICAL_NOTES : documents
+  VISITS ||--o{ ORDERS : generates
+  PRESCRIPTIONS ||--o{ PRESCRIPTION_ITEMS : contains
+  INVOICES ||--o{ INVOICE_LINES : contains
+  INVOICES ||--o{ PAYMENTS : receives
+  WARDS ||--o{ BEDS : contains
+  ADMISSIONS ||--o{ NURSING_TASKS : requires
+  SUPPLIERS ||--o{ PURCHASE_ORDERS : supplies
+  PURCHASE_ORDERS ||--o{ PO_LINES : contains
+  PURCHASE_ORDERS ||--o{ GOODS_RECEIPTS : receives
+  ITEMS ||--o{ ITEM_BATCHES : batches
+  ITEMS ||--o{ STOCK_MOVEMENTS : moves
+  STAFF ||--o{ SHIFTS : works
+  STAFF ||--o{ ATTENDANCE : logs
+  STAFF ||--o{ LEAVE_REQUESTS : requests
+```
+
+### 8.3 Key RPC groups
+
+| Domain | RPCs |
+|---|---|
+| Tenant/auth | `current_user_access`, `preload_hospital`, `custom_access_token_hook` |
+| Platform | `platform.create_hospital`, `platform.create_hospital_admin`, `platform.set_hospital_modules`, `platform.set_hospital_status`, `platform.update_hospital`, `list_hospitals`, `list_platform_audit_events` |
+| Patients and walk-ins | `register_patient`, `list_patients`, `archive_patient`, `merge_patients`, `create_walk_in_customer`, `search_walk_in_customers` |
+| Appointments/visits | `list_appointments`, `create_appointment`, `list_providers`, `check_in_appointment`, `set_appointment_status`, `list_opd_queue`, `create_visit`, `record_vitals`, `cancel_visit`, `finalize_visit`, `list_pending_charges_for_visit` |
+| EMR/documents | `create_prescription_with_item`, `create_prescription_with_items`, `list_prescription_medications`, `create_clinical_document`, `list_clinical_documents`, `mark_clinical_document_printed` |
+| Billing/cashier | `list_invoices`, `create_invoice`, `create_invoice_v2`, `create_invoice_from_charges`, `create_walk_in_invoice`, `record_invoice_payment`, `record_split_payment`, `void_invoice`, `apply_invoice_discount`, `list_cashier_invoices`, `get_cashier_invoice`, `list_services`, `create_credit_note`, `process_credit_note`, `apply_credit_note`, `create_refund`, `process_refund`, `process_refund_payment` |
+| Laboratory | `create_lab_order`, `list_lab_orders`, `list_lab_providers`, `verify_lab_result`, `start_lab_order`, `cancel_lab_order`, `create_walk_in_lab_order`, `collect_lab_specimen`, `receive_lab_specimen`, `reject_lab_specimen`, `save_lab_result_by_test`, `verify_lab_order_with_policy`, `list_lab_results_inbox`, `acknowledge_lab_item`, `list_lab_tests`, `create_lab_test`, `update_lab_test`, `create_lab_panel`, `create_lab_order_catalog`, `get_lab_test_reference_range`, `calculate_lab_auto_flag` |
+| Radiology | `list_radiology_orders`, `hospital_radiology_overview`, `list_imaging_exams`, `create_imaging_exam`, `update_imaging_exam`, `create_radiology_order_catalog`, `start_radiology_study`, `save_radiology_report`, `create_walk_in_radiology_order`, `delete_radiology_attachment` |
+| Pharmacy | `list_pharmacy_inventory`, `list_pharmacy_prescriptions`, `list_pharmacy_prescription_items`, `list_pharmacy_sales`, `list_pharmacy_suppliers`, `create_pharmacy_item`, `receive_pharmacy_stock`, `prepare_prescription`, `dispense_prescription_item`, `create_pharmacy_sale` |
+| Inventory/purchasing | `create_inventory_item`, `receive_inventory_stock`, `record_inventory_movement`, `transfer_inventory_stock`, `create_stock_request`, `process_stock_request`, `issue_stock_request`, `create_purchase_order`, `approve_purchase_order`, `cancel_purchase_order`, `receive_purchase_order`, `create_purchase_return`, `approve_purchase_return`, `complete_purchase_return` |
+| Inpatient/emergency/nursing | `admit_patient`, `discharge_admission`, `admit_emergency_case`, `admit_er_patient_to_ward`, `re_triage_emergency_case`, `start_er_treatment`, `er_quick_register_patient`, `post_inpatient_bed_charges`, `transfer_admission`, `generate_daily_bed_charges`, `discharge_patient`, `check_billing_clearance_for_discharge`, `print_discharge_summary`, `record_inpatient_vitals`, `schedule_medication_administration`, `administer_medication`, `create_nursing_handover`, `create_mar_from_dispensed_prescription`, `complete_nursing_task`, `alert_overdue_nursing_tasks` |
+| Finance | `create_expense`, `pay_expense` |
+| Dashboard/tasks | `hospital_dashboard_overview`, `refresh_hospital_dashboard_summary`, `refresh_all_dashboard_summaries`, `get_my_task_queue` |
+| Audit/archive | `list_hospital_audit_events`, `list_archivable_partitions`, `archive_partition_rows`, `finalize_archive_partition` |
+
+### 8.4 Security and data rules
+
+- RLS is enabled on every domain table.
+- Tenant isolation is enforced with `hospital_id` and RLS policies.
+- Canonical `<module>:<resource>:<action>` permissions are checked in server actions and in DB RPC/RLS via `private.has_permission(...)`; legacy grants are bridged through `private.permission_equivalents` until the cleanup is complete.
+- Recent workflow mutations are exposed as tenant-safe `SECURITY DEFINER` RPCs that derive hospital/user identity from the session and enforce state transitions (for example `complete_nursing_task`, `start_lab_order`, `cancel_lab_order`, `admit_emergency_case`).
+- Money is stored as integer minor units plus currency code.
+- Finalized financial and stock records are append-only; corrections are new records.
+- Writes to PHI, money, stock, users, or permissions produce audit events through database triggers.
+- `service_role` is allowed only under `src/server/admin/*` with `import "server-only"`.
+- Secrets and patient data must not be placed in local storage, session storage, cookies, or URLs.
+- Only theme preference is stored locally.
+
+### 8.5 Audit partitioning and archive
+
+- Audit events are monthly range-partitioned.
+- `audit.ensure_monthly_partitions` creates future partitions.
+- `audit.retention_policies` stores retention days; current verification used 7 days.
+- Archive flow:
+  1. `list_archivable_partitions` finds expired partitions.
+  2. Worker reads rows through `audit.archive_partition_rows`.
+  3. Worker uploads compressed chunks to the private `cold-archives` bucket.
+  4. Worker inserts an `archive_manifest` record.
+  5. `audit.finalize_archive_partition` drops the partition.
+- Public schema wrappers exist for PostgREST/service access.
+- Archive edge function is deployed but unscheduled.
+- Verified manual invocation returned HTTP 200 with `{"ok":true,"archived":[]}`.
+
+### 8.6 Storage
+
+- Patient documents use a private bucket with signed URLs and audit logging.
+- Radiology attachments use the private `radiology-attachments` bucket with tenant-prefixed paths, short-lived signed URLs, explicit storage policies, and attachment audit events (pending live-DB verification).
+- Archive chunks use a private bucket.
+- No PHI is stored in public buckets.
+
+---
+
+## 9. End-to-End Workflows
+
+### 9.1 Patient journey
+
+```mermaid
+flowchart LR
+  A[Register patient] --> B[Book appointment]
+  B --> C[Reception check-in]
+  C --> D[OPD queue]
+  D --> E[Record vitals]
+  E --> F[Consultation]
+  F --> G[Prescription]
+  F --> H[Lab or radiology order]
+  F --> I[Invoice]
+  G --> J[Pharmacy dispense]
+  H --> K[Results and verify]
+  I --> L[Payment]
+  C --> M[Emergency]
+  M --> N[Admit to IPD]
+  N --> O[Nursing tasks and discharge]
+```
+
+### 9.2 Revenue flow
+
+```mermaid
+flowchart TD
+  S[Service or order] --> C[Charge]
+  C --> I[Invoice]
+  I --> P[Payment]
+  I --> V[Void or credit note]
+  P --> F[Finance revenue]
+  V --> F
+  PH[Pharmacy sale] --> F
+  EX[Expense] --> F
+```
+
+### 9.3 Procurement flow
+
+```mermaid
+flowchart LR
+  S[Supplier] --> PO[Purchase order draft]
+  PO --> A[Approve]
+  A --> R[Receive goods]
+  R --> B[Item batches and stock movements]
+  R --> L[Supplier ledger]
+  R --> G[Goods receipt]
+  B --> RET[Purchase return]
+  RET --> N[Negative stock movement]
+  RET --> L
+```
+
+### 9.4 Clinical order flow
+
+```mermaid
+flowchart LR
+  OPD[OPD consultation] --> RX[Prescription]
+  OPD --> LAB[Lab order]
+  OPD --> RAD[Radiology order]
+  RX --> PHA[Pharmacy dispense]
+  LAB --> RES[Lab results]
+  RES --> VER[Verify]
+  RAD --> REP[Radiology report]
+  PHA --> STK[Stock movement]
+```
+
+---
+
+## 10. Implementation Reality Matrix
+
+| Area | State | Notes |
+|---|---|---|
+| Multi-tenant schema and RLS | Implemented | Strong baseline; pgTAP tests exist but no local/live DB verification for recent migrations |
+| Platform provisioning and lifecycle | Implemented | Real RPCs, audit, support sessions |
+| Auth and MFA | Implemented | Hospital code + username, TOTP, forced password change |
+| SPA routing | Implemented | Dynamic `/app` shell; canonical nav keys; legacy server routes still duplicate surfaces |
+| Permission model | Implemented/Partial | Canonical callsites and RLS compatibility bridge; legacy grants and coarse policies need cleanup; scope not enforced |
+| Dashboard | Partial | Real counts and role task data; no full production dashboard chart surface |
+| Patients | Implemented/Partial | Real list/create; status and loaded-subset export gaps |
+| Appointments | Implemented | Real day/week views, hover cards, and visible-range summaries; status actions not wired in UI |
+| OPD | Implemented/Partial | Queue, vitals, certificates, and visit-linked lab orders real; vitals do not advance status |
+| EMR | Implemented/Partial | Chart, notes, diagnosis/allergy/problem entry, and lab-result review; prescription legacy path and confidentiality gap |
+| Emergency | Implemented | Triage, disposition, and atomic emergency-to-IPD admission RPC/RLS; live-DB verification pending |
+| IPD | Implemented | Admissions, bed clock, charge posting, transfer, discharge, and RPC guards |
+| Nursing | Implemented | Real tasks; completion requires pending status + version via RPC; direct update revoked; live-DB verification pending |
+| Billing/cashier | Implemented | Invoices, payments, split tender, receipts, voids, credit notes/refunds, cash shifts; live-DB verification pending |
+| Pharmacy | Implemented/Partial | Catalog/stock/Rx/sales and walk-in invoice/charge creation; live-DB reconciliation pending |
+| Laboratory | Implemented | Orders/results/verify plus start/cancel transitions and walk-in orders; live-DB verification pending |
+| Radiology | Implemented | Orders/reports/print and signed-URL attachments; repair migration/storage policies pending live-DB verification |
+| Inventory/purchasing | Implemented | Unified Inventory workspace, canonical purchasing RPC guards, no dead duplicate pages; no search/filter; live-DB verification pending |
+| Blood bank | Removed | No module, route, nav, or Zustand feature surface |
+| Finance | Implemented | Dashboard, expenses, reports, shifts/credit/rates; canonical reads; dashboard-only invoice metrics gated |
+| HR | Implemented/Partial | Real staff/attendance/shifts/leave; legacy duplicate routes |
+| Reports | Implemented | Real sections; label mismatches |
+| Settings | Implemented | Real profile/preferences/security |
+| Roles/staff | Implemented | Real RBAC management with guardrails |
+| Activity log | Implemented | Real append-only audit reader |
+| Services | Implemented | Real service catalogue and pricing workspace |
+| Insurance | Missing | No module or route |
+| Archive | Partial | Deployed and manually verified; not scheduled |
+
+---
+
+## 11. Security, Testing, Deployment, and Operations
+
+### 11.1 Security baseline
+
+- Server-side permission checks on every server action.
+- RLS in the same migration that creates a table.
+- `hospital_id` taken from session context.
+- Zod validation at server boundaries.
+- No client-side trust for permissions.
+- Rate limiting on login and MFA.
+- Security headers applied in `src/proxy.ts`.
+- Audit events for sensitive writes.
+- Append-only protections for finalized financial and stock records.
+
+### 11.2 Testing
+
+- `npm run lint`
+- `npm run typecheck`
+- `npm run test` (Vitest; 327 tests at the last verified run)
+- `npm run build`
+- `npm run test:e2e` (Playwright; environment-dependent)
+- `npm run db:test` (pgTAP; requires local Docker/Supabase)
+
+Last verified successful set at `develop` `be1a4aa`: `npm run typecheck`, `npm run lint`, and 327 Vitest tests. The production build was not re-run in the latest slices. `next-env.d.ts` must be reverted after builds/typecheck because Next may toggle its type path. pgTAP (`001`, `002`, `003`) is not executed locally because no Docker/linked Supabase database is available.
+
+### 11.3 Environment and database access
+
+- Public env: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`.
+- Server env includes a database connection string for migrations.
+- Use the Supabase pooler connection on port 6543 for scripts; the direct URL is IPv6-only in this environment and fails DNS resolution.
+- Temporary verification scripts use `C:\Users\DAGRAN~1\AppData\Local\Temp\opencode\` and `NODE_PATH` pointing to the project `node_modules`.
+
+### 11.4 Deployment state
+
+- Vercel is the deployment target.
+- Supabase project ref: `ptzkkbqxjampmukdmkfx`.
+- Migrations through `20261206060000` are known to be applied remotely.
+- The repository now contains migrations through `20261215120000`; remote application of later migrations is not verified.
+- Recent feature slices (OPD certificates, walk-in lab/pharmacy, lab transitions, radiology attachment repair, purchasing canonical guards, nursing transitions, emergency admission linkage, finance canonical reads) require live-Supabase verification after those migrations are applied.
+- The archive edge function is deployed.
+- No production schedule exists for the archive worker.
+- Browser-authenticated QA still needs a controlled admin/TOTP session and cleanup.
+
+---
+
+## 12. Known Gaps and Risk Register
+
+### Critical
+
+1. **Live-database verification is outstanding** for migrations after `20261206060000`, including OPD certificates, walk-in lab/pharmacy, lab start/cancel, radiology attachment/storage policies and signed URLs, purchasing RPC guards, nursing transitions, emergency admission linkage, and finance canonical reads. CI Vitest/typecheck/lint passing does not prove the SQL behaves correctly in Supabase.
+2. **Permission compatibility remains transitional**: canonical callsites are in place, but legacy role grants, `private.permission_equivalents`, and coarse RLS predicates remain. Removing the bridge requires the canonical RLS rewrite and a seeded-tenant grant/deny verification first.
+3. **Scope is not enforced as a separate authorization dimension**: department/ward/provider/queue restrictions are not modelled in permissions or RLS.
+4. **Archive is unscheduled**, so retention is not automatic.
+
+### High
+
+5. Legacy server-rendered duplicate routes still exist and can drift from the `/app` SPA.
+6. Patient status mapping, sex mapping, and statistics derived from loaded/paginated rows remain inaccurate.
+7. EMR prescription review still follows the legacy modal path; confidential notes have no separate access gate.
+8. Inventory tables have no search/filter controls.
+9. Finance snapshot invoice/payment metrics are gated on `finance:invoice:read`; dashboard-only finance roles can see zero metrics. Verify canonical-only and legacy billing roles against a live DB.
+10. Reports status labels can disagree with database status values.
+11. Appointment update/cancel/archive actions are still not wired in the SPA, and `list_appointments` caps at 100 rows.
+12. Walk-in lab/pharmacy charge-to-invoice, cashier clearance, stock reconciliation, and FEFO stock effects need live-DB verification.
+13. Emergency `in_treatment` is not exposed by the current board UI; Closed Today is based on arrival time rather than disposition time.
+14. Some finance/billing exports and print output are browser-generated rather than server-verified documents.
+
+### Medium
+
+15. `as any` usage remains in selected ModalHost/store shell code.
+16. The dashboard is primarily count/role-task oriented; verify production chart coverage for every role.
+17. Insurance is missing; no module or route exists. Services is implemented.
+18. Platform module changes require only a 3-character reason in the client; server-side validation must remain authoritative.
+19. Some legacy `purchasing:*` names remain in migration history/grants even though new purchasing RPCs authorize with `inventory:*`.
+20. `newImagingOrder` and `newInventoryItem` no longer have live ModalHost branches; keep modal types in sync with host usage.
+21. Blood bank has been removed from the app; any future reintroduction requires real tables, RLS, RPCs, and requirements.
+
+---
+
+## 13. Key File Map
+
+### App and shell
+
+- `src/app/page.tsx`
+- `src/app/home-client.tsx`
+- `src/app/app/[[...slug]]/page.tsx`
+- `src/lib/app-routes.ts`
+- `src/store/app-store.ts`
+- `src/components/shared/AppShell.tsx`
+- `src/components/shared/ModalHost.tsx`
+- `src/lib/permissions/catalog.ts`
+- `src/lib/prefetch/module-prefetch.ts`
+- `src/proxy.ts`
+
+### Auth and tenancy
+
+- `src/lib/auth/identifier.ts`
+- `src/lib/auth/routing.ts`
+- `src/lib/auth/mfa.ts`
+- `src/server/auth/session.ts`
+- `src/server/auth/require-permission.ts`
+- `src/server/auth/actions.ts`
+- `src/app/login/login-form.tsx`
+- `src/app/mfa/mfa-form.tsx`
+- `src/app/change-password/change-password-form.tsx`
+
+### Platform
+
+- `src/app/platform/layout.tsx`
+- `src/components/platform-sidebar.tsx`
+- `src/components/platform-sidebar-wrapper.tsx`
+- `src/app/platform/page.tsx`
+- `src/app/platform/hospitals/page.tsx`
+- `src/app/platform/hospitals/new/create-hospital-wizard.tsx`
+- `src/app/platform/hospitals/[id]/page.tsx`
+- `src/app/platform/hospitals/[id]/modules-tab.tsx`
+- `src/app/platform/hospitals/[id]/create-admin-form.tsx`
+- `src/app/platform/hospitals/[id]/reset-admin-password-form.tsx`
+- `src/app/platform/hospitals/[id]/support-sessions-tab.tsx`
+- `src/app/platform/audit/page.tsx`
+- `src/server/platform/hospitals.ts`
+- `src/server/platform/modules.ts`
+- `src/lib/platform/schema.ts`
+- `src/lib/platform/presets.ts`
+
+### Feature modules
+
+- `src/features/dashboard/components/Dashboard.tsx`
+- `src/features/patients/`
+- `src/features/appointments/`
+- `src/features/reception/`
+- `src/features/visits/`
+- `src/features/opd/`
+- `src/features/emr/`
+- `src/features/emergency/`
+- `src/features/ipd/`
+- `src/features/inpatient/`
+- `src/features/nursing/`
+- `src/features/billing/` (includes Billing, Cashier, and Services components)
+- `src/features/pharmacy/`
+- `src/features/lab/`
+- `src/features/radiology/`
+- `src/features/inventory/` (unified inventory/purchasing/suppliers workspace)
+- `src/features/finance/`
+- `src/features/hr/`
+- `src/features/reports/`
+- `src/features/settings/`
+- `src/features/users-roles/`
+- `src/features/audit-log/`
+- `src/modules/registry.ts` and `src/features/*/module.config.ts`
+
+### Database
+
+- `supabase/migrations/*.sql` (through `20261215120000_phase2_finance_canonical_read.sql`)
+- `supabase/tests/001_enterprise_indexes_and_preload.sql`
+- `supabase/tests/002_permission_vocabulary.sql`
+- `supabase/tests/003_rpc_execute_hardening.sql`
+- `supabase/functions/archive-old-partitions/index.ts`
+- `src/types/database.ts`
+
+### Documentation
+
+- `AGENTS.md`
+- `info.md` (owner backlog; never edit or stage without explicit instruction)
+- `docs/SCOPE.md`
+- `docs/ARCHITECTURE.md`
+- `docs/DATABASE.md`
+- `docs/SECURITY.md`
+- `docs/MODULE_SPECS.md`
+- `docs/PLATFORM_MODULES.md`
+- `docs/MULTI_TENANCY.md`
+- `docs/RBAC.md`
+- `docs/CODING_STANDARDS.md`
+- `docs/UI_GUIDELINES.md`
+- `docs/TESTING.md`
+- `docs/GIT_WORKFLOW.md`
+- `docs/DEPLOYMENT.md`
+- `docs/ROADMAP.md`
+- `docs/REDESIGN_GAP_ANALYSIS.md` (slice log and live-DB verification checklist)
+
+---
+
+## 14. Working-Tree Notes
+
+As of the audit, `develop` is at `be1a4aa` and the only modified tracked file is `info.md` (owner-maintained backlog; never stage it). `next-env.d.ts` was restored after tooling touched it. Recent feature work is merged into `develop` and pushed; only documentation maintenance remains uncommitted at the time this file was refreshed.
+
+A refresh of this document should be treated as committed only after the repository state is reviewed and the owner explicitly requests a commit.

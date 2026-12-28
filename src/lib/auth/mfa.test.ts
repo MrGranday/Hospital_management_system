@@ -10,17 +10,19 @@ import {
 } from "./mfa";
 
 describe("MFA policy", () => {
-  it("requires MFA for every privileged role in SECURITY.md", () => {
+  it("requires MFA only for super_admin", () => {
+    expect(isMfaRequiredForRole("super_admin")).toBe(true);
     for (const role of [
-      "super_admin",
       "hospital_admin",
-      "accountant",
-      "hr_manager",
+      "receptionist",
+      "doctor",
+      "cashier",
       "pharmacist",
-      "inventory_manager",
-      "auditor",
+      "lab_technician",
+      "ward_staff",
+      "finance_manager",
     ]) {
-      expect(isMfaRequiredForRole(role)).toBe(true);
+      expect(isMfaRequiredForRole(role)).toBe(false);
     }
   });
 
@@ -54,15 +56,7 @@ describe("MFA policy", () => {
     expect(mfaVerifySchema.safeParse({ factorId: "nope", code: "123456" }).success).toBe(false);
   });
 
-  it("keeps the privileged role set closed", () => {
-    expect([...MFA_REQUIRED_ROLES].sort()).toEqual([
-      "accountant",
-      "auditor",
-      "hospital_admin",
-      "hr_manager",
-      "inventory_manager",
-      "pharmacist",
-      "super_admin",
-    ]);
+  it("keeps the MFA role set closed to super_admin", () => {
+    expect([...MFA_REQUIRED_ROLES]).toEqual(["super_admin"]);
   });
 });

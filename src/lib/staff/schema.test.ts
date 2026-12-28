@@ -13,24 +13,34 @@ describe("staff schema", () => {
     expect(staffRoleSchema.safeParse("super_admin").success).toBe(false);
   });
 
-  it("normalises names and usernames", () => {
+  it("normalises names and accepts custom role keys", () => {
     const parsed = staffCreateSchema.parse({
       fullName: "  Dr. Mona Hassan ",
-      username: " Mona.Hassan ",
-      role: "doctor",
+      role: " Finance-Manager ",
+      password: "correct horse battery",
     });
 
     expect(parsed.fullName).toBe("Dr. Mona Hassan");
-    expect(parsed.username).toBe("mona.hassan");
+    expect(parsed.role).toBe("finance-manager");
   });
 
-  it("rejects short names and malformed usernames", () => {
+  it("rejects short names, malformed roles and short passwords", () => {
     expect(
-      staffCreateSchema.safeParse({ fullName: "M", username: "mona", role: "nurse" }).success,
+      staffCreateSchema.safeParse({
+        fullName: "M",
+        role: "nurse",
+        password: "correct horse battery",
+      }).success,
     ).toBe(false);
     expect(
-      staffCreateSchema.safeParse({ fullName: "Mona", username: "not valid", role: "nurse" })
-        .success,
+      staffCreateSchema.safeParse({
+        fullName: "Mona",
+        role: "not valid",
+        password: "correct horse battery",
+      }).success,
+    ).toBe(false);
+    expect(
+      staffCreateSchema.safeParse({ fullName: "Mona", role: "nurse", password: "short" }).success,
     ).toBe(false);
   });
 

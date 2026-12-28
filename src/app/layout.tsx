@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Inter } from "next/font/google";
 import "./globals.css";
+import { QueryProvider } from "@/components/providers/query-provider";
 import { Toaster } from "@/components/ui/toaster";
 
 const inter = Inter({
@@ -10,39 +11,10 @@ const inter = Inter({
 });
 
 export const metadata: Metadata = {
-  title: "MediCore Hospital Management System",
+  title: "MediCore Clinic & Hospital System",
   description:
-    "Hospital management software for patient records, appointments, billing, pharmacy and inventory.",
-  keywords: [
-    "HMS",
-    "Hospital Management System",
-    "EMR",
-    "EHR",
-    "Healthcare",
-    "Clinical Workflow",
-    "OPD",
-    "IPD",
-    "Pharmacy",
-  ],
-  authors: [{ name: "MediCore Systems" }],
-  icons: {
-    icon: "/favicon.ico",
-  },
+    "Simple, reliable hospital and clinic management for registration, OPD, cashier, lab, pharmacy, IPD and finance.",
 };
-
-// Inline script: applies persisted theme BEFORE React hydrates, preventing
-// a flash of the wrong theme.
-const themeBootstrap = `
-(function(){
-  try {
-    var raw = localStorage.getItem('medicore-theme');
-    var mode = raw ? JSON.parse(raw).mode : 'light';
-    var root = document.documentElement;
-    if (mode === 'dark') root.classList.add('dark');
-    else root.classList.remove('dark');
-  } catch(e) {}
-})();
-`;
 
 export default function RootLayout({
   children,
@@ -51,14 +23,14 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" suppressHydrationWarning>
-      <head>
-        <script dangerouslySetInnerHTML={{ __html: themeBootstrap }} />
-      </head>
       <body
+        suppressHydrationWarning
         className={`${inter.variable} font-sans antialiased bg-background text-foreground`}
       >
-        {children}
-        <Toaster />
+        <QueryProvider>
+          {children}
+          <Toaster />
+        </QueryProvider>
       </body>
     </html>
   );

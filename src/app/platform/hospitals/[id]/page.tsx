@@ -1,106 +1,168 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import type { Metadata } from "next";
 
-import { getHospital } from "@/server/platform/hospitals";
-
-import { setHospitalStatusAction } from "../actions";
+import { HOSPITAL_LOGO_BUCKET } from "@/lib/logo";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { getHospitalDetails, listHospitalUsers } from "@/server/platform/hospitals";
+import { createSupabaseServerClient } from "@/server/supabase/server";
+import { setHospitalStatusAction, updateHospitalAction } from "../actions";
+import CreateAdminForm from "./create-admin-form";
 import ResetAdminPasswordForm from "./reset-admin-password-form";
+
+export const metadata: Metadata = {
+  title: "Manage Hospital",
+};
 
 export default async function HospitalDetailPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ error?: string }>;
 }) {
   const { id } = await params;
-  const hospital = await getHospital(id);
+  const query = await searchParams;
+  const [hospital, users] = await Promise.all([
+    getHospitalDetails(id),
+    listHospitalUsers(id),
+  ]);
+
   if (!hospital) notFound();
 
-  const createdAt = new Intl.DateTimeFormat("en-US", {
-    dateStyle: "medium",
-    timeStyle: "short",
-    timeZone: hospital.timezone,
-  }).format(new Date(hospital.created_at));
+  const supabase = await createSupabaseServerClient();
+  const logoUrl = hospital.logoPath
+    ? supabase.storage.from(HOSPITAL_LOGO_BUCKET).getPublicUrl(hospital.logoPath).data.publicUrl
+    : null;
+  const admins = users.filter((u) => u.role === "hospital_admin");
 
   return (
     <div className="space-y-8">
-      <div>
-        <Link href="/platform/hospitals" className="text-xs text-muted-foreground hover:underline">
-          Back to hospitals
-        </Link>
-        <h1 className="mt-2 text-2xl font-bold tracking-tight">{hospital.name}</h1>
-        <p className="mt-1 font-mono text-sm text-muted-foreground">{hospital.code}</p>
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <Link href="/platform/hospitals" className="text-xs text-muted-foreground hover:underline">
+            ← Back to Hospitals
+          </Link>
+          <h1 className="mt-1 text-2xl font-bold tracking-tight">{hospital.nameEn}</h1>
+          <p className="text-sm text-muted-foreground">
+            {hospital.code} · {hospital.hasIpd ? "Hospital (with IPD)" : "Clinic (no IPD)"} ·{" "}
+            <span className="font-medium">{hospital.status}</span>
+          </p>
+        </div>
+
+        <form action={setHospitalStatusAction}>
+          <input type="hidden" name="hospitalId" value={hospital.id} />
+          <input
+            type="hidden"
+            name="status"
+            value={hospital.status === "active" ? "suspended" : "active"}
+          />
+          <Button type="submit" variant={hospital.status === "active" ? "destructive" : "default"}>
+            {hospital.status === "active" ? "Suspend Hospital" : "Activate Hospital"}
+          </Button>
+        </form>
       </div>
 
-      <section className="rounded-lg border border-border bg-card p-4">
-        <h2 className="text-sm font-semibold">Details</h2>
-        <dl className="mt-4 grid gap-4 text-sm sm:grid-cols-2">
-          <div>
-            <dt className="text-xs text-muted-foreground">Status</dt>
-            <dd className="capitalize">{hospital.status}</dd>
-          </div>
-          <div>
-            <dt className="text-xs text-muted-foreground">Country</dt>
-            <dd>{hospital.country}</dd>
-          </div>
-          <div>
-            <dt className="text-xs text-muted-foreground">Timezone</dt>
-            <dd>{hospital.timezone}</dd>
-          </div>
-          <div>
-            <dt className="text-xs text-muted-foreground">Currency</dt>
-            <dd>{hospital.currency}</dd>
-          </div>
-          <div>
-            <dt className="text-xs text-muted-foreground">Created</dt>
-            <dd>{createdAt}</dd>
-          </div>
-        </dl>
-      </section>
-
-      <section className="rounded-lg border border-border bg-card p-4">
-        <h2 className="text-sm font-semibold">Access</h2>
-        <p className="mt-1 text-xs text-muted-foreground">
-          Suspending a hospital blocks new sessions. It does not delete data.
+      {query.error ? (
+        <p role="alert" className="rounded-md border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">
+          {query.error}
         </p>
-        <div className="mt-4 flex flex-wrap items-center gap-3">
-          {hospital.status === "active" ? (
-            <form action={setHospitalStatusAction}>
-              <input type="hidden" name="hospitalId" value={hospital.id} />
-              <input type="hidden" name="status" value="suspended" />
-              <button
-                type="submit"
-                className="inline-flex h-9 items-center justify-center rounded-md border border-input bg-background px-3 text-sm font-medium hover:bg-accent hover:text-accent-foreground"
-              >
-                Suspend hospital
-              </button>
-            </form>
-          ) : null}
+      ) : null}
 
-          {hospital.status === "suspended" ? (
-            <form action={setHospitalStatusAction}>
-              <input type="hidden" name="hospitalId" value={hospital.id} />
-              <input type="hidden" name="status" value="active" />
-              <button
-                type="submit"
-                className="inline-flex h-9 items-center justify-center rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground hover:bg-primary/90"
-              >
-                Reactivate hospital
-              </button>
-            </form>
-          ) : null}
-        </div>
-      </section>
+      <form action={updateHospitalAction} encType="multipart/form-data" className="space-y-4 rounded-lg border border-border bg-card p-6">
+        <h2 className="text-base font-semibold">Hospital Details</h2>
+        <input type="hidden" name="hospitalId" value={hospital.id} />
+        <input type="hidden" name="timezone" value={hospital.timezone} />
+        <input type="hidden" name="currency" value={hospital.currency} />
 
-      <section className="rounded-lg border border-border bg-card p-4">
-        <h2 className="text-sm font-semibold">Administrator password</h2>
-        <p className="mt-1 text-xs text-muted-foreground">
-          Generates a one-time password for the hospital administrator and forces a change at
-          the next sign-in. The password is shown once.
-        </p>
-        <div className="mt-4">
-          <ResetAdminPasswordForm hospitalId={hospital.id} />
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div className="space-y-1.5">
+            <Label htmlFor="nameEn">Name (English)</Label>
+            <Input id="nameEn" name="nameEn" defaultValue={hospital.nameEn} required />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="nameLocal">Local Name (Dari / Pashto)</Label>
+            <Input id="nameLocal" name="nameLocal" dir="rtl" defaultValue={hospital.nameLocal} />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="phones">Phones (comma-separated)</Label>
+            <Input id="phones" name="phones" defaultValue={hospital.phones.join(", ")} />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="address">Address</Label>
+            <Input id="address" name="address" defaultValue={hospital.address} />
+          </div>
         </div>
-      </section>
+
+        <div className="space-y-2">
+          <Label htmlFor="logo">Hospital Logo</Label>
+          {logoUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={logoUrl}
+              alt={`${hospital.nameEn} logo`}
+              className="h-16 w-16 rounded border border-border bg-white object-contain p-1"
+            />
+          ) : (
+            <p className="text-xs text-muted-foreground">No logo uploaded.</p>
+          )}
+          <Input
+            id="logo"
+            name="logo"
+            type="file"
+            accept="image/png,image/jpeg,image/webp"
+            className="max-w-xs"
+          />
+          <p className="text-xs text-muted-foreground">
+            PNG, JPEG or WebP up to 2 MB. Leave empty to keep the current logo.
+          </p>
+        </div>
+
+        <div className="flex items-center gap-4 pt-2">
+          <label className="flex items-center gap-2 text-sm">
+            <input
+              type="radio"
+              name="hasIpd"
+              value="true"
+              defaultChecked={hospital.hasIpd}
+            />
+            Hospital (with IPD)
+          </label>
+          <label className="flex items-center gap-2 text-sm">
+            <input
+              type="radio"
+              name="hasIpd"
+              value="false"
+              defaultChecked={!hospital.hasIpd}
+            />
+            Clinic (no IPD)
+          </label>
+        </div>
+
+        <Button type="submit">Save Changes</Button>
+      </form>
+
+      <div className="space-y-4">
+        <h2 className="text-base font-semibold">Hospital Administrators ({admins.length})</h2>
+        <div className="space-y-3">
+          {admins.map((admin) => (
+            <div
+              key={admin.user_id}
+              className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-card p-4"
+            >
+              <div>
+                <div className="font-medium">{admin.full_name}</div>
+                <div className="text-xs text-muted-foreground">@{admin.username}</div>
+              </div>
+              <ResetAdminPasswordForm hospitalId={hospital.id} userId={admin.user_id} />
+            </div>
+          ))}
+        </div>
+
+        <CreateAdminForm hospitalId={hospital.id} />
+      </div>
     </div>
   );
 }

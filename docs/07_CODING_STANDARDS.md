@@ -1,0 +1,13 @@
+# Coding standards
+- Follow the existing framework's conventions; one way of doing each thing.
+- Folder per module: routes, service, data access, validation, UI, tests.
+- Thin controllers; business rules live in services.
+- Clear names (`collectPayment`, not `process`).
+- Validate on the server. Show errors in plain words.
+- Use database transactions for payments, dispensing, stock and bed assignment.
+- Stop double submits, double payments and two patients in one bed.
+- Paginate and index lists and searches.
+- No dead code, commented-out blocks, unused packages or fake data in production.
+- All screen text in translation files.
+- Tests required for: tenancy isolation, permissions, billing totals, stock reduction, checkout.
+- Small commits, one topic each. Never commit secrets.
