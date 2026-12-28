@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 
 import {
@@ -9,6 +10,7 @@ import {
   saveDoctorProfileAction,
   saveServiceAction,
   updateHospitalSetupAction,
+  uploadHospitalLogoAction,
 } from "@/app/app/admin-actions";
 import type { PrintLanguage, PrintPaperSize } from "@/lib/print/doctor-settings";
 import type { CalendarSystem } from "@/lib/time/hospital-time";
@@ -19,6 +21,7 @@ import { Label } from "@/components/ui/label";
 import type { AdminSetupData } from "@/server/hospital/admin-setup";
 
 export function AdminSetupView({ initial }: { initial: AdminSetupData }) {
+  const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [message, setMessage] = useState<{ type: "ok" | "err"; text: string } | null>(null);
   const [calendar, setCalendar] = useState<CalendarSystem>(initial.hospital.calendar);
@@ -31,8 +34,12 @@ export function AdminSetupView({ initial }: { initial: AdminSetupData }) {
     setMessage(null);
     startTransition(async () => {
       const res = await fn();
-      if (res.ok) setMessage({ type: "ok", text: okText });
-      else setMessage({ type: "err", text: res.error ?? "Failed." });
+      if (res.ok) {
+        setMessage({ type: "ok", text: okText });
+        router.refresh();
+      } else {
+        setMessage({ type: "err", text: res.error ?? "Failed." });
+      }
     });
   }
 
@@ -157,6 +164,45 @@ export function AdminSetupView({ initial }: { initial: AdminSetupData }) {
               Save Hospital Settings
             </Button>
           </form>
+        </CardContent>
+      </Card>
+
+      {/* Hospital Logo */}
+      <Card>
+        <CardHeader>
+          <CardTitle>Hospital Logo</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          {initial.hospital.logoUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={initial.hospital.logoUrl}
+              alt={`${initial.hospital.nameEn} logo`}
+              className="h-20 w-20 rounded border border-border bg-white object-contain p-1"
+            />
+          ) : (
+            <p className="text-sm text-muted-foreground">No logo uploaded yet.</p>
+          )}
+          <form
+            action={(fd) =>
+              runAction(() => uploadHospitalLogoAction(fd), "Hospital logo updated.")
+            }
+            className="flex flex-wrap items-center gap-2"
+          >
+            <Input
+              type="file"
+              name="logo"
+              accept="image/png,image/jpeg,image/webp"
+              required
+              className="max-w-xs"
+            />
+            <Button type="submit" disabled={pending}>
+              Upload Logo
+            </Button>
+          </form>
+          <p className="text-xs text-muted-foreground">
+            PNG, JPEG or WebP up to 2 MB. Shown on prescription, lab, and receipt printouts.
+          </p>
         </CardContent>
       </Card>
 

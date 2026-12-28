@@ -8,6 +8,8 @@ import {
   createLabOrderWithBill,
   createPrescriptionWithBill,
   getOpdVisitDetail,
+  requestAdmission,
+  saveAdmissionDischargeNote,
   saveCheckup,
 } from "@/server/hospital/opd";
 
@@ -57,6 +59,26 @@ export async function addAllergyAction(patientId: string, allergy: string, note 
   if (!allergy.trim()) return { ok: false as const, error: "Enter allergy name." };
   const res = await addPatientAllergy({ patientId, allergy: allergy.trim(), note });
   if (res.ok) revalidatePath("/app/opd");
+  return res;
+}
+
+export async function requestAdmissionAction(visitId: string) {
+  if (!visitId) return { ok: false as const, error: "Select a patient visit first." };
+  const res = await requestAdmission(visitId);
+  if (res.ok) {
+    revalidatePath("/app/opd");
+    revalidatePath("/app/ipd");
+  }
+  return res;
+}
+
+export async function saveAdmissionDischargeNoteAction(admissionId: string, note: string) {
+  if (!admissionId) return { ok: false as const, error: "Admission not found." };
+  const res = await saveAdmissionDischargeNote(admissionId, note);
+  if (res.ok) {
+    revalidatePath("/app/opd");
+    revalidatePath("/app/ipd");
+  }
   return res;
 }
 

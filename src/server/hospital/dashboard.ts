@@ -53,7 +53,8 @@ export async function getRoleDashboardData(): Promise<RoleDashboardData> {
     { data: openInvoices },
     { count: pendingLab },
     { count: pendingRx },
-    { count: myAppts },
+    { data: myAppts },
+    { data: paidAppointmentInvoices },
   ] = await Promise.all([
     supabase
       .from("visits")
@@ -88,11 +89,19 @@ export async function getRoleDashboardData(): Promise<RoleDashboardData> {
     ctx.role === "doctor"
       ? supabase
           .from("appointments")
-          .select("id", { count: "exact", head: true })
+          .select("visit_id")
           .eq("hospital_id", ctx.hospitalId)
           .eq("doctor_id", ctx.userId)
           .in("status", ["present", "in_consultation"])
-      : Promise.resolve({ count: 0 }),
+      : Promise.resolve({ data: [] as Array<{ visit_id: string }> }),
+    ctx.role === "doctor"
+      ? supabase
+          .from("invoices")
+          .select("visit_id")
+          .eq("hospital_id", ctx.hospitalId)
+          .eq("category", "appointment")
+          .eq("status", "paid")
+      : Promise.resolve({ data: [] as Array<{ visit_id: string }> }),
   ]);
 
   const todayIncomeMinor = (todayPayments ?? []).reduce((s, p) => s + p.amount_minor, 0);
@@ -101,6 +110,8 @@ export async function getRoleDashboardData(): Promise<RoleDashboardData> {
     0,
   );
   const occupiedBedsCount = (beds ?? []).filter((b) => b.status === "occupied").length;
+  const paidVisitIds = new Set((paidAppointmentInvoices ?? []).map((i) => i.visit_id));
+  const myQueueCount = (myAppts ?? []).filter((a) => paidVisitIds.has(a.visit_id)).length;
 
   return {
     role: ctx.role,
@@ -114,6 +125,6 @@ export async function getRoleDashboardData(): Promise<RoleDashboardData> {
     unpaidBillsCount: (openInvoices ?? []).length,
     pendingLabCount: pendingLab ?? 0,
     pendingRxCount: pendingRx ?? 0,
-    myQueueCount: myAppts ?? 0,
+    myQueueCount,
   };
 }

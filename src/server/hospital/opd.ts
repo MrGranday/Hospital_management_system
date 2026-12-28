@@ -35,6 +35,8 @@ export type OpdVisitDetail = {
   mrn: string;
   ageYears: number;
   sex: string;
+  visitType: string;
+  admission: { id: string; dischargeNote: string } | null;
   allergies: Array<{ id: string; allergy: string; note: string }>;
   checkup: {
     complaint: string;
@@ -79,6 +81,7 @@ export type OpdVisitDetail = {
 };
 
 export type OpdPageData = {
+  hasIpd: boolean;
   queue: OpdPatientCard[];
   medicines: Array<{
     id: string;
@@ -101,6 +104,7 @@ export async function getOpdPageData(): Promise<OpdPageData> {
   const ctx = await requirePermission("opd:read");
   if (!ctx.hospitalId) {
     return {
+      hasIpd: false,
       queue: [],
       medicines: [],
       labTests: [],
@@ -165,30 +169,37 @@ export async function getOpdPageData(): Promise<OpdPageData> {
   const apptMap = new Map((appts ?? []).map((a) => [a.visit_id, a]));
   const invMap = new Map((invoices ?? []).map((i) => [i.visit_id, i]));
 
-  const queue: OpdPatientCard[] = (openVisits ?? []).map((v) => {
-    const p = patientMap.get(v.patient_id);
-    const a = apptMap.get(v.id);
-    const inv = invMap.get(v.id);
-    const feePaid = inv ? inv.status === "paid" : true;
-    const isMyPatient = a?.doctor_id === ctx.userId;
+  const queue: OpdPatientCard[] = (openVisits ?? [])
+    .filter((v) => {
+      const a = apptMap.get(v.id);
+      if (!a) return false;
+      if (a.status !== "present" && a.status !== "in_consultation") return false;
+      const inv = invMap.get(v.id);
+      return inv?.status === "paid";
+    })
+    .map((v) => {
+      const p = patientMap.get(v.patient_id);
+      const a = apptMap.get(v.id);
+      const isMyPatient = a?.doctor_id === ctx.userId;
 
-    return {
-      visitId: v.id,
-      patientId: v.patient_id,
-      patientName: p?.full_name ?? "Unknown",
-      fatherName: p?.father_name ?? "",
-      mrn: p?.mrn ?? "",
-      ageYears: p?.age_years ?? 0,
-      sex: p?.sex ?? "",
-      visitType: v.type,
-      tokenNumber: a?.token_number ?? null,
-      appointmentStatus: a?.status ?? null,
-      feePaid,
-      isMyPatient,
-    };
-  });
+      return {
+        visitId: v.id,
+        patientId: v.patient_id,
+        patientName: p?.full_name ?? "Unknown",
+        fatherName: p?.father_name ?? "",
+        mrn: p?.mrn ?? "",
+        ageYears: p?.age_years ?? 0,
+        sex: p?.sex ?? "",
+        visitType: v.type,
+        tokenNumber: a?.token_number ?? null,
+        appointmentStatus: a?.status ?? null,
+        feePaid: true,
+        isMyPatient,
+      };
+    });
 
   return {
+    hasIpd: ctx.hasIpd,
     queue,
     medicines: medicines ?? [],
     labTests: labTests ?? [],
@@ -204,7 +215,7 @@ export async function getOpdVisitDetail(visitId: string): Promise<OpdVisitDetail
 
   const { data: visit } = await supabase
     .from("visits")
-    .select("id, patient_id")
+    .select("id, patient_id, type")
     .eq("id", visitId)
     .eq("hospital_id", ctx.hospitalId)
     .maybeSingle();
@@ -219,6 +230,7 @@ export async function getOpdVisitDetail(visitId: string): Promise<OpdVisitDetail
     { data: labOrders },
     { data: labItems },
     { data: tests },
+    { data: activeAdmission },
   ] = await Promise.all([
     supabase
       .from("patients")
@@ -262,6 +274,13 @@ export async function getOpdVisitDetail(visitId: string): Promise<OpdVisitDetail
       .from("lab_tests")
       .select("id, name, category, unit, normal_range")
       .eq("hospital_id", ctx.hospitalId),
+    supabase
+      .from("admissions")
+      .select("id, discharge_note")
+      .eq("hospital_id", ctx.hospitalId)
+      .eq("visit_id", visit.id)
+      .is("discharged_at", null)
+      .maybeSingle(),
   ]);
 
   const testMap = new Map((tests ?? []).map((t) => [t.id, t]));
@@ -274,6 +293,10 @@ export async function getOpdVisitDetail(visitId: string): Promise<OpdVisitDetail
     mrn: patient?.mrn ?? "",
     ageYears: patient?.age_years ?? 0,
     sex: patient?.sex ?? "",
+    visitType: visit.type,
+    admission: activeAdmission
+      ? { id: activeAdmission.id, dischargeNote: activeAdmission.discharge_note }
+      : null,
     allergies: allergies ?? [],
     checkup: checkup ?? null,
     prescriptions: (prescriptions ?? []).map((rx) => ({
@@ -353,6 +376,66 @@ export async function saveCheckup(input: {
     .eq("hospital_id", ctx.hospitalId)
     .eq("status", "present");
 
+  return { ok: true };
+}
+
+export async function requestAdmission(
+  visitId: string,
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  const ctx = await requirePermission("admissions:request");
+  if (!ctx.hospitalId || !ctx.hasIpd) {
+    return { ok: false, error: "IPD is not enabled for this facility." };
+  }
+
+  const admin = createSupabaseAdminClient();
+  const { data: visit } = await admin
+    .from("visits")
+    .select("id, status, type")
+    .eq("id", visitId)
+    .eq("hospital_id", ctx.hospitalId)
+    .maybeSingle();
+
+  if (!visit || visit.status !== "open") {
+    return { ok: false, error: "Open visit not found in this hospital." };
+  }
+  if (visit.type === "ipd") return { ok: true };
+
+  const { error } = await admin
+    .from("visits")
+    .update({ type: "ipd" })
+    .eq("id", visitId)
+    .eq("hospital_id", ctx.hospitalId)
+    .eq("status", "open");
+  if (error) return { ok: false, error: error.message };
+
+  return { ok: true };
+}
+
+export async function saveAdmissionDischargeNote(
+  admissionId: string,
+  dischargeNote: string,
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  const ctx = await requirePermission("admissions:release");
+  if (!ctx.hospitalId || !ctx.hasIpd) {
+    return { ok: false, error: "IPD is not enabled for this facility." };
+  }
+  const note = dischargeNote.trim();
+  if (note.length > 2000) {
+    return { ok: false, error: "Discharge note must be 2000 characters or less." };
+  }
+
+  const admin = createSupabaseAdminClient();
+  const { data: updated, error } = await admin
+    .from("admissions")
+    .update({ discharge_note: note })
+    .eq("id", admissionId)
+    .eq("hospital_id", ctx.hospitalId)
+    .is("discharged_at", null)
+    .select("id")
+    .maybeSingle();
+
+  if (error) return { ok: false, error: error.message };
+  if (!updated) return { ok: false, error: "Active admission not found." };
   return { ok: true };
 }
 

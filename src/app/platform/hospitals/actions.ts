@@ -5,6 +5,10 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 
 import {
+  HOSPITAL_LOGO_MAX_BYTES,
+  logoExtensionForMime,
+} from "@/lib/logo";
+import {
   hospitalAdminCreateSchema,
   hospitalCreateSchema,
   hospitalStatusChangeSchema,
@@ -17,9 +21,22 @@ import {
   resetHospitalAdminPassword,
   setHospitalStatus,
   updateHospital,
+  uploadHospitalLogo,
 } from "@/server/platform/hospitals";
 
 const NOT_AUTHORIZED = "You do not have permission to manage hospitals.";
+
+function readLogoFile(formData: FormData): { file: File | null; error?: string } {
+  const raw = formData.get("logo");
+  if (!(raw instanceof File) || raw.size === 0) return { file: null };
+  if (!logoExtensionForMime(raw.type)) {
+    return { file: null, error: "Logo must be a PNG, JPEG, or WebP image." };
+  }
+  if (raw.size > HOSPITAL_LOGO_MAX_BYTES) {
+    return { file: null, error: "Logo must be 2 MB or smaller." };
+  }
+  return { file: raw };
+}
 
 export type CreateHospitalState =
   | { error: string }
@@ -29,6 +46,7 @@ export type CreateHospitalState =
         code: string;
         username: string;
         tempPassword: string;
+        logoWarning?: string;
       };
     }
   | undefined;
@@ -57,8 +75,17 @@ export async function createHospitalAction(
     return { error: parsed.error.issues[0]?.message ?? "Check the hospital details." };
   }
 
+  const logo = readLogoFile(formData);
+  if (logo.error) return { error: logo.error };
+
   const result = await provisionHospital(parsed.data, context.userId);
   if (!result.ok) return { error: result.error };
+
+  let logoWarning: string | undefined;
+  if (logo.file) {
+    const logoResult = await uploadHospitalLogo(result.hospitalId, logo.file);
+    if (!logoResult.ok) logoWarning = `Hospital created, but logo upload failed: ${logoResult.error}`;
+  }
 
   revalidatePath("/platform");
   revalidatePath("/platform/hospitals");
@@ -70,6 +97,7 @@ export async function createHospitalAction(
       code: result.code,
       username: result.username,
       tempPassword: result.tempPassword,
+      logoWarning,
     },
   };
 }
@@ -101,11 +129,29 @@ export async function updateHospitalAction(formData: FormData): Promise<void> {
     redirect("/platform/hospitals");
   }
 
+  const logo = readLogoFile(formData);
+  if (logo.error) {
+    redirect(
+      `/platform/hospitals/${parsed.data.hospitalId}?error=${encodeURIComponent(logo.error)}`,
+    );
+  }
+
   const result = await updateHospital(parsed.data);
   if (!result.ok) {
     redirect(
       `/platform/hospitals/${parsed.data.hospitalId}?error=${encodeURIComponent(result.error)}`,
     );
+  }
+
+  if (logo.file) {
+    const logoResult = await uploadHospitalLogo(parsed.data.hospitalId, logo.file);
+    if (!logoResult.ok) {
+      redirect(
+        `/platform/hospitals/${parsed.data.hospitalId}?error=${encodeURIComponent(
+          `Details saved, but logo upload failed: ${logoResult.error}`,
+        )}`,
+      );
+    }
   }
 
   revalidatePath("/platform");

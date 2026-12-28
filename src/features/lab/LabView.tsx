@@ -36,6 +36,8 @@ export function LabView({
 
   // Catalog state
   const [testCat, setTestCat] = useState<"lab" | "radiology">("lab");
+  const [editingTestId, setEditingTestId] = useState<string | null>(null);
+  const [editTestCat, setEditTestCat] = useState<"lab" | "radiology">("lab");
 
   return (
     <div className="space-y-6">
@@ -319,18 +321,99 @@ export function LabView({
             </form>
 
             <div className="space-y-2">
-              {tests.map((t) => (
-                <div
-                  key={t.id}
-                  className="flex justify-between rounded border border-border p-2.5 text-sm"
-                >
-                  <span>
-                    <strong>{t.name}</strong> ({t.category}) · {t.unit || "—"} · Range:{" "}
-                    {t.normal_range || "—"}
-                  </span>
-                  <span className="font-semibold">{t.price_minor} AFN</span>
-                </div>
-              ))}
+              {tests.map((t) =>
+                editingTestId === t.id ? (
+                  <form
+                    key={t.id}
+                    action={(fd) => {
+                      setMessage(null);
+                      startTransition(async () => {
+                        const res = await addLabTestAction(fd);
+                        if (!res.ok) setMessage({ type: "err", text: res.error });
+                        else {
+                          setMessage({ type: "ok", text: "Test updated." });
+                          setEditingTestId(null);
+                          router.refresh();
+                        }
+                      });
+                    }}
+                    className="space-y-3 rounded border border-primary bg-primary/5 p-3"
+                  >
+                    <input type="hidden" name="id" value={t.id} />
+                    <input type="hidden" name="category" value={editTestCat} />
+                    <div className="flex gap-2">
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant={editTestCat === "lab" ? "default" : "outline"}
+                        onClick={() => setEditTestCat("lab")}
+                      >
+                        Lab
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant={editTestCat === "radiology" ? "default" : "outline"}
+                        onClick={() => setEditTestCat("radiology")}
+                      >
+                        Radiology
+                      </Button>
+                    </div>
+                    <div className="grid gap-3 sm:grid-cols-4">
+                      <Input name="name" defaultValue={t.name} required />
+                      <Input
+                        name="priceMinor"
+                        type="number"
+                        min={0}
+                        defaultValue={t.price_minor}
+                        required
+                      />
+                      <Input name="unit" defaultValue={t.unit} placeholder="Unit (optional)" />
+                      <Input name="normalRange" defaultValue={t.normal_range} placeholder="Normal range" />
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      <Button type="submit" size="sm" disabled={pending}>
+                        Save Test
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        disabled={pending}
+                        onClick={() => setEditingTestId(null)}
+                      >
+                        Cancel
+                      </Button>
+                    </div>
+                  </form>
+                ) : (
+                  <div
+                    key={t.id}
+                    className="flex flex-wrap items-center justify-between gap-2 rounded border border-border p-2.5 text-sm"
+                  >
+                    <span>
+                      <strong>{t.name}</strong> ({t.category}) · {t.unit || "—"} · Range:{" "}
+                      {t.normal_range || "—"}
+                    </span>
+                    <span className="flex items-center gap-3">
+                      <span className="font-semibold">{t.price_minor} AFN</span>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        disabled={pending}
+                        onClick={() => {
+                          setMessage(null);
+                          setEditTestCat(t.category === "radiology" ? "radiology" : "lab");
+                          setEditingTestId(t.id);
+                        }}
+                      >
+                        Edit
+                      </Button>
+                    </span>
+                  </div>
+                ),
+              )}
             </div>
           </CardContent>
         </Card>

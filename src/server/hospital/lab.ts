@@ -290,6 +290,7 @@ export async function saveLabResult(input: {
 }
 
 export async function saveLabTestCatalogItem(input: {
+  id?: string;
   name: string;
   category: "lab" | "radiology";
   priceMinor: number;
@@ -300,6 +301,26 @@ export async function saveLabTestCatalogItem(input: {
   if (!ctx.hospitalId) return { ok: false, error: "Hospital context missing." };
 
   const supabase = await createSupabaseServerClient();
+  if (input.id) {
+    const { data: updated, error } = await supabase
+      .from("lab_tests")
+      .update({
+        name: input.name,
+        category: input.category,
+        price_minor: input.priceMinor,
+        unit: input.unit,
+        normal_range: input.normalRange,
+      })
+      .eq("id", input.id)
+      .eq("hospital_id", ctx.hospitalId)
+      .select("id")
+      .maybeSingle();
+
+    if (error) return { ok: false, error: error.message };
+    if (!updated) return { ok: false, error: "Test not found in this hospital." };
+    return { ok: true };
+  }
+
   const { error } = await supabase.from("lab_tests").insert({
     hospital_id: ctx.hospitalId,
     name: input.name,

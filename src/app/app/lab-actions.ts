@@ -45,13 +45,16 @@ export async function saveLabResultAction(orderId: string, itemId: string, resul
 
 export async function addLabTestAction(formData: FormData) {
   const schema = z.object({
+    id: z.string().uuid().optional(),
     name: z.string().trim().min(2),
     category: z.enum(["lab", "radiology"]),
     priceMinor: z.coerce.number().int().min(0),
     unit: z.string().trim().default(""),
     normalRange: z.string().trim().default(""),
   });
+  const rawId = formData.get("id");
   const parsed = schema.safeParse({
+    id: typeof rawId === "string" && rawId.length > 0 ? rawId : undefined,
     name: formData.get("name"),
     category: formData.get("category") || "lab",
     priceMinor: formData.get("priceMinor"),

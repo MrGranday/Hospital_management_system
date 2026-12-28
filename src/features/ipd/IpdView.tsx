@@ -59,7 +59,7 @@ export function IpdView({ initial }: { initial: IpdPageData }) {
       {initial.openVisitsForAdmission.length > 0 ? (
         <Card>
           <CardHeader>
-            <CardTitle className="text-base">Select Open Visit to Admit</CardTitle>
+            <CardTitle className="text-base">Admission Requests & Open Visits</CardTitle>
           </CardHeader>
           <CardContent className="flex flex-wrap gap-2">
             {initial.openVisitsForAdmission.map((v) => (
@@ -70,7 +70,8 @@ export function IpdView({ initial }: { initial: IpdPageData }) {
                 variant={effectiveVisitId === v.visitId ? "default" : "outline"}
                 onClick={() => setSelectedVisitId(v.visitId)}
               >
-                {v.patientName} ({v.patientMrn}) · {v.visitType.toUpperCase()}
+                {v.patientName} ({v.patientMrn}) ·{" "}
+                {v.visitType === "ipd" ? "ADMISSION REQUESTED" : v.visitType.toUpperCase()}
               </Button>
             ))}
           </CardContent>
@@ -235,7 +236,7 @@ export function IpdView({ initial }: { initial: IpdPageData }) {
                       onClick={() => {
                         const note = window.prompt(
                           `Discharge note for ${bed.admission!.patientName}:`,
-                          "Discharged in stable condition",
+                          bed.admission!.dischargeNote || "Discharged in stable condition",
                         );
                         if (note === null) return;
                         startTransition(async () => {

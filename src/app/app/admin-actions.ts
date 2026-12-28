@@ -6,6 +6,11 @@ import { z } from "zod";
 import { usernameSchema } from "@/lib/auth/identifier";
 import { isHospitalRole } from "@/lib/auth/roles";
 import {
+  HOSPITAL_LOGO_BUCKET,
+  HOSPITAL_LOGO_MAX_BYTES,
+  logoExtensionForMime,
+} from "@/lib/logo";
+import {
   parseDoctorSettingsFormData,
   settingsToDbRow,
 } from "@/lib/print/doctor-settings";
@@ -16,6 +21,7 @@ import {
   resetHospitalStaffPassword,
   toggleHospitalStaffActive,
 } from "@/server/hospital/admin-setup";
+import { createSupabaseAdminClient } from "@/server/supabase/admin";
 import { createSupabaseServerClient } from "@/server/supabase/server";
 
 export type ActionResult<T = object> =
@@ -76,6 +82,52 @@ export async function updateHospitalSetupAction(formData: FormData): Promise<Act
     });
 
   if (sErr) return { ok: false, error: sErr.message };
+
+  revalidatePath("/app/settings");
+  return { ok: true };
+}
+
+export async function uploadHospitalLogoAction(formData: FormData): Promise<ActionResult> {
+  const ctx = await requirePermission("settings:manage");
+  if (!ctx.hospitalId) return { ok: false, error: "Hospital context missing." };
+
+  const logo = formData.get("logo");
+  if (!(logo instanceof File) || logo.size === 0) {
+    return { ok: false, error: "Choose a logo image file." };
+  }
+  const ext = logoExtensionForMime(logo.type);
+  if (!ext) return { ok: false, error: "Use a PNG, JPEG, or WebP image." };
+  if (logo.size > HOSPITAL_LOGO_MAX_BYTES) {
+    return { ok: false, error: "Logo must be 2 MB or smaller." };
+  }
+
+  const admin = createSupabaseAdminClient();
+  const { data: hospital } = await admin
+    .from("hospitals")
+    .select("logo_path")
+    .eq("id", ctx.hospitalId)
+    .maybeSingle();
+  if (!hospital) return { ok: false, error: "Hospital not found." };
+
+  const path = `${ctx.hospitalId}/logo-${Date.now()}.${ext}`;
+  const bytes = new Uint8Array(await logo.arrayBuffer());
+  const { error: uploadErr } = await admin.storage
+    .from(HOSPITAL_LOGO_BUCKET)
+    .upload(path, bytes, { contentType: logo.type, upsert: false });
+  if (uploadErr) return { ok: false, error: uploadErr.message };
+
+  const { error: updateErr } = await admin
+    .from("hospitals")
+    .update({ logo_path: path })
+    .eq("id", ctx.hospitalId);
+  if (updateErr) {
+    await admin.storage.from(HOSPITAL_LOGO_BUCKET).remove([path]);
+    return { ok: false, error: updateErr.message };
+  }
+
+  if (hospital.logo_path && hospital.logo_path !== path) {
+    await admin.storage.from(HOSPITAL_LOGO_BUCKET).remove([hospital.logo_path]);
+  }
 
   revalidatePath("/app/settings");
   return { ok: true };

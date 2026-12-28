@@ -2,10 +2,12 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 
+import { HOSPITAL_LOGO_BUCKET } from "@/lib/logo";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { getHospitalDetails, listHospitalUsers } from "@/server/platform/hospitals";
+import { createSupabaseServerClient } from "@/server/supabase/server";
 import { setHospitalStatusAction, updateHospitalAction } from "../actions";
 import CreateAdminForm from "./create-admin-form";
 import ResetAdminPasswordForm from "./reset-admin-password-form";
@@ -30,6 +32,10 @@ export default async function HospitalDetailPage({
 
   if (!hospital) notFound();
 
+  const supabase = await createSupabaseServerClient();
+  const logoUrl = hospital.logoPath
+    ? supabase.storage.from(HOSPITAL_LOGO_BUCKET).getPublicUrl(hospital.logoPath).data.publicUrl
+    : null;
   const admins = users.filter((u) => u.role === "hospital_admin");
 
   return (
@@ -65,7 +71,7 @@ export default async function HospitalDetailPage({
         </p>
       ) : null}
 
-      <form action={updateHospitalAction} className="space-y-4 rounded-lg border border-border bg-card p-6">
+      <form action={updateHospitalAction} encType="multipart/form-data" className="space-y-4 rounded-lg border border-border bg-card p-6">
         <h2 className="text-base font-semibold">Hospital Details</h2>
         <input type="hidden" name="hospitalId" value={hospital.id} />
         <input type="hidden" name="timezone" value={hospital.timezone} />
@@ -88,6 +94,30 @@ export default async function HospitalDetailPage({
             <Label htmlFor="address">Address</Label>
             <Input id="address" name="address" defaultValue={hospital.address} />
           </div>
+        </div>
+
+        <div className="space-y-2">
+          <Label htmlFor="logo">Hospital Logo</Label>
+          {logoUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={logoUrl}
+              alt={`${hospital.nameEn} logo`}
+              className="h-16 w-16 rounded border border-border bg-white object-contain p-1"
+            />
+          ) : (
+            <p className="text-xs text-muted-foreground">No logo uploaded.</p>
+          )}
+          <Input
+            id="logo"
+            name="logo"
+            type="file"
+            accept="image/png,image/jpeg,image/webp"
+            className="max-w-xs"
+          />
+          <p className="text-xs text-muted-foreground">
+            PNG, JPEG or WebP up to 2 MB. Leave empty to keep the current logo.
+          </p>
         </div>
 
         <div className="flex items-center gap-4 pt-2">

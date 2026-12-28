@@ -48,6 +48,7 @@ export async function getIpdPageData(): Promise<IpdPageData> {
     { data: visits },
     { data: patients },
     { data: wardNotes },
+    { data: appointments },
   ] = await Promise.all([
     supabase.from("wards").select("id, name").eq("hospital_id", ctx.hospitalId).order("name"),
     supabase
@@ -74,10 +75,18 @@ export async function getIpdPageData(): Promise<IpdPageData> {
       .select("id, admission_id, note, created_at")
       .eq("hospital_id", ctx.hospitalId)
       .order("created_at", { ascending: false }),
+    supabase
+      .from("appointments")
+      .select("visit_id, status")
+      .eq("hospital_id", ctx.hospitalId)
+      .neq("status", "cancelled"),
   ]);
 
   const patientMap = new Map((patients ?? []).map((p) => [p.id, p]));
   const visitMap = new Map((visits ?? []).map((v) => [v.id, v]));
+  const appointmentStatusByVisit = new Map(
+    (appointments ?? []).map((a) => [a.visit_id, a.status]),
+  );
   const activeVisitIds = new Set((admissions ?? []).map((a) => a.visit_id));
   const admByBed = new Map((admissions ?? []).map((a) => [a.bed_id, a]));
 
@@ -118,7 +127,14 @@ export async function getIpdPageData(): Promise<IpdPageData> {
         }),
     })),
     openVisitsForAdmission: (visits ?? [])
-      .filter((v) => !activeVisitIds.has(v.id))
+      .filter((v) => {
+        if (activeVisitIds.has(v.id)) return false;
+        if (v.type === "ipd") return true;
+        const apptStatus = appointmentStatusByVisit.get(v.id);
+        if (!apptStatus) return true;
+        return apptStatus === "present" || apptStatus === "in_consultation";
+      })
+      .sort((a, b) => Number(b.type === "ipd") - Number(a.type === "ipd"))
       .map((v) => {
         const p = patientMap.get(v.patient_id);
         return {

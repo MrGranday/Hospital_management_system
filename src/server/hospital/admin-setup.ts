@@ -4,6 +4,7 @@ import { randomBytes } from "node:crypto";
 
 import { toLoginIdentifier } from "@/lib/auth/identifier";
 import { isHospitalRole } from "@/lib/auth/roles";
+import { HOSPITAL_LOGO_BUCKET } from "@/lib/logo";
 import {
   mapDoctorProfileSettings,
   type DoctorPrescriptionSettings,
@@ -22,6 +23,7 @@ export type AdminSetupData = {
     address: string;
     phones: string[];
     hasIpd: boolean;
+    logoUrl: string | null;
     calendar: CalendarSystem;
     printLanguage: "en" | "fa" | "ps";
   };
@@ -63,7 +65,7 @@ export async function getAdminSetupData(): Promise<AdminSetupData> {
   ] = await Promise.all([
     supabase
       .from("hospitals")
-      .select("id, code, name_en, name_local, address, phones, has_ipd")
+      .select("id, code, name_en, name_local, address, phones, has_ipd, logo_path")
       .eq("id", hospitalId)
       .single(),
     supabase
@@ -151,6 +153,10 @@ export async function getAdminSetupData(): Promise<AdminSetupData> {
       address: hospital?.address ?? "",
       phones: hospital?.phones ?? [],
       hasIpd: hospital?.has_ipd ?? false,
+      logoUrl: hospital?.logo_path
+        ? supabase.storage.from(HOSPITAL_LOGO_BUCKET).getPublicUrl(hospital.logo_path).data
+            .publicUrl
+        : null,
       calendar:
         settings?.calendar === "gregorian" || settings?.calendar === "hijri"
           ? settings.calendar

@@ -3,6 +3,11 @@ import "server-only";
 import { randomBytes } from "node:crypto";
 
 import { toLoginIdentifier } from "@/lib/auth/identifier";
+import {
+  HOSPITAL_LOGO_BUCKET,
+  HOSPITAL_LOGO_MAX_BYTES,
+  logoExtensionForMime,
+} from "@/lib/logo";
 import type { HospitalCreateInput, HospitalUpdateInput } from "@/lib/platform/schema";
 import { getSuperAdminContext } from "@/server/platform/guard";
 import { createSupabaseAdminClient } from "@/server/supabase/admin";
@@ -342,6 +347,60 @@ export async function updateHospital(
   });
 
   return { ok: true };
+}
+
+export async function uploadHospitalLogo(
+  hospitalId: string,
+  file: File,
+): Promise<{ ok: true; logoPath: string } | { ok: false; error: string }> {
+  const ctx = await getSuperAdminContext();
+  if (!ctx) return { ok: false, error: "Forbidden" };
+
+  const ext = logoExtensionForMime(file.type);
+  if (!ext) return { ok: false, error: "Use a PNG, JPEG, or WebP image." };
+  if (file.size <= 0 || file.size > HOSPITAL_LOGO_MAX_BYTES) {
+    return { ok: false, error: "Logo must be 2 MB or smaller." };
+  }
+
+  const admin = createSupabaseAdminClient();
+  const { data: hospital } = await admin
+    .from("hospitals")
+    .select("id, logo_path")
+    .eq("id", hospitalId)
+    .maybeSingle();
+  if (!hospital) return { ok: false, error: "Hospital not found." };
+
+  const path = `${hospitalId}/logo-${Date.now()}.${ext}`;
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  const { error: uploadErr } = await admin.storage
+    .from(HOSPITAL_LOGO_BUCKET)
+    .upload(path, bytes, { contentType: file.type, upsert: false });
+  if (uploadErr) return { ok: false, error: uploadErr.message };
+
+  const { error: updateErr } = await admin
+    .from("hospitals")
+    .update({ logo_path: path })
+    .eq("id", hospitalId);
+  if (updateErr) {
+    await admin.storage.from(HOSPITAL_LOGO_BUCKET).remove([path]);
+    return { ok: false, error: updateErr.message };
+  }
+
+  if (hospital.logo_path && hospital.logo_path !== path) {
+    await admin.storage.from(HOSPITAL_LOGO_BUCKET).remove([hospital.logo_path]);
+  }
+
+  await admin.schema("platform").from("audit_events").insert({
+    action: "hospital_logo_updated",
+    table_name: "hospitals",
+    record_id: hospitalId,
+    hospital_id: hospitalId,
+    actor_id: ctx.userId,
+    actor_role: "super_admin",
+    details: { logo_path: path },
+  });
+
+  return { ok: true, logoPath: path };
 }
 
 export async function setHospitalStatus(

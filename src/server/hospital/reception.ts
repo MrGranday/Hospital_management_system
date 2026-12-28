@@ -223,6 +223,40 @@ export async function registerPatient(input: {
   return { ok: true, patient: data };
 }
 
+export async function updatePatient(input: {
+  patientId: string;
+  fullName: string;
+  fatherName: string;
+  phone: string;
+  ageYears: number;
+  sex: "male" | "female";
+  address: string;
+}): Promise<{ ok: true; patient: PatientRow } | { ok: false; error: string }> {
+  const ctx = await requirePermission("patients:update");
+  if (!ctx.hospitalId) return { ok: false, error: "Hospital context missing." };
+
+  const supabase = await createSupabaseServerClient();
+  const { data, error } = await supabase
+    .from("patients")
+    .update({
+      full_name: input.fullName,
+      father_name: input.fatherName,
+      phone: input.phone,
+      age_years: input.ageYears,
+      sex: input.sex,
+      address: input.address,
+    })
+    .eq("id", input.patientId)
+    .eq("hospital_id", ctx.hospitalId)
+    .select("id, mrn, full_name, father_name, phone, age_years, sex, address, created_at")
+    .maybeSingle();
+
+  if (error) return { ok: false, error: error.message };
+  if (!data) return { ok: false, error: "Patient not found in this hospital." };
+
+  return { ok: true, patient: data };
+}
+
 export async function createAppointmentWithVisitAndBill(input: {
   patientId: string;
   departmentId: string;
@@ -396,6 +430,84 @@ export async function checkInAppointment(
   if (error) return { ok: false, error: error.message };
   if (!data) return { ok: false, error: "Appointment not found or cannot be checked in." };
   return { ok: true };
+}
+
+export async function rescheduleAppointment(
+  appointmentId: string,
+  appointmentDate: string,
+): Promise<
+  { ok: true; tokenNumber: number; appointmentDate: string } | { ok: false; error: string }
+> {
+  const ctx = await requirePermission("appointments:update");
+  if (!ctx.hospitalId) return { ok: false, error: "Hospital context missing." };
+  if (!isValidIsoDate(appointmentDate)) {
+    return { ok: false, error: "Pick a valid appointment date." };
+  }
+
+  const admin = createSupabaseAdminClient();
+  const [{ data: appt }, { data: hospital }] = await Promise.all([
+    admin
+      .from("appointments")
+      .select("id, doctor_id, appointment_date, token_number, status")
+      .eq("id", appointmentId)
+      .eq("hospital_id", ctx.hospitalId)
+      .maybeSingle(),
+    admin.from("hospitals").select("timezone").eq("id", ctx.hospitalId).single(),
+  ]);
+
+  if (!appt) return { ok: false, error: "Appointment not found." };
+  if (appt.status !== "scheduled" && appt.status !== "present") {
+    return { ok: false, error: "Only scheduled or present appointments can be moved." };
+  }
+
+  const todayStr = todayInTimeZone(hospital?.timezone ?? undefined);
+  if (appointmentDate < todayStr) {
+    return { ok: false, error: "Appointment date cannot be in the past." };
+  }
+  if (appt.appointment_date === appointmentDate) {
+    return { ok: true, tokenNumber: appt.token_number, appointmentDate };
+  }
+
+  const nextStatus = appointmentDate <= todayStr ? "present" : "scheduled";
+  let tokenNumber: number | null = null;
+  let apptErrorMessage = "Could not allocate an appointment token.";
+
+  for (let attempt = 0; attempt < 4; attempt++) {
+    const { data: existingTokens } = await admin
+      .from("appointments")
+      .select("token_number")
+      .eq("hospital_id", ctx.hospitalId)
+      .eq("doctor_id", appt.doctor_id)
+      .eq("appointment_date", appointmentDate)
+      .order("token_number", { ascending: false })
+      .limit(1);
+
+    const sameDayMax = (existingTokens ?? []).reduce(
+      (max, t) => Math.max(max, t.token_number),
+      0,
+    );
+    const candidateToken = sameDayMax + 1;
+
+    const { error: updateErr } = await admin
+      .from("appointments")
+      .update({
+        appointment_date: appointmentDate,
+        token_number: candidateToken,
+        status: nextStatus,
+      })
+      .eq("id", appt.id)
+      .eq("hospital_id", ctx.hospitalId);
+
+    if (!updateErr) {
+      tokenNumber = candidateToken;
+      break;
+    }
+    apptErrorMessage = updateErr.message;
+    if (updateErr.code !== "23505") break;
+  }
+
+  if (tokenNumber === null) return { ok: false, error: apptErrorMessage };
+  return { ok: true, tokenNumber, appointmentDate };
 }
 
 export async function cancelAppointmentAndBill(

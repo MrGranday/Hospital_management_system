@@ -30,6 +30,11 @@ export default function NewHospitalForm() {
             <span className="font-mono font-bold">{state.created.tempPassword}</span>
           </p>
         </div>
+        {state.created.logoWarning ? (
+          <p role="alert" className="text-sm text-amber-700">
+            {state.created.logoWarning}
+          </p>
+        ) : null}
         <div className="flex gap-3">
           <Link
             href={`/platform/hospitals/${state.created.hospitalId}`}
@@ -104,6 +109,10 @@ export default function NewHospitalForm() {
         <div className="space-y-1.5 sm:col-span-2">
           <Label htmlFor="address">Address (optional)</Label>
           <Input id="address" name="address" placeholder="Shahr-e-Naw, Kabul" />
+        </div>
+        <div className="space-y-1.5 sm:col-span-2">
+          <Label htmlFor="logo">Hospital Logo (optional, PNG/JPEG/WebP up to 2 MB)</Label>
+          <Input id="logo" name="logo" type="file" accept="image/png,image/jpeg,image/webp" />
         </div>
       </div>
 

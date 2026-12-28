@@ -6,6 +6,8 @@ import { useAutoRefresh } from "@/lib/hooks/use-auto-refresh";
 import {
   addAllergyAction,
   loadOpdVisitAction,
+  requestAdmissionAction,
+  saveAdmissionDischargeNoteAction,
   saveCheckupAction,
   submitLabOrderAction,
   submitPrescriptionAction,
@@ -37,6 +39,7 @@ export function OpdView({ initial }: { initial: OpdPageData }) {
 
   // Allergy input
   const [allergyText, setAllergyText] = useState("");
+  const [dischargeNote, setDischargeNote] = useState("");
 
   // Prescription builder state
   const [medSearch, setMedSearch] = useState("");
@@ -63,6 +66,7 @@ export function OpdView({ initial }: { initial: OpdPageData }) {
     startTransition(async () => {
       const detail = await loadOpdVisitAction(visitId);
       setSelectedVisit(detail);
+      setDischargeNote(detail?.admission?.dischargeNote ?? "");
       setRxDraft([]);
       setSelectedTestIds([]);
     });
@@ -190,9 +194,40 @@ export function OpdView({ initial }: { initial: OpdPageData }) {
                       </h2>
                       <p className="text-xs text-muted-foreground">
                         ID: {selectedVisit.mrn} · Age: {selectedVisit.ageYears} ·{" "}
-                        {selectedVisit.sex}
+                        {selectedVisit.sex} · {selectedVisit.visitType.toUpperCase()}
                       </p>
                     </div>
+                    {initial.hasIpd ? (
+                      selectedVisit.visitType === "ipd" ? (
+                        <span className="rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-900">
+                          Admission Requested
+                        </span>
+                      ) : (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          disabled={pending}
+                          onClick={() => {
+                            setMessage(null);
+                            startTransition(async () => {
+                              const res = await requestAdmissionAction(selectedVisit.visitId);
+                              if (!res.ok) {
+                                setMessage({ type: "err", text: res.error });
+                              } else {
+                                setMessage({
+                                  type: "ok",
+                                  text: "Admission requested. Ward staff can assign a bed.",
+                                });
+                                openVisit(selectedVisit.visitId);
+                              }
+                            });
+                          }}
+                        >
+                          Request Admission
+                        </Button>
+                      )
+                    ) : null}
                   </div>
 
                   <div className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm">
@@ -232,6 +267,44 @@ export function OpdView({ initial }: { initial: OpdPageData }) {
                   </div>
                 </CardContent>
               </Card>
+
+              {selectedVisit.admission ? (
+                <Card>
+                  <CardHeader>
+                    <CardTitle className="text-base">Inpatient Discharge Note</CardTitle>
+                  </CardHeader>
+                  <CardContent className="space-y-3">
+                    <Textarea
+                      value={dischargeNote}
+                      onChange={(e) => setDischargeNote(e.target.value)}
+                      rows={2}
+                      placeholder="Discharge diagnosis and instructions..."
+                    />
+                    <Button
+                      type="button"
+                      size="sm"
+                      disabled={pending}
+                      onClick={() => {
+                        setMessage(null);
+                        startTransition(async () => {
+                          const admissionId = selectedVisit.admission!.id;
+                          const res = await saveAdmissionDischargeNoteAction(
+                            admissionId,
+                            dischargeNote,
+                          );
+                          if (!res.ok) {
+                            setMessage({ type: "err", text: res.error });
+                          } else {
+                            setMessage({ type: "ok", text: "Discharge note saved." });
+                          }
+                        });
+                      }}
+                    >
+                      Save Discharge Note
+                    </Button>
+                  </CardContent>
+                </Card>
+              ) : null}
 
               {/* Checkup Form */}
               <Card>

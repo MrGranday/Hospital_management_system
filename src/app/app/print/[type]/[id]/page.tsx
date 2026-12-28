@@ -8,6 +8,7 @@ import {
   printInstruction,
   printLabel,
 } from "@/lib/i18n/print-labels";
+import { HOSPITAL_LOGO_BUCKET } from "@/lib/logo";
 import {
   isPrintLanguage,
   mapDoctorProfileSettings,
@@ -56,7 +57,7 @@ export default async function PrintTemplatePage({
   const [{ data: hospital }, { data: settings }] = await Promise.all([
     supabase
       .from("hospitals")
-      .select("name_en, name_local, address, phones, timezone")
+      .select("name_en, name_local, address, phones, timezone, logo_path")
       .eq("id", ctx.hospitalId)
       .single(),
     supabase
@@ -73,13 +74,22 @@ export default async function PrintTemplatePage({
   const hospitalLanguage: PrintLanguage = isPrintLanguage(settings?.print_language)
     ? settings.print_language
     : "en";
+  const logoUrl = hospital?.logo_path
+    ? supabase.storage.from(HOSPITAL_LOGO_BUCKET).getPublicUrl(hospital.logo_path).data.publicUrl
+    : null;
 
   const header = (
     <div className="border-b-2 border-black pb-3 mb-4 flex justify-between items-start gap-4">
-      <div>
-        <div className="text-lg font-bold">{hospital?.name_en ?? "Hospital"}</div>
-        <div className="text-xs">{hospital?.address}</div>
-        <div className="text-xs">{(hospital?.phones ?? []).join(" | ")}</div>
+      <div className="flex items-start gap-3">
+        {logoUrl ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={logoUrl} alt="" className="h-14 w-14 object-contain" />
+        ) : null}
+        <div>
+          <div className="text-lg font-bold">{hospital?.name_en ?? "Hospital"}</div>
+          <div className="text-xs">{hospital?.address}</div>
+          <div className="text-xs">{(hospital?.phones ?? []).join(" | ")}</div>
+        </div>
       </div>
       <div dir="rtl" className="text-right">
         <div className="text-lg font-bold">{hospital?.name_local || hospital?.name_en}</div>

@@ -7,6 +7,7 @@ import {
   cancelAppointmentAction,
   checkInAppointmentAction,
   createAppointmentAction,
+  rescheduleAppointmentAction,
   searchPatientsAction,
 } from "@/app/app/reception-actions";
 import { Button } from "@/components/ui/button";
@@ -43,6 +44,8 @@ export function AppointmentsView({
   const [appointmentDate, setAppointmentDate] = useState<string>(today);
   const [pending, startTransition] = useTransition();
   const [message, setMessage] = useState<{ type: "ok" | "err"; text: string } | null>(null);
+  const [movingId, setMovingId] = useState<string | null>(null);
+  const [moveDate, setMoveDate] = useState<string>(today);
 
   const activeDept = departments.find((d) => d.departmentId === selectedDeptId);
   const doctors = activeDept?.doctors ?? [];
@@ -279,6 +282,65 @@ export function AppointmentsView({
                     }
                   >
                     Check In
+                  </Button>
+                ) : null}
+
+                {movingId === a.id ? (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Input
+                      type="date"
+                      min={today}
+                      value={moveDate}
+                      onChange={(e) => setMoveDate(e.target.value)}
+                      className="h-8 w-40"
+                      aria-label={`New date for ${a.patient_name}`}
+                    />
+                    <Button
+                      type="button"
+                      size="sm"
+                      disabled={pending}
+                      onClick={() =>
+                        startTransition(async () => {
+                          setMessage(null);
+                          const res = await rescheduleAppointmentAction(a.id, moveDate);
+                          if (!res.ok) {
+                            setMessage({ type: "err", text: res.error });
+                          } else {
+                            setMessage({
+                              type: "ok",
+                              text: `Moved ${a.patient_name} to ${res.appointmentDate}, token #${res.tokenNumber}.`,
+                            });
+                            setMovingId(null);
+                            router.refresh();
+                          }
+                        })
+                      }
+                    >
+                      Save Move
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      disabled={pending}
+                      onClick={() => setMovingId(null)}
+                    >
+                      Cancel
+                    </Button>
+                  </div>
+                ) : a.status === "scheduled" || a.status === "present" ? (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    disabled={pending}
+                    onClick={() => {
+                      setMessage(null);
+                      setMovingId(a.id);
+                      setMoveDate(a.appointment_date >= today ? a.appointment_date : today);
+                    }}
+                  >
+                    Move
                   </Button>
                 ) : null}
 
