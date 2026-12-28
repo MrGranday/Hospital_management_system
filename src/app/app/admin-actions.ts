@@ -5,7 +5,12 @@ import { z } from "zod";
 
 import { usernameSchema } from "@/lib/auth/identifier";
 import { isHospitalRole } from "@/lib/auth/roles";
+import {
+  parseDoctorSettingsFormData,
+  settingsToDbRow,
+} from "@/lib/print/doctor-settings";
 import { requirePermission } from "@/server/auth/require-permission";
+import { saveOwnPrescriptionSettings } from "@/server/hospital/opd";
 import {
   createHospitalStaffUser,
   resetHospitalStaffPassword,
@@ -26,7 +31,7 @@ export async function updateHospitalSetupAction(formData: FormData): Promise<Act
     nameLocal: z.string().trim().max(120).default(""),
     address: z.string().trim().max(200).default(""),
     phones: z.string().trim().max(200).default(""),
-    calendar: z.enum(["jalali", "gregorian"]),
+    calendar: z.enum(["jalali", "gregorian", "hijri"]),
     printLanguage: z.enum(["en", "fa", "ps"]),
   });
 
@@ -103,8 +108,6 @@ export async function saveDoctorProfileAction(formData: FormData): Promise<Actio
     userId: z.string().uuid(),
     departmentId: z.string().uuid().nullable(),
     feeAfn: z.coerce.number().int().min(0).max(1_000_000),
-    prescriptionHeader: z.string().trim().max(500).default(""),
-    prescriptionFooter: z.string().trim().max(500).default(""),
   });
 
   const deptRaw = String(formData.get("departmentId") ?? "").trim();
@@ -112,12 +115,17 @@ export async function saveDoctorProfileAction(formData: FormData): Promise<Actio
     userId: formData.get("userId"),
     departmentId: deptRaw || null,
     feeAfn: formData.get("feeAfn"),
-    prescriptionHeader: formData.get("prescriptionHeader") ?? "",
-    prescriptionFooter: formData.get("prescriptionFooter") ?? "",
   });
 
   if (!parsed.success) {
     return { ok: false, error: parsed.error.issues[0]?.message ?? "Invalid doctor setup." };
+  }
+
+  let settings;
+  try {
+    settings = parseDoctorSettingsFormData(formData);
+  } catch {
+    return { ok: false, error: "Invalid doctor prescription settings." };
   }
 
   const supabase = await createSupabaseServerClient();
@@ -127,14 +135,27 @@ export async function saveDoctorProfileAction(formData: FormData): Promise<Actio
       user_id: parsed.data.userId,
       department_id: parsed.data.departmentId,
       consultation_fee_minor: parsed.data.feeAfn,
-      prescription_header: parsed.data.prescriptionHeader,
-      prescription_footer: parsed.data.prescriptionFooter,
+      ...settingsToDbRow(settings),
       created_by: ctx.userId,
     },
     { onConflict: "hospital_id,user_id" },
   );
 
   if (error) return { ok: false, error: error.message };
+  revalidatePath("/app/settings");
+  return { ok: true };
+}
+
+export async function saveOwnDoctorSettingsAction(formData: FormData): Promise<ActionResult> {
+  let settings;
+  try {
+    settings = parseDoctorSettingsFormData(formData);
+  } catch {
+    return { ok: false, error: "Invalid doctor prescription settings." };
+  }
+  const result = await saveOwnPrescriptionSettings(settings);
+  if (!result.ok) return result;
+  revalidatePath("/app/opd");
   revalidatePath("/app/settings");
   return { ok: true };
 }

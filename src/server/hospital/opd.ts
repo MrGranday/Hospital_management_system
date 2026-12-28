@@ -1,5 +1,12 @@
 import "server-only";
 
+import {
+  doctorPrescriptionSettingsSchema,
+  mapDoctorProfileSettings,
+  settingsToDbRow,
+  type DoctorPrescriptionSettings,
+} from "@/lib/print/doctor-settings";
+import { isValidIsoDate } from "@/lib/time/hospital-time";
 import { requirePermission } from "@/server/auth/require-permission";
 import { cancelUnpaidBill, createBillForModule } from "@/server/hospital/billing-service";
 import { createSupabaseAdminClient } from "@/server/supabase/admin";
@@ -35,6 +42,11 @@ export type OpdVisitDetail = {
     examination: string;
     diagnosis: string;
     plan: string;
+    bp: string;
+    pulse: string;
+    temperature: string;
+    weight: string;
+    follow_up_date: string | null;
   } | null;
   prescriptions: Array<{
     id: string;
@@ -82,11 +94,19 @@ export type OpdPageData = {
     category: string;
     price_minor: number;
   }>;
+  prescriptionSettings: DoctorPrescriptionSettings;
 };
 
 export async function getOpdPageData(): Promise<OpdPageData> {
   const ctx = await requirePermission("opd:read");
-  if (!ctx.hospitalId) return { queue: [], medicines: [], labTests: [] };
+  if (!ctx.hospitalId) {
+    return {
+      queue: [],
+      medicines: [],
+      labTests: [],
+      prescriptionSettings: mapDoctorProfileSettings(null),
+    };
+  }
 
   const supabase = await createSupabaseServerClient();
 
@@ -97,6 +117,7 @@ export async function getOpdPageData(): Promise<OpdPageData> {
     { data: invoices },
     { data: medicines },
     { data: labTests },
+    { data: doctorProfile },
   ] = await Promise.all([
     supabase
       .from("visits")
@@ -130,6 +151,14 @@ export async function getOpdPageData(): Promise<OpdPageData> {
       .eq("hospital_id", ctx.hospitalId)
       .order("category")
       .order("name"),
+    supabase
+      .from("doctor_profiles")
+      .select(
+        "prescription_header, prescription_footer, qualification_en, qualification_local, specialty_en, specialty_local, license_no, phone, print_paper_size, print_language, print_show_complaint, print_show_history, print_show_examination, print_show_diagnosis, print_show_tests, print_show_allergies",
+      )
+      .eq("hospital_id", ctx.hospitalId)
+      .eq("user_id", ctx.userId)
+      .maybeSingle(),
   ]);
 
   const patientMap = new Map((patients ?? []).map((p) => [p.id, p]));
@@ -163,6 +192,7 @@ export async function getOpdPageData(): Promise<OpdPageData> {
     queue,
     medicines: medicines ?? [],
     labTests: labTests ?? [],
+    prescriptionSettings: mapDoctorProfileSettings(doctorProfile),
   };
 }
 
@@ -204,7 +234,7 @@ export async function getOpdVisitDetail(visitId: string): Promise<OpdVisitDetail
       .order("created_at", { ascending: false }),
     supabase
       .from("checkups")
-      .select("complaint, history, examination, diagnosis, plan")
+      .select("complaint, history, examination, diagnosis, plan, bp, pulse, temperature, weight, follow_up_date")
       .eq("visit_id", visit.id)
       .eq("hospital_id", ctx.hospitalId)
       .maybeSingle(),
@@ -281,9 +311,17 @@ export async function saveCheckup(input: {
   examination: string;
   diagnosis: string;
   plan: string;
+  bp: string;
+  pulse: string;
+  temperature: string;
+  weight: string;
+  followUpDate: string;
 }): Promise<{ ok: true } | { ok: false; error: string }> {
   const ctx = await requirePermission("checkups:write");
   if (!ctx.hospitalId) return { ok: false, error: "Hospital context missing." };
+  if (input.followUpDate && !isValidIsoDate(input.followUpDate)) {
+    return { ok: false, error: "Invalid follow-up date." };
+  }
 
   const admin = createSupabaseAdminClient();
   const { error } = await admin.from("checkups").upsert(
@@ -296,6 +334,11 @@ export async function saveCheckup(input: {
       examination: input.examination,
       diagnosis: input.diagnosis,
       plan: input.plan,
+      bp: input.bp,
+      pulse: input.pulse,
+      temperature: input.temperature,
+      weight: input.weight,
+      follow_up_date: input.followUpDate || null,
       created_by: ctx.userId,
     },
     { onConflict: "hospital_id,visit_id" },
@@ -590,4 +633,28 @@ export async function createLabOrderWithBill(input: {
   }
 
   return { ok: true, labOrderId: order.id, billNo: bill.billNo };
+}
+
+export async function saveOwnPrescriptionSettings(
+  input: DoctorPrescriptionSettings,
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  const ctx = await requirePermission("doctor_profile:manage");
+  if (!ctx.hospitalId) return { ok: false, error: "Hospital context missing." };
+  const parsed = doctorPrescriptionSettingsSchema.safeParse(input);
+  if (!parsed.success) {
+    return { ok: false, error: parsed.error.issues[0]?.message ?? "Invalid settings." };
+  }
+
+  const admin = createSupabaseAdminClient();
+  const { error } = await admin.from("doctor_profiles").upsert(
+    {
+      hospital_id: ctx.hospitalId,
+      user_id: ctx.userId,
+      ...settingsToDbRow(parsed.data),
+      created_by: ctx.userId,
+    },
+    { onConflict: "hospital_id,user_id" },
+  );
+  if (error) return { ok: false, error: error.message };
+  return { ok: true };
 }

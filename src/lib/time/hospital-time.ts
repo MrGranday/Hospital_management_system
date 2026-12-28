@@ -1,5 +1,43 @@
 export const DEFAULT_HOSPITAL_TIMEZONE = "Asia/Kabul";
 
+export type CalendarSystem = "gregorian" | "jalali" | "hijri";
+
+export function isCalendarSystem(value: unknown): value is CalendarSystem {
+  return value === "gregorian" || value === "jalali" || value === "hijri";
+}
+
+function calendarLocale(calendar: CalendarSystem): string {
+  if (calendar === "jalali") return "en-u-ca-persian";
+  if (calendar === "hijri") return "en-u-ca-islamic-umalqura";
+  return "en-GB";
+}
+
+function formatCalendarDate(date: Date, calendar: CalendarSystem, timeZone: string): string {
+  if (calendar === "gregorian") {
+    return date.toLocaleDateString("en-GB", {
+      timeZone,
+      day: "2-digit",
+      month: "short",
+      year: "numeric",
+    });
+  }
+  const formatter = new Intl.DateTimeFormat(calendarLocale(calendar), {
+    timeZone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  });
+  let year = "";
+  let month = "";
+  let day = "";
+  for (const part of formatter.formatToParts(date)) {
+    if (part.type === "year") year = part.value;
+    else if (part.type === "month") month = part.value;
+    else if (part.type === "day") day = part.value;
+  }
+  return `${year}/${month}/${day}`;
+}
+
 type ZonedParts = {
   year: number;
   month: number;
@@ -100,25 +138,17 @@ export function dayRangeInTimeZone(
 export function formatIsoDateForDisplay(
   isoDate: string,
   timeZone = DEFAULT_HOSPITAL_TIMEZONE,
+  calendar: CalendarSystem = "gregorian",
 ): string {
   if (!isValidIsoDate(isoDate)) return isoDate;
   const [year, month, day] = parseIsoDate(isoDate);
-  return new Date(Date.UTC(year, month - 1, day)).toLocaleDateString("en-GB", {
-    timeZone: "UTC",
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-  });
+  return formatCalendarDate(new Date(Date.UTC(year, month - 1, day)), calendar, "UTC");
 }
 
 export function formatTimestampForDisplay(
   timestamp: string | Date,
   timeZone = DEFAULT_HOSPITAL_TIMEZONE,
+  calendar: CalendarSystem = "gregorian",
 ): string {
-  return new Date(timestamp).toLocaleDateString("en-GB", {
-    timeZone,
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-  });
+  return formatCalendarDate(new Date(timestamp), calendar, timeZone);
 }

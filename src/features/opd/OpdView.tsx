@@ -15,6 +15,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { PrescriptionSettingsCard } from "@/features/opd/PrescriptionSettingsCard";
 import type { OpdPageData, OpdVisitDetail } from "@/server/hospital/opd";
 
 type RxDraftItem = {
@@ -109,6 +110,8 @@ export function OpdView({ initial }: { initial: OpdPageData }) {
           </Button>
         </div>
       </div>
+
+      <PrescriptionSettingsCard initial={initial.prescriptionSettings} />
 
       {message ? (
         <div
@@ -261,14 +264,59 @@ export function OpdView({ initial }: { initial: OpdPageData }) {
                         />
                       </div>
                       <div className="space-y-1">
-                        <Label htmlFor="examination">Vitals / Exam (BP, Pulse, Temp, Wt)</Label>
+                        <Label htmlFor="history">History</Label>
                         <Input
-                          id="examination"
-                          name="examination"
-                          defaultValue={selectedVisit.checkup?.examination ?? ""}
-                          placeholder="BP 120/80, Pulse 78, Temp 37C, 68kg"
+                          id="history"
+                          name="history"
+                          defaultValue={selectedVisit.checkup?.history ?? ""}
                         />
                       </div>
+                    </div>
+                    <div className="grid gap-3 sm:grid-cols-4">
+                      <div className="space-y-1">
+                        <Label htmlFor="bp">BP</Label>
+                        <Input
+                          id="bp"
+                          name="bp"
+                          defaultValue={selectedVisit.checkup?.bp ?? ""}
+                          placeholder="120/80"
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <Label htmlFor="pulse">Pulse</Label>
+                        <Input
+                          id="pulse"
+                          name="pulse"
+                          defaultValue={selectedVisit.checkup?.pulse ?? ""}
+                          placeholder="78"
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <Label htmlFor="temperature">Temperature</Label>
+                        <Input
+                          id="temperature"
+                          name="temperature"
+                          defaultValue={selectedVisit.checkup?.temperature ?? ""}
+                          placeholder="37 C"
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <Label htmlFor="weight">Weight</Label>
+                        <Input
+                          id="weight"
+                          name="weight"
+                          defaultValue={selectedVisit.checkup?.weight ?? ""}
+                          placeholder="68 kg"
+                        />
+                      </div>
+                    </div>
+                    <div className="space-y-1">
+                      <Label htmlFor="examination">Examination</Label>
+                      <Input
+                        id="examination"
+                        name="examination"
+                        defaultValue={selectedVisit.checkup?.examination ?? ""}
+                      />
                     </div>
                     <div className="space-y-1">
                       <Label htmlFor="diagnosis">Diagnosis</Label>
@@ -278,14 +326,25 @@ export function OpdView({ initial }: { initial: OpdPageData }) {
                         defaultValue={selectedVisit.checkup?.diagnosis ?? ""}
                       />
                     </div>
-                    <div className="space-y-1">
-                      <Label htmlFor="plan">Advice / Follow-up</Label>
-                      <Textarea
-                        id="plan"
-                        name="plan"
-                        rows={2}
-                        defaultValue={selectedVisit.checkup?.plan ?? ""}
-                      />
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <div className="space-y-1">
+                        <Label htmlFor="plan">Advice / Plan</Label>
+                        <Textarea
+                          id="plan"
+                          name="plan"
+                          rows={2}
+                          defaultValue={selectedVisit.checkup?.plan ?? ""}
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <Label htmlFor="followUpDate">Follow-up Date</Label>
+                        <Input
+                          id="followUpDate"
+                          name="followUpDate"
+                          type="date"
+                          defaultValue={selectedVisit.checkup?.follow_up_date ?? ""}
+                        />
+                      </div>
                     </div>
                     <Button type="submit" disabled={pending}>
                       Save Checkup

@@ -10,6 +10,8 @@ import {
   saveServiceAction,
   updateHospitalSetupAction,
 } from "@/app/app/admin-actions";
+import type { PrintLanguage, PrintPaperSize } from "@/lib/print/doctor-settings";
+import type { CalendarSystem } from "@/lib/time/hospital-time";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -19,8 +21,8 @@ import type { AdminSetupData } from "@/server/hospital/admin-setup";
 export function AdminSetupView({ initial }: { initial: AdminSetupData }) {
   const [pending, startTransition] = useTransition();
   const [message, setMessage] = useState<{ type: "ok" | "err"; text: string } | null>(null);
-  const [calendar, setCalendar] = useState<"jalali" | "gregorian">(initial.hospital.calendar);
-  const [printLanguage, setPrintLanguage] = useState<"en" | "fa" | "ps">(
+  const [calendar, setCalendar] = useState<CalendarSystem>(initial.hospital.calendar);
+  const [printLanguage, setPrintLanguage] = useState<PrintLanguage>(
     initial.hospital.printLanguage,
   );
   const [selectedWardId, setSelectedWardId] = useState<string>(initial.wards[0]?.id ?? "");
@@ -112,6 +114,7 @@ export function AdminSetupView({ initial }: { initial: AdminSetupData }) {
                   {(
                     [
                       ["jalali", "Solar Hijri (Jalali)"],
+                      ["hijri", "Lunar Hijri"],
                       ["gregorian", "Gregorian"],
                     ] as const
                   ).map(([val, label]) => (
@@ -360,11 +363,15 @@ function DoctorSetupRow({
   onSave: (fd: FormData) => void;
 }) {
   const [deptId, setDeptId] = useState<string>(doc.department_id ?? "");
+  const [paperSize, setPaperSize] = useState<PrintPaperSize>(doc.settings.printPaperSize);
+  const [printLanguage, setPrintLanguage] = useState<PrintLanguage>(doc.settings.printLanguage);
 
   return (
     <form action={onSave} className="rounded-md border border-border p-4 space-y-3">
       <input type="hidden" name="userId" value={doc.user_id} />
       <input type="hidden" name="departmentId" value={deptId} />
+      <input type="hidden" name="printPaperSize" value={paperSize} />
+      <input type="hidden" name="printLanguage" value={printLanguage} />
 
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
@@ -401,6 +408,139 @@ function DoctorSetupRow({
               {d.name}
             </Button>
           ))}
+        </div>
+      </div>
+
+      <div className="grid gap-3 sm:grid-cols-2">
+        <div className="space-y-1">
+          <Label className="text-xs">Qualification (Local)</Label>
+          <Input name="qualificationLocal" defaultValue={doc.settings.qualificationLocal} />
+        </div>
+        <div className="space-y-1">
+          <Label className="text-xs">Qualification (English)</Label>
+          <Input name="qualificationEn" defaultValue={doc.settings.qualificationEn} />
+        </div>
+        <div className="space-y-1">
+          <Label className="text-xs">Specialty (Local)</Label>
+          <Input name="specialtyLocal" defaultValue={doc.settings.specialtyLocal} />
+        </div>
+        <div className="space-y-1">
+          <Label className="text-xs">Specialty (English)</Label>
+          <Input name="specialtyEn" defaultValue={doc.settings.specialtyEn} />
+        </div>
+        <div className="space-y-1">
+          <Label className="text-xs">License No</Label>
+          <Input name="licenseNo" defaultValue={doc.settings.licenseNo} />
+        </div>
+        <div className="space-y-1">
+          <Label className="text-xs">Phone</Label>
+          <Input name="phone" defaultValue={doc.settings.phone} />
+        </div>
+      </div>
+
+      <div className="grid gap-3 sm:grid-cols-2">
+        <div className="space-y-1">
+          <Label className="text-xs">Prescription Header</Label>
+          <Input name="prescriptionHeader" defaultValue={doc.settings.prescriptionHeader} />
+        </div>
+        <div className="space-y-1">
+          <Label className="text-xs">Prescription Footer</Label>
+          <Input name="prescriptionFooter" defaultValue={doc.settings.prescriptionFooter} />
+        </div>
+      </div>
+
+      <div className="grid gap-3 sm:grid-cols-2">
+        <div className="space-y-1">
+          <Label className="text-xs">Paper Size</Label>
+          <div className="flex gap-1.5">
+            {(["A4", "A5"] as const).map((size) => (
+              <Button
+                key={size}
+                type="button"
+                size="sm"
+                variant={paperSize === size ? "default" : "outline"}
+                onClick={() => setPaperSize(size)}
+              >
+                {size}
+              </Button>
+            ))}
+          </div>
+        </div>
+        <div className="space-y-1">
+          <Label className="text-xs">Print Language</Label>
+          <div className="flex gap-1.5">
+            {(
+              [
+                ["en", "English"],
+                ["fa", "Dari"],
+                ["ps", "Pashto"],
+              ] as const
+            ).map(([value, label]) => (
+              <Button
+                key={value}
+                type="button"
+                size="sm"
+                variant={printLanguage === value ? "default" : "outline"}
+                onClick={() => setPrintLanguage(value)}
+              >
+                {label}
+              </Button>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      <div className="space-y-1">
+        <Label className="text-xs">Show on Prescription</Label>
+        <div className="grid gap-2 sm:grid-cols-3">
+          <label className="flex items-center gap-2 text-xs">
+            <input
+              type="checkbox"
+              name="printShowComplaint"
+              defaultChecked={doc.settings.printShowComplaint}
+            />
+            Complaint
+          </label>
+          <label className="flex items-center gap-2 text-xs">
+            <input
+              type="checkbox"
+              name="printShowHistory"
+              defaultChecked={doc.settings.printShowHistory}
+            />
+            History
+          </label>
+          <label className="flex items-center gap-2 text-xs">
+            <input
+              type="checkbox"
+              name="printShowExamination"
+              defaultChecked={doc.settings.printShowExamination}
+            />
+            Examination / Vitals
+          </label>
+          <label className="flex items-center gap-2 text-xs">
+            <input
+              type="checkbox"
+              name="printShowDiagnosis"
+              defaultChecked={doc.settings.printShowDiagnosis}
+            />
+            Diagnosis
+          </label>
+          <label className="flex items-center gap-2 text-xs">
+            <input
+              type="checkbox"
+              name="printShowTests"
+              defaultChecked={doc.settings.printShowTests}
+            />
+            Tests Advised
+          </label>
+          <label className="flex items-center gap-2 text-xs">
+            <input
+              type="checkbox"
+              name="printShowAllergies"
+              defaultChecked={doc.settings.printShowAllergies}
+            />
+            Allergies
+          </label>
         </div>
       </div>
     </form>

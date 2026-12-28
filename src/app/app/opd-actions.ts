@@ -23,6 +23,15 @@ export async function saveCheckupAction(formData: FormData) {
     examination: z.string().trim().max(1000).default(""),
     diagnosis: z.string().trim().max(1000).default(""),
     plan: z.string().trim().max(1000).default(""),
+    bp: z.string().trim().max(40).default(""),
+    pulse: z.string().trim().max(40).default(""),
+    temperature: z.string().trim().max(40).default(""),
+    weight: z.string().trim().max(40).default(""),
+    followUpDate: z
+      .string()
+      .trim()
+      .regex(/^\d{4}-\d{2}-\d{2}$|^$/, "Invalid follow-up date.")
+      .default(""),
   });
   const parsed = schema.safeParse({
     visitId: formData.get("visitId"),
@@ -31,6 +40,11 @@ export async function saveCheckupAction(formData: FormData) {
     examination: formData.get("examination") ?? "",
     diagnosis: formData.get("diagnosis") ?? "",
     plan: formData.get("plan") ?? "",
+    bp: formData.get("bp") ?? "",
+    pulse: formData.get("pulse") ?? "",
+    temperature: formData.get("temperature") ?? "",
+    weight: formData.get("weight") ?? "",
+    followUpDate: formData.get("followUpDate") ?? "",
   });
   if (!parsed.success) return { ok: false as const, error: "Invalid checkup data." };
 

@@ -4,6 +4,11 @@ import { randomBytes } from "node:crypto";
 
 import { toLoginIdentifier } from "@/lib/auth/identifier";
 import { isHospitalRole } from "@/lib/auth/roles";
+import {
+  mapDoctorProfileSettings,
+  type DoctorPrescriptionSettings,
+} from "@/lib/print/doctor-settings";
+import type { CalendarSystem } from "@/lib/time/hospital-time";
 import { requirePermission } from "@/server/auth/require-permission";
 import { createSupabaseAdminClient } from "@/server/supabase/admin";
 import { createSupabaseServerClient } from "@/server/supabase/server";
@@ -17,7 +22,7 @@ export type AdminSetupData = {
     address: string;
     phones: string[];
     hasIpd: boolean;
-    calendar: "jalali" | "gregorian";
+    calendar: CalendarSystem;
     printLanguage: "en" | "fa" | "ps";
   };
   departments: Array<{ id: string; name: string }>;
@@ -27,8 +32,7 @@ export type AdminSetupData = {
     username: string;
     department_id: string | null;
     consultation_fee_minor: number;
-    prescription_header: string;
-    prescription_footer: string;
+    settings: DoctorPrescriptionSettings;
   }>;
   services: Array<{ id: string; name: string; price_minor: number }>;
   expenseCategories: Array<{ id: string; name: string }>;
@@ -81,7 +85,9 @@ export async function getAdminSetupData(): Promise<AdminSetupData> {
       .order("full_name"),
     supabase
       .from("doctor_profiles")
-      .select("user_id, department_id, consultation_fee_minor, prescription_header, prescription_footer")
+      .select(
+        "user_id, department_id, consultation_fee_minor, prescription_header, prescription_footer, qualification_en, qualification_local, specialty_en, specialty_local, license_no, phone, print_paper_size, print_language, print_show_complaint, print_show_history, print_show_examination, print_show_diagnosis, print_show_tests, print_show_allergies",
+      )
       .eq("hospital_id", hospitalId),
     supabase
       .from("services")
@@ -117,8 +123,7 @@ export async function getAdminSetupData(): Promise<AdminSetupData> {
       username: u.username,
       department_id: dp?.department_id ?? null,
       consultation_fee_minor: dp?.consultation_fee_minor ?? 0,
-      prescription_header: dp?.prescription_header ?? "",
-      prescription_footer: dp?.prescription_footer ?? "",
+      settings: mapDoctorProfileSettings(dp),
     };
   });
 
@@ -146,7 +151,10 @@ export async function getAdminSetupData(): Promise<AdminSetupData> {
       address: hospital?.address ?? "",
       phones: hospital?.phones ?? [],
       hasIpd: hospital?.has_ipd ?? false,
-      calendar: settings?.calendar === "gregorian" ? "gregorian" : "jalali",
+      calendar:
+        settings?.calendar === "gregorian" || settings?.calendar === "hijri"
+          ? settings.calendar
+          : "jalali",
       printLanguage:
         settings?.print_language === "fa" || settings?.print_language === "ps"
           ? settings.print_language

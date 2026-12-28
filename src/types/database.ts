@@ -195,14 +195,14 @@ isOneToOne: false
                   ]
                 },"checkups": {
                   Row: {
-                    "complaint": string,"created_at": string,"created_by": string | null,"diagnosis": string,"doctor_id": string,"examination": string,"history": string,"hospital_id": string,"id": string,"plan": string,"updated_at": string,"visit_id": string
+                    "bp": string,"complaint": string,"created_at": string,"created_by": string | null,"diagnosis": string,"doctor_id": string,"examination": string,"follow_up_date": string | null,"history": string,"hospital_id": string,"id": string,"plan": string,"pulse": string,"temperature": string,"updated_at": string,"visit_id": string,"weight": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "complaint"?: string,"created_at"?: string,"created_by"?: string | null,"diagnosis"?: string,"doctor_id": string,"examination"?: string,"history"?: string,"hospital_id": string,"id"?: string,"plan"?: string,"updated_at"?: string,"visit_id": string
+                    "bp"?: string,"complaint"?: string,"created_at"?: string,"created_by"?: string | null,"diagnosis"?: string,"doctor_id": string,"examination"?: string,"follow_up_date"?: string | null,"history"?: string,"hospital_id": string,"id"?: string,"plan"?: string,"pulse"?: string,"temperature"?: string,"updated_at"?: string,"visit_id": string,"weight"?: string
                   }
                   Update: {
-                    "complaint"?: string,"created_at"?: string,"created_by"?: string | null,"diagnosis"?: string,"doctor_id"?: string,"examination"?: string,"history"?: string,"hospital_id"?: string,"id"?: string,"plan"?: string,"updated_at"?: string,"visit_id"?: string
+                    "bp"?: string,"complaint"?: string,"created_at"?: string,"created_by"?: string | null,"diagnosis"?: string,"doctor_id"?: string,"examination"?: string,"follow_up_date"?: string | null,"history"?: string,"hospital_id"?: string,"id"?: string,"plan"?: string,"pulse"?: string,"temperature"?: string,"updated_at"?: string,"visit_id"?: string,"weight"?: string
                   }
                   Relationships: [
                     {
@@ -285,14 +285,14 @@ isOneToOne: false
                   ]
                 },"doctor_profiles": {
                   Row: {
-                    "consultation_fee_minor": number,"created_at": string,"created_by": string | null,"department_id": string | null,"hospital_id": string,"id": string,"prescription_footer": string,"prescription_header": string,"updated_at": string,"user_id": string
+                    "consultation_fee_minor": number,"created_at": string,"created_by": string | null,"department_id": string | null,"hospital_id": string,"id": string,"license_no": string,"phone": string,"prescription_footer": string,"prescription_header": string,"print_language": string,"print_paper_size": string,"print_show_allergies": boolean,"print_show_complaint": boolean,"print_show_diagnosis": boolean,"print_show_examination": boolean,"print_show_history": boolean,"print_show_tests": boolean,"qualification_en": string,"qualification_local": string,"specialty_en": string,"specialty_local": string,"updated_at": string,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "consultation_fee_minor"?: number,"created_at"?: string,"created_by"?: string | null,"department_id"?: string | null,"hospital_id": string,"id"?: string,"prescription_footer"?: string,"prescription_header"?: string,"updated_at"?: string,"user_id": string
+                    "consultation_fee_minor"?: number,"created_at"?: string,"created_by"?: string | null,"department_id"?: string | null,"hospital_id": string,"id"?: string,"license_no"?: string,"phone"?: string,"prescription_footer"?: string,"prescription_header"?: string,"print_language"?: string,"print_paper_size"?: string,"print_show_allergies"?: boolean,"print_show_complaint"?: boolean,"print_show_diagnosis"?: boolean,"print_show_examination"?: boolean,"print_show_history"?: boolean,"print_show_tests"?: boolean,"qualification_en"?: string,"qualification_local"?: string,"specialty_en"?: string,"specialty_local"?: string,"updated_at"?: string,"user_id": string
                   }
                   Update: {
-                    "consultation_fee_minor"?: number,"created_at"?: string,"created_by"?: string | null,"department_id"?: string | null,"hospital_id"?: string,"id"?: string,"prescription_footer"?: string,"prescription_header"?: string,"updated_at"?: string,"user_id"?: string
+                    "consultation_fee_minor"?: number,"created_at"?: string,"created_by"?: string | null,"department_id"?: string | null,"hospital_id"?: string,"id"?: string,"license_no"?: string,"phone"?: string,"prescription_footer"?: string,"prescription_header"?: string,"print_language"?: string,"print_paper_size"?: string,"print_show_allergies"?: boolean,"print_show_complaint"?: boolean,"print_show_diagnosis"?: boolean,"print_show_examination"?: boolean,"print_show_history"?: boolean,"print_show_tests"?: boolean,"qualification_en"?: string,"qualification_local"?: string,"specialty_en"?: string,"specialty_local"?: string,"updated_at"?: string,"user_id"?: string
                   }
                   Relationships: [
                     {

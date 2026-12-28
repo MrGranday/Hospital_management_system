@@ -4,6 +4,7 @@ import {
   dayRangeInTimeZone,
   formatIsoDateForDisplay,
   formatTimestampForDisplay,
+  isCalendarSystem,
   isValidIsoDate,
   todayInTimeZone,
 } from "@/lib/time/hospital-time";
@@ -43,5 +44,20 @@ describe("hospital time helpers", () => {
     expect(formatTimestampForDisplay("2026-12-27T20:00:00.000Z", "Asia/Kabul")).toBe(
       "28 Dec 2026",
     );
+  });
+
+  it("converts display dates to Solar and Lunar Hijri calendars", () => {
+    expect(formatIsoDateForDisplay("2026-12-28", "Asia/Kabul", "jalali")).toBe("1405/10/07");
+    expect(formatIsoDateForDisplay("2026-12-28", "Asia/Kabul", "hijri")).toBe("1448/07/19");
+    expect(formatTimestampForDisplay("2026-12-27T20:00:00.000Z", "Asia/Kabul", "jalali")).toBe(
+      "1405/10/07",
+    );
+  });
+
+  it("recognizes supported calendar settings only", () => {
+    expect(isCalendarSystem("hijri")).toBe(true);
+    expect(isCalendarSystem("jalali")).toBe(true);
+    expect(isCalendarSystem("gregorian")).toBe(true);
+    expect(isCalendarSystem("unknown")).toBe(false);
   });
 });
