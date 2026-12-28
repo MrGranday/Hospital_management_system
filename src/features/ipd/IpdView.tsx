@@ -8,6 +8,7 @@ import {
   addWardNoteAction,
   admitPatientAction,
   dischargeBedAction,
+  transferBedAction,
 } from "@/app/app/ipd-actions";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -23,11 +24,15 @@ export function IpdView({ initial }: { initial: IpdPageData }) {
   const [pending, startTransition] = useTransition();
   const [message, setMessage] = useState<{ type: "ok" | "err"; text: string } | null>(null);
   const [noteInputs, setNoteInputs] = useState<Record<string, string>>({});
+  const [transferAdmissionId, setTransferAdmissionId] = useState<string | null>(null);
   const effectiveVisitId = initial.openVisitsForAdmission.some(
     (v) => v.visitId === selectedVisitId,
   )
     ? selectedVisitId
     : (initial.openVisitsForAdmission[0]?.visitId ?? "");
+  const transferAdmission = initial.wards
+    .flatMap((w) => w.beds)
+    .find((b) => b.admission?.id === transferAdmissionId)?.admission;
 
   return (
     <div className="space-y-6">
@@ -104,25 +109,54 @@ export function IpdView({ initial }: { initial: IpdPageData }) {
                 </div>
 
                 {bed.status === "free" ? (
-                  <Button
-                    type="button"
-                    size="sm"
-                    className="w-full"
-                    disabled={pending || !effectiveVisitId}
-                    onClick={() => {
-                      setMessage(null);
-                      startTransition(async () => {
-                        const res = await admitPatientAction(effectiveVisitId, bed.id);
-                        if (!res.ok) setMessage({ type: "err", text: res.error });
-                        else {
-                          setMessage({ type: "ok", text: `Admitted to ${bed.bed_number}.` });
-                          router.refresh();
-                        }
-                      });
-                    }}
-                  >
-                    Admit Selected Patient
-                  </Button>
+                  <div className="space-y-2">
+                    {transferAdmissionId && transferAdmission ? (
+                      <Button
+                        type="button"
+                        size="sm"
+                        className="w-full"
+                        disabled={pending}
+                        onClick={() => {
+                          setMessage(null);
+                          startTransition(async () => {
+                            const res = await transferBedAction(transferAdmissionId, bed.id);
+                            if (!res.ok) {
+                              setMessage({ type: "err", text: res.error });
+                            } else {
+                              setMessage({
+                                type: "ok",
+                                text: `${transferAdmission.patientName} transferred to ${bed.bed_number}.`,
+                              });
+                              setTransferAdmissionId(null);
+                              router.refresh();
+                            }
+                          });
+                        }}
+                      >
+                        Transfer {transferAdmission.patientName} Here
+                      </Button>
+                    ) : null}
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant={transferAdmissionId ? "outline" : "default"}
+                      className="w-full"
+                      disabled={pending || !effectiveVisitId}
+                      onClick={() => {
+                        setMessage(null);
+                        startTransition(async () => {
+                          const res = await admitPatientAction(effectiveVisitId, bed.id);
+                          if (!res.ok) setMessage({ type: "err", text: res.error });
+                          else {
+                            setMessage({ type: "ok", text: `Admitted to ${bed.bed_number}.` });
+                            router.refresh();
+                          }
+                        });
+                      }}
+                    >
+                      Admit Selected Patient
+                    </Button>
+                  </div>
                 ) : bed.admission ? (
                   <div className="space-y-2 border-t border-border pt-2 text-xs">
                     <div className="font-semibold">
@@ -131,6 +165,24 @@ export function IpdView({ initial }: { initial: IpdPageData }) {
                     <div className="text-muted-foreground">
                       Admitted: {new Date(bed.admission.admittedAt).toLocaleDateString()}
                     </div>
+
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant={transferAdmissionId === bed.admission.id ? "secondary" : "outline"}
+                      className="w-full"
+                      disabled={pending}
+                      onClick={() => {
+                        setMessage(null);
+                        setTransferAdmissionId((current) =>
+                          current === bed.admission!.id ? null : bed.admission!.id,
+                        );
+                      }}
+                    >
+                      {transferAdmissionId === bed.admission.id
+                        ? "Cancel Transfer"
+                        : "Transfer Bed"}
+                    </Button>
 
                     {bed.admission.notes.slice(0, 3).map((n) => (
                       <div key={n.id} className="rounded bg-white/80 p-1.5 border border-border">

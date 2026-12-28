@@ -1013,14 +1013,32 @@ isOneToOne: false
             [_ in never]: never
           }
           Functions: {
-            "current_user_access":
+            "admit_patient_to_bed":
+{ Args: { "p_actor_user_id": string; "p_bed_id": string; "p_hospital_id": string; "p_visit_id": string }; Returns: Json
+                           },
+"collect_invoice_payment":
+{ Args: { "p_actor_user_id": string; "p_amount_minor": number; "p_hospital_id": string; "p_invoice_id": string }; Returns: Json
+                           },
+"current_user_access":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
 "custom_access_token_hook":
 { Args: { "event": Json }; Returns: Json
                            },
+"dispense_prescription_stock":
+{ Args: { "p_actor_user_id": string; "p_hospital_id": string; "p_prescription_id": string; "p_today": string }; Returns: Json
+                           },
+"handover_walk_in_sale":
+{ Args: { "p_actor_user_id": string; "p_hospital_id": string; "p_sale_id": string; "p_today": string }; Returns: Json
+                           },
 "preload_hospital":
 { Args: { "p_code": string }; Returns: Json
+                           },
+"release_admission_bed":
+{ Args: { "p_actor_user_id": string; "p_admission_id": string; "p_discharge_note": string; "p_hospital_id": string }; Returns: Json
+                           },
+"transfer_admission_bed":
+{ Args: { "p_actor_user_id": string; "p_admission_id": string; "p_hospital_id": string; "p_new_bed_id": string }; Returns: Json
                            }
           }
           Enums: {

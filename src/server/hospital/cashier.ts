@@ -329,61 +329,16 @@ export async function collectPayment(input: {
   if (input.amountMinor <= 0) return { ok: false, error: "Amount must be greater than zero." };
 
   const admin = createSupabaseAdminClient();
-  const { data: inv } = await admin
-    .from("invoices")
-    .select("id, total_minor, discount_minor, paid_minor, status")
-    .eq("id", input.invoiceId)
-    .eq("hospital_id", ctx.hospitalId)
-    .maybeSingle();
-
-  if (!inv) return { ok: false, error: "Bill not found." };
-  if (inv.status === "cancelled") return { ok: false, error: "Bill is cancelled." };
-
-  const balance = inv.total_minor - inv.discount_minor - inv.paid_minor;
-  if (balance <= 0) return { ok: false, error: "Bill is already paid in full." };
-  if (input.amountMinor > balance) {
-    return { ok: false, error: `Amount exceeds remaining balance (${balance} AFN).` };
-  }
-
-  const newPaid = inv.paid_minor + input.amountMinor;
-  const newStatus = calculateInvoiceStatus(inv.total_minor, inv.discount_minor, newPaid);
-
-  const { data: updated, error: updErr } = await admin
-    .from("invoices")
-    .update({ paid_minor: newPaid, status: newStatus })
-    .eq("id", inv.id)
-    .eq("hospital_id", ctx.hospitalId)
-    .eq("paid_minor", inv.paid_minor)
-    .eq("discount_minor", inv.discount_minor)
-    .eq("status", inv.status)
-    .select("id")
-    .maybeSingle();
-
-  if (updErr) return { ok: false, error: updErr.message };
-  if (!updated) {
-    return { ok: false, error: "Bill changed while collecting payment. Refresh and try again." };
-  }
-
-  const { error: payErr } = await admin.from("payments").insert({
-    hospital_id: ctx.hospitalId,
-    invoice_id: inv.id,
-    amount_minor: input.amountMinor,
-    cashier_id: ctx.userId,
-    created_by: ctx.userId,
+  const { data, error } = await admin.rpc("collect_invoice_payment", {
+    p_hospital_id: ctx.hospitalId,
+    p_invoice_id: input.invoiceId,
+    p_actor_user_id: ctx.userId,
+    p_amount_minor: input.amountMinor,
   });
 
-  if (payErr) {
-    await admin
-      .from("invoices")
-      .update({ paid_minor: inv.paid_minor, status: inv.status })
-      .eq("id", inv.id)
-      .eq("hospital_id", ctx.hospitalId)
-      .eq("paid_minor", newPaid)
-      .eq("status", newStatus);
-    return { ok: false, error: payErr.message };
-  }
-
-  return { ok: true, newStatus };
+  if (error) return { ok: false, error: error.message };
+  const payload = data as { new_status?: string } | null;
+  return { ok: true, newStatus: payload?.new_status ?? "partial" };
 }
 
 export async function applyAdminDiscount(input: {

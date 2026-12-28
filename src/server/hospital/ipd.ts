@@ -141,64 +141,35 @@ export async function admitPatientToBed(input: {
   }
 
   const admin = createSupabaseAdminClient();
-  const [{ data: visit }, { data: activeAdmission }] = await Promise.all([
-    admin
-      .from("visits")
-      .select("id, status")
-      .eq("id", input.visitId)
-      .eq("hospital_id", ctx.hospitalId)
-      .maybeSingle(),
-    admin
-      .from("admissions")
-      .select("id")
-      .eq("hospital_id", ctx.hospitalId)
-      .eq("visit_id", input.visitId)
-      .is("discharged_at", null)
-      .maybeSingle(),
-  ]);
-
-  if (!visit || visit.status !== "open") {
-    return { ok: false, error: "Only open visits from this hospital can be admitted." };
-  }
-  if (activeAdmission) {
-    return { ok: false, error: "Patient already has an active admission." };
-  }
-
-  const { data: claimedBed, error: bedErr } = await admin
-    .from("beds")
-    .update({ status: "occupied" })
-    .eq("id", input.bedId)
-    .eq("hospital_id", ctx.hospitalId)
-    .eq("status", "free")
-    .select("id")
-    .maybeSingle();
-
-  if (bedErr || !claimedBed) {
-    return { ok: false, error: "Bed is already occupied or unavailable." };
-  }
-
-  const { error: admErr } = await admin.from("admissions").insert({
-    hospital_id: ctx.hospitalId,
-    visit_id: input.visitId,
-    bed_id: input.bedId,
-    created_by: ctx.userId,
+  const { error } = await admin.rpc("admit_patient_to_bed", {
+    p_hospital_id: ctx.hospitalId,
+    p_visit_id: input.visitId,
+    p_bed_id: input.bedId,
+    p_actor_user_id: ctx.userId,
   });
 
-  if (admErr) {
-    await admin
-      .from("beds")
-      .update({ status: "free" })
-      .eq("id", input.bedId)
-      .eq("hospital_id", ctx.hospitalId);
-    return { ok: false, error: admErr.message };
+  if (error) return { ok: false, error: error.message };
+  return { ok: true };
+}
+
+export async function transferAdmissionBed(input: {
+  admissionId: string;
+  newBedId: string;
+}): Promise<{ ok: true } | { ok: false; error: string }> {
+  const ctx = await requirePermission("admissions:transfer");
+  if (!ctx.hospitalId || !ctx.hasIpd) {
+    return { ok: false, error: "IPD is not enabled for this facility." };
   }
 
-  await admin
-    .from("visits")
-    .update({ type: "ipd" })
-    .eq("id", input.visitId)
-    .eq("hospital_id", ctx.hospitalId);
+  const admin = createSupabaseAdminClient();
+  const { error } = await admin.rpc("transfer_admission_bed", {
+    p_hospital_id: ctx.hospitalId,
+    p_admission_id: input.admissionId,
+    p_new_bed_id: input.newBedId,
+    p_actor_user_id: ctx.userId,
+  });
 
+  if (error) return { ok: false, error: error.message };
   return { ok: true };
 }
 
@@ -321,30 +292,13 @@ export async function dischargeAndReleaseBed(input: {
     };
   }
 
-  const { error: dischargeErr } = await admin
-    .from("admissions")
-    .update({
-      discharged_at: new Date().toISOString(),
-      discharge_note: input.dischargeNote.trim(),
-    })
-    .eq("id", adm.id)
-    .eq("hospital_id", ctx.hospitalId)
-    .is("discharged_at", null);
-  if (dischargeErr) return { ok: false, error: dischargeErr.message };
-
-  const { error: bedReleaseErr } = await admin
-    .from("beds")
-    .update({ status: "free" })
-    .eq("id", adm.bed_id)
-    .eq("hospital_id", ctx.hospitalId);
-  if (bedReleaseErr) {
-    await admin
-      .from("admissions")
-      .update({ discharged_at: null, discharge_note: adm.discharge_note })
-      .eq("id", adm.id)
-      .eq("hospital_id", ctx.hospitalId);
-    return { ok: false, error: bedReleaseErr.message };
-  }
+  const { error: releaseErr } = await admin.rpc("release_admission_bed", {
+    p_hospital_id: ctx.hospitalId,
+    p_admission_id: adm.id,
+    p_discharge_note: input.dischargeNote.trim(),
+    p_actor_user_id: ctx.userId,
+  });
+  if (releaseErr) return { ok: false, error: releaseErr.message };
 
   return { ok: true, billNo: createdBillNo };
 }
