@@ -6,6 +6,7 @@ import { useState, useTransition } from "react";
 import { useAutoRefresh } from "@/lib/hooks/use-auto-refresh";
 import {
   addMedicineAction,
+  adjustPrescriptionStockAction,
   createWalkInSaleAction,
   dispensePrescriptionAction,
   handOverWalkInSaleAction,
@@ -100,30 +101,73 @@ export function PharmacyView({ initial }: { initial: PharmacyPageData }) {
                       </div>
                     </div>
 
-                    {rx.status !== "dispensed" ? (
-                      <Button
-                        type="button"
-                        size="sm"
-                        disabled={pending}
-                        onClick={() => {
-                          setMessage(null);
-                          startTransition(async () => {
-                            const res = await dispensePrescriptionAction(rx.id);
-                            if (!res.ok) setMessage({ type: "err", text: res.error });
-                            else {
-                              setMessage({ type: "ok", text: "Prescription dispensed." });
-                              router.refresh();
+                    <div className="flex flex-wrap gap-2">
+                      {rx.status !== "dispensed" &&
+                      rx.status !== "cancelled" &&
+                      rx.billStatus === "unpaid" &&
+                      rx.items.some((i) => i.medicine_id && i.status === "pending") ? (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          disabled={pending}
+                          onClick={() => {
+                            if (
+                              !window.confirm(
+                                "Reduce this prescription and bill to only the medicine available in stock?",
+                              )
+                            ) {
+                              return;
                             }
-                          });
-                        }}
-                      >
-                        Hand Over Medicine
-                      </Button>
-                    ) : (
-                      <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-700">
-                        Dispensed
-                      </span>
-                    )}
+                            setMessage(null);
+                            startTransition(async () => {
+                              const res = await adjustPrescriptionStockAction(rx.id);
+                              if (!res.ok) setMessage({ type: "err", text: res.error });
+                              else {
+                                setMessage({
+                                  type: "ok",
+                                  text:
+                                    res.reduced === 0 && res.removed === 0
+                                      ? "All prescribed quantities are in stock. Bill unchanged."
+                                      : `Bill adjusted: ${res.reduced} item(s) reduced, ${res.removed} removed. New total ${res.newTotalMinor} AFN.`,
+                                });
+                                router.refresh();
+                              }
+                            });
+                          }}
+                        >
+                          Bill Available Stock Only
+                        </Button>
+                      ) : null}
+                      {rx.status !== "dispensed" && rx.status !== "cancelled" ? (
+                        <Button
+                          type="button"
+                          size="sm"
+                          disabled={pending}
+                          onClick={() => {
+                            setMessage(null);
+                            startTransition(async () => {
+                              const res = await dispensePrescriptionAction(rx.id);
+                              if (!res.ok) setMessage({ type: "err", text: res.error });
+                              else {
+                                setMessage({ type: "ok", text: "Prescription dispensed." });
+                                router.refresh();
+                              }
+                            });
+                          }}
+                        >
+                          Hand Over Medicine
+                        </Button>
+                      ) : rx.status === "dispensed" ? (
+                        <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-700">
+                          Dispensed
+                        </span>
+                      ) : (
+                        <span className="rounded-full bg-muted px-2.5 py-0.5 text-xs font-medium">
+                          Cancelled
+                        </span>
+                      )}
+                    </div>
                   </div>
 
                   <div className="text-xs text-muted-foreground space-y-0.5 border-t border-border pt-2">

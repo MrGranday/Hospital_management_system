@@ -1,5 +1,7 @@
 import "server-only";
 
+import { calculateInvoiceStatus } from "@/lib/billing/refund-math";
+import { allocatePartialFill } from "@/lib/pharmacy/partial-fill";
 import { todayInTimeZone } from "@/lib/time/hospital-time";
 import { requirePermission } from "@/server/auth/require-permission";
 import { cancelUnpaidBill, createBillForModule } from "@/server/hospital/billing-service";
@@ -379,6 +381,335 @@ async function deductStockLinesFefo(input: {
       movementIds: (movementData ?? []).map((row) => row.id),
     },
   };
+}
+
+export async function adjustPrescriptionToAvailableStock(
+  prescriptionId: string,
+): Promise<
+  | { ok: true; reduced: number; removed: number; newTotalMinor: number }
+  | { ok: false; error: string }
+> {
+  const ctx = await requirePermission("pharmacy:dispense");
+  if (!ctx.hospitalId) return { ok: false, error: "Hospital context missing." };
+  const hospitalId = ctx.hospitalId;
+
+  const admin = createSupabaseAdminClient();
+  const { data: rx } = await admin
+    .from("prescriptions")
+    .select("id, invoice_id, status")
+    .eq("id", prescriptionId)
+    .eq("hospital_id", hospitalId)
+    .maybeSingle();
+
+  if (!rx) return { ok: false, error: "Prescription not found." };
+  if (rx.status === "cancelled") return { ok: false, error: "Prescription was cancelled." };
+  if (rx.status === "dispensed") return { ok: false, error: "Already dispensed." };
+  if (!rx.invoice_id) return { ok: false, error: "Prescription has no medicine bill to adjust." };
+
+  const { data: invoice } = await admin
+    .from("invoices")
+    .select("id, total_minor, discount_minor, paid_minor, status")
+    .eq("id", rx.invoice_id)
+    .eq("hospital_id", hospitalId)
+    .maybeSingle();
+
+  if (!invoice) return { ok: false, error: "Prescription bill not found." };
+  if (invoice.status === "cancelled") return { ok: false, error: "Prescription bill was cancelled." };
+  if (invoice.paid_minor > 0 || invoice.status === "partial") {
+    return {
+      ok: false,
+      error: "Bill already has payments. Use the cashier refund flow instead of changing items.",
+    };
+  }
+
+  const { data: items } = await admin
+    .from("prescription_items")
+    .select("id, medicine_id, medicine_name, dose, quantity, status")
+    .eq("prescription_id", rx.id)
+    .eq("hospital_id", hospitalId)
+    .eq("status", "pending")
+    .order("created_at", { ascending: true })
+    .order("id", { ascending: true });
+
+  const pendingItems = items ?? [];
+  const stockItems = pendingItems.filter((item) => item.medicine_id);
+  if (stockItems.length === 0) {
+    return { ok: false, error: "This prescription has no stocked medicines to adjust." };
+  }
+
+  const { data: hospital } = await admin
+    .from("hospitals")
+    .select("timezone")
+    .eq("id", hospitalId)
+    .maybeSingle();
+  const today = todayInTimeZone(hospital?.timezone ?? undefined);
+
+  const itemIds = [...new Set(stockItems.map((item) => item.medicine_id!))];
+  const [{ data: batches }, { data: catalog }] = await Promise.all([
+    admin
+      .from("item_batches")
+      .select("item_id, quantity")
+      .eq("hospital_id", hospitalId)
+      .in("item_id", itemIds)
+      .gt("quantity", 0)
+      .gte("expiry_date", today),
+    admin
+      .from("items")
+      .select("id, brand_name")
+      .eq("hospital_id", hospitalId)
+      .in("id", itemIds),
+  ]);
+
+  const availableByItem = new Map<string, number>();
+  for (const batch of batches ?? []) {
+    availableByItem.set(
+      batch.item_id,
+      (availableByItem.get(batch.item_id) ?? 0) + batch.quantity,
+    );
+  }
+  const brandByItem = new Map((catalog ?? []).map((m) => [m.id, m.brand_name]));
+
+  type ItemChange =
+    | { kind: "reduce"; id: string; originalQuantity: number; newQuantity: number; description: string }
+    | { kind: "cancel"; id: string; originalQuantity: number; description: string };
+
+  const changes: ItemChange[] = [];
+  let reduced = 0;
+  let removed = 0;
+  const decisions = allocatePartialFill(
+    stockItems.map((item) => ({
+      id: item.id,
+      medicineId: item.medicine_id!,
+      quantity: item.quantity,
+    })),
+    Object.fromEntries(availableByItem),
+  );
+  for (const decision of decisions) {
+    const item = stockItems.find((i) => i.id === decision.id)!;
+    const description = `${brandByItem.get(item.medicine_id!) ?? item.medicine_name} (${item.dose})`;
+    if (decision.newQuantity === null) {
+      changes.push({
+        kind: "cancel",
+        id: item.id,
+        originalQuantity: item.quantity,
+        description,
+      });
+      removed += 1;
+    } else if (decision.newQuantity < item.quantity) {
+      changes.push({
+        kind: "reduce",
+        id: item.id,
+        originalQuantity: item.quantity,
+        newQuantity: decision.newQuantity,
+        description,
+      });
+      reduced += 1;
+    }
+  }
+
+  if (changes.length === 0) {
+    return {
+      ok: true,
+      reduced: 0,
+      removed: 0,
+      newTotalMinor: invoice.total_minor,
+    };
+  }
+
+  const appliedItemChanges: ItemChange[] = [];
+  const rollbackItems = async () => {
+    for (const change of appliedItemChanges) {
+      await admin
+        .from("prescription_items")
+        .update({ status: "pending", quantity: change.originalQuantity })
+        .eq("id", change.id)
+        .eq("hospital_id", hospitalId);
+    }
+  };
+
+  for (const change of changes) {
+    const patch =
+      change.kind === "cancel"
+        ? { status: "cancelled" }
+        : { quantity: change.newQuantity };
+    const { data: updatedItem, error: itemErr } = await admin
+      .from("prescription_items")
+      .update(patch)
+      .eq("id", change.id)
+      .eq("hospital_id", hospitalId)
+      .eq("status", "pending")
+      .eq("quantity", change.originalQuantity)
+      .select("id")
+      .maybeSingle();
+
+    if (itemErr || !updatedItem) {
+      await rollbackItems();
+      return {
+        ok: false,
+        error: itemErr?.message ?? "Prescription changed while adjusting. Please refresh and try again.",
+      };
+    }
+    appliedItemChanges.push(change);
+  }
+
+  const { data: lines } = await admin
+    .from("invoice_lines")
+    .select(
+      "id, hospital_id, invoice_id, category, description, quantity, unit_price_minor, line_total_minor, created_at, created_by",
+    )
+    .eq("invoice_id", invoice.id)
+    .eq("hospital_id", hospitalId);
+
+  type LineChange =
+    | { kind: "update"; id: string; originalQuantity: number; originalTotal: number }
+    | { kind: "delete"; row: NonNullable<typeof lines>[number] };
+
+  const appliedLineChanges: LineChange[] = [];
+  const rollbackLines = async () => {
+    for (const change of appliedLineChanges) {
+      if (change.kind === "update") {
+        await admin
+          .from("invoice_lines")
+          .update({
+            quantity: change.originalQuantity,
+            line_total_minor: change.originalTotal,
+          })
+          .eq("id", change.id)
+          .eq("hospital_id", hospitalId);
+      } else {
+        await admin.from("invoice_lines").insert({
+          hospital_id: change.row.hospital_id,
+          invoice_id: change.row.invoice_id,
+          category: change.row.category,
+          description: change.row.description,
+          quantity: change.row.quantity,
+          unit_price_minor: change.row.unit_price_minor,
+          line_total_minor: change.row.line_total_minor,
+          created_at: change.row.created_at,
+          created_by: change.row.created_by,
+        });
+      }
+    }
+  };
+
+  let newTotal = invoice.total_minor;
+  const usedLineIds = new Set<string>();
+  for (const change of changes) {
+    const line = (lines ?? []).find(
+      (l) =>
+        !usedLineIds.has(l.id) &&
+        l.description === change.description &&
+        l.quantity === change.originalQuantity,
+    );
+    if (!line) {
+      await rollbackLines();
+      await rollbackItems();
+      return {
+        ok: false,
+        error: `Could not find the bill line for ${change.description}. Please ask an admin to review the bill.`,
+      };
+    }
+    usedLineIds.add(line.id);
+
+    if (change.kind === "cancel") {
+      const { error: delErr } = await admin
+        .from("invoice_lines")
+        .delete()
+        .eq("id", line.id)
+        .eq("hospital_id", hospitalId);
+      if (delErr) {
+        await rollbackLines();
+        await rollbackItems();
+        return { ok: false, error: delErr.message };
+      }
+      appliedLineChanges.push({ kind: "delete", row: line });
+      newTotal -= line.line_total_minor;
+    } else {
+      const newLineTotal = change.newQuantity * line.unit_price_minor;
+      const { data: updatedLine, error: lineErr } = await admin
+        .from("invoice_lines")
+        .update({
+          quantity: change.newQuantity,
+          line_total_minor: newLineTotal,
+        })
+        .eq("id", line.id)
+        .eq("hospital_id", hospitalId)
+        .eq("quantity", line.quantity)
+        .select("id")
+        .maybeSingle();
+      if (lineErr || !updatedLine) {
+        await rollbackLines();
+        await rollbackItems();
+        return {
+          ok: false,
+          error: lineErr?.message ?? "Bill changed while adjusting. Please refresh and try again.",
+        };
+      }
+      appliedLineChanges.push({
+        kind: "update",
+        id: line.id,
+        originalQuantity: line.quantity,
+        originalTotal: line.line_total_minor,
+      });
+      newTotal += change.newQuantity * line.unit_price_minor - line.line_total_minor;
+    }
+  }
+
+  newTotal = Math.max(0, newTotal);
+  if (invoice.discount_minor > newTotal) {
+    await rollbackLines();
+    await rollbackItems();
+    return {
+      ok: false,
+      error: "Bill discount is larger than the remaining total. Ask an admin to review the discount.",
+    };
+  }
+
+  const newStatus = calculateInvoiceStatus(newTotal, invoice.discount_minor, 0);
+  const { data: updatedInvoice, error: invErr } = await admin
+    .from("invoices")
+    .update({ total_minor: newTotal, status: newStatus })
+    .eq("id", invoice.id)
+    .eq("hospital_id", hospitalId)
+    .eq("total_minor", invoice.total_minor)
+    .eq("status", invoice.status)
+    .select("id")
+    .maybeSingle();
+
+  if (invErr || !updatedInvoice) {
+    await rollbackLines();
+    await rollbackItems();
+    return {
+      ok: false,
+      error: invErr?.message ?? "Bill changed while adjusting. Please refresh and try again.",
+    };
+  }
+
+  const { data: remainingItems } = await admin
+    .from("prescription_items")
+    .select("id")
+    .eq("prescription_id", rx.id)
+    .eq("hospital_id", hospitalId)
+    .eq("status", "pending");
+  const nextRxStatus = (remainingItems?.length ?? 0) === 0 ? "cancelled" : newTotal > 0 ? "waiting_payment" : "ready";
+  const { error: rxErr } = await admin
+    .from("prescriptions")
+    .update({ status: nextRxStatus })
+    .eq("id", rx.id)
+    .eq("hospital_id", hospitalId);
+
+  if (rxErr) {
+    await admin
+      .from("invoices")
+      .update({ total_minor: invoice.total_minor, status: invoice.status })
+      .eq("id", invoice.id)
+      .eq("hospital_id", hospitalId);
+    await rollbackLines();
+    await rollbackItems();
+    return { ok: false, error: rxErr.message };
+  }
+
+  return { ok: true, reduced, removed, newTotalMinor: newTotal };
 }
 
 export async function dispensePrescription(

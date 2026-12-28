@@ -5,6 +5,7 @@ import { z } from "zod";
 
 import { requirePermission } from "@/server/auth/require-permission";
 import {
+  adjustPrescriptionToAvailableStock,
   createWalkInPharmacySale,
   dispensePrescription,
   handOverWalkInSale,
@@ -15,6 +16,16 @@ export async function dispensePrescriptionAction(prescriptionId: string) {
   const res = await dispensePrescription(prescriptionId);
   if (res.ok) {
     revalidatePath("/app/pharmacy");
+    revalidatePath("/app/opd");
+  }
+  return res;
+}
+
+export async function adjustPrescriptionStockAction(prescriptionId: string) {
+  const res = await adjustPrescriptionToAvailableStock(prescriptionId);
+  if (res.ok) {
+    revalidatePath("/app/pharmacy");
+    revalidatePath("/app/cashier");
     revalidatePath("/app/opd");
   }
   return res;
