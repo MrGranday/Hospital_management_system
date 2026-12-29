@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useOptimistic, useState, useTransition } from "react";
 
 import {
   cancelAppointmentAction,
@@ -32,6 +32,11 @@ export function AppointmentsView({
   today: string;
 }) {
   const router = useRouter();
+  const [optimisticAppointments, applyOptimisticStatus] = useOptimistic(
+    initialAppointments,
+    (list, update: { id: string; status: string }) =>
+      list.map((item) => (item.id === update.id ? { ...item, status: update.status } : item)),
+  );
   const [patients, setPatients] = useState<PatientRow[]>(initialPatients);
   const [selectedPatient, setSelectedPatient] = useState<PatientRow | null>(null);
   const [selectedDeptId, setSelectedDeptId] = useState<string>(
@@ -234,10 +239,10 @@ export function AppointmentsView({
 
       <Card>
         <CardHeader>
-          <CardTitle>Appointments ({initialAppointments.length})</CardTitle>
+          <CardTitle>Appointments ({optimisticAppointments.length})</CardTitle>
         </CardHeader>
         <CardContent className="space-y-2">
-          {initialAppointments.map((a) => (
+          {optimisticAppointments.map((a) => (
             <div
               key={a.id}
               className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-border p-3 text-sm"
@@ -354,6 +359,7 @@ export function AppointmentsView({
                       if (!window.confirm(`Cancel appointment for ${a.patient_name}?`)) return;
                       startTransition(async () => {
                         setMessage(null);
+                        applyOptimisticStatus({ id: a.id, status: "cancelled" });
                         const res = await cancelAppointmentAction(
                           a.id,
                           "Cancelled at reception",

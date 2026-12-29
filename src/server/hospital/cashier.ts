@@ -80,6 +80,7 @@ export async function getCashierData(query = ""): Promise<CashierPageData> {
   }
 
   const supabase = await createSupabaseServerClient();
+  const admin = createSupabaseAdminClient(ctx.userId);
   const { data: hospital } = await supabase
     .from("hospitals")
     .select("timezone")
@@ -131,7 +132,7 @@ export async function getCashierData(query = ""): Promise<CashierPageData> {
       .eq("hospital_id", ctx.hospitalId)
       .order("created_at", { ascending: false })
       .limit(100),
-    supabase
+    admin
       .from("profiles")
       .select("user_id, full_name")
       .eq("hospital_id", ctx.hospitalId),
@@ -328,7 +329,7 @@ export async function collectPayment(input: {
   if (!ctx.hospitalId) return { ok: false, error: "Hospital context missing." };
   if (input.amountMinor <= 0) return { ok: false, error: "Amount must be greater than zero." };
 
-  const admin = createSupabaseAdminClient();
+  const admin = createSupabaseAdminClient(ctx.userId);
   const { data, error } = await admin.rpc("collect_invoice_payment", {
     p_hospital_id: ctx.hospitalId,
     p_invoice_id: input.invoiceId,
@@ -350,7 +351,7 @@ export async function applyAdminDiscount(input: {
   if (!ctx.hospitalId) return { ok: false, error: "Hospital context missing." };
   if (!input.reason.trim()) return { ok: false, error: "Discount reason is required." };
 
-  const admin = createSupabaseAdminClient();
+  const admin = createSupabaseAdminClient(ctx.userId);
   const { data: inv } = await admin
     .from("invoices")
     .select("id, total_minor, discount_minor, paid_minor, status")
@@ -399,7 +400,7 @@ export async function checkoutVisit(input: {
   const ctx = await requirePermission("visits:checkout");
   if (!ctx.hospitalId) return { ok: false, error: "Hospital context missing." };
 
-  const admin = createSupabaseAdminClient();
+  const admin = createSupabaseAdminClient(ctx.userId);
   const { data: visit } = await admin
     .from("visits")
     .select("id, status")
@@ -490,7 +491,7 @@ export async function requestRefund(input: {
   if (!ctx.hospitalId) return { ok: false, error: "Hospital context missing." };
   if (!input.reason.trim()) return { ok: false, error: "Refund reason is required." };
 
-  const admin = createSupabaseAdminClient();
+  const admin = createSupabaseAdminClient(ctx.userId);
   const { data: inv } = await admin
     .from("invoices")
     .select("id, paid_minor, status")
@@ -539,7 +540,7 @@ export async function reviewRefund(input: {
   const ctx = await requirePermission("billing:approve");
   if (!ctx.hospitalId) return { ok: false, error: "Hospital context missing." };
 
-  const admin = createSupabaseAdminClient();
+  const admin = createSupabaseAdminClient(ctx.userId);
   const { data: refund } = await admin
     .from("refunds")
     .select("id, invoice_id, amount_minor, reason, status")

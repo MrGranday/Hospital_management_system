@@ -91,14 +91,20 @@ export function getNavForRole(role: string, hasIpd: boolean): AppNavItem[] {
     case "hospital_admin": {
       const items: AppNavItem[] = [
         { page: "dashboard", label: "Dashboard", href: "/app/dashboard" },
+        { page: "patients", label: "Patients", href: "/app/patients" },
+        { page: "appointments", label: "Appointments", href: "/app/appointments" },
+        { page: "opd", label: "Doctor OPD", href: "/app/opd" },
+        { page: "cashier", label: "Cashier", href: "/app/cashier" },
+        { page: "pharmacy", label: "Pharmacy", href: "/app/pharmacy" },
+        { page: "lab", label: "Lab & Radiology", href: "/app/lab" },
+        ...(hasIpd
+          ? [{ page: "ipd" as const, label: "Wards & Beds", href: "/app/ipd" }]
+          : []),
+        { page: "finance", label: "Finance", href: "/app/finance" },
         { page: "settings", label: "Hospital Setup", href: "/app/settings" },
         { page: "staff", label: "Staff", href: "/app/staff" },
-        { page: "finance", label: "Finance", href: "/app/finance" },
         { page: "activity-log", label: "Activity Log", href: "/app/activity-log" },
       ];
-      if (hasIpd) {
-        items.splice(3, 0, { page: "ipd", label: "Wards & Beds", href: "/app/ipd" });
-      }
       return items;
     }
     case "receptionist":

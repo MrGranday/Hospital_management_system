@@ -156,7 +156,7 @@ export async function admitPatientToBed(input: {
     return { ok: false, error: "IPD is not enabled for this facility." };
   }
 
-  const admin = createSupabaseAdminClient();
+  const admin = createSupabaseAdminClient(ctx.userId);
   const { error } = await admin.rpc("admit_patient_to_bed", {
     p_hospital_id: ctx.hospitalId,
     p_visit_id: input.visitId,
@@ -177,7 +177,7 @@ export async function transferAdmissionBed(input: {
     return { ok: false, error: "IPD is not enabled for this facility." };
   }
 
-  const admin = createSupabaseAdminClient();
+  const admin = createSupabaseAdminClient(ctx.userId);
   const { error } = await admin.rpc("transfer_admission_bed", {
     p_hospital_id: ctx.hospitalId,
     p_admission_id: input.admissionId,
@@ -216,7 +216,7 @@ export async function dischargeAndReleaseBed(input: {
   const ctx = await requirePermission("admissions:release");
   if (!ctx.hospitalId || !ctx.hasIpd) return { ok: false, error: "IPD disabled." };
 
-  const admin = createSupabaseAdminClient();
+  const admin = createSupabaseAdminClient(ctx.userId);
   const { data: adm } = await admin
     .from("admissions")
     .select("id, visit_id, bed_id, admitted_at, discharged_at, discharge_note")

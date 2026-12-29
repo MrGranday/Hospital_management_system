@@ -137,7 +137,7 @@ export async function createWalkInLabOrder(input: {
   const uniqueTestIds = [...new Set(input.testIds)];
 
   const hospitalId = ctx.hospitalId;
-  const admin = createSupabaseAdminClient();
+  const admin = createSupabaseAdminClient(ctx.userId);
   const { data: tests } = await admin
     .from("lab_tests")
     .select("id, name, price_minor")
@@ -225,7 +225,7 @@ export async function saveLabResult(input: {
   if (!ctx.hospitalId) return { ok: false, error: "Hospital context missing." };
   if (!input.resultText.trim()) return { ok: false, error: "Enter result text." };
 
-  const admin = createSupabaseAdminClient();
+  const admin = createSupabaseAdminClient(ctx.userId);
   const { data: order } = await admin
     .from("lab_orders")
     .select("id, invoice_id, visit_id")
@@ -262,7 +262,12 @@ export async function saveLabResult(input: {
 
   const { data: updatedItem, error: updErr } = await admin
     .from("lab_order_items")
-    .update({ result: input.resultText.trim(), status: "done" })
+    .update({
+      result: input.resultText.trim(),
+      status: "done",
+      result_by: ctx.userId,
+      result_at: new Date().toISOString(),
+    })
     .eq("id", input.itemId)
     .eq("lab_order_id", order.id)
     .eq("hospital_id", ctx.hospitalId)

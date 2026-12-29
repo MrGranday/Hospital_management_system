@@ -36,6 +36,8 @@ export type PrintLabelKey =
   | "unit"
   | "normalRange"
   | "testRequest"
+  | "technician"
+  | "resultDate"
   | "category"
   | "billNo"
   | "billStatus"
@@ -103,6 +105,8 @@ const LABELS: Record<PrintLanguage, Record<PrintLabelKey, string>> = {
     unit: "Unit",
     normalRange: "Normal Range",
     testRequest: "Test Request Slip",
+    technician: "Lab Technician",
+    resultDate: "Result Date",
     category: "Category",
     billNo: "Bill No",
     billStatus: "Bill Status",
@@ -169,6 +173,8 @@ const LABELS: Record<PrintLanguage, Record<PrintLabelKey, string>> = {
     unit: "واحد",
     normalRange: "مقدار نارمل",
     testRequest: "برگه درخواست آزمایش",
+    technician: "تخنیکي کارمند",
+    resultDate: "تاریخ نتیجه",
     category: "نوعیت",
     billNo: "شماره بل",
     billStatus: "حالت بل",
@@ -235,6 +241,8 @@ const LABELS: Record<PrintLanguage, Record<PrintLabelKey, string>> = {
     unit: "واحد",
     normalRange: "نارمل کچه",
     testRequest: "د ازموینې غوښتنلیک",
+    technician: "تخنیکي کارکوونکی",
+    resultDate: "د نتیجې نېټه",
     category: "ډول",
     billNo: "د بل شمېره",
     billStatus: "د بل حالت",

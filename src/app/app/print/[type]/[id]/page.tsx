@@ -23,6 +23,7 @@ import {
   type CalendarSystem,
 } from "@/lib/time/hospital-time";
 import { getAuthContext } from "@/server/auth/session";
+import { createSupabaseAdminClient } from "@/server/supabase/admin";
 import { createSupabaseServerClient } from "@/server/supabase/server";
 
 export const dynamic = "force-dynamic";
@@ -53,6 +54,7 @@ export default async function PrintTemplatePage({
   }
 
   const supabase = await createSupabaseServerClient();
+  const admin = createSupabaseAdminClient(ctx.userId);
 
   const [{ data: hospital }, { data: settings }] = await Promise.all([
     supabase
@@ -139,7 +141,12 @@ export default async function PrintTemplatePage({
         .select("medicine_name, dose, frequency, days, quantity, instruction")
         .eq("prescription_id", rx.id)
         .eq("hospital_id", ctx.hospitalId),
-      supabase.from("profiles").select("full_name").eq("user_id", rx.doctor_id).single(),
+      admin
+        .from("profiles")
+        .select("full_name")
+        .eq("user_id", rx.doctor_id)
+        .eq("hospital_id", ctx.hospitalId)
+        .maybeSingle(),
       supabase
         .from("doctor_profiles")
         .select(
@@ -349,7 +356,7 @@ export default async function PrintTemplatePage({
         : Promise.resolve({ data: null }),
       supabase
         .from("lab_order_items")
-        .select("test_id, result, status")
+        .select("test_id, result, status, result_by, result_at")
         .eq("lab_order_id", ord.id)
         .eq("hospital_id", ctx.hospitalId),
       supabase
@@ -359,6 +366,27 @@ export default async function PrintTemplatePage({
     ]);
 
     const testMap = new Map((tests ?? []).map((test) => [test.id, test]));
+    const resultByIds = [
+      ...new Set((items ?? []).map((item) => item.result_by).filter(Boolean)),
+    ] as string[];
+    const { data: resultByProfiles } =
+      resultByIds.length > 0
+        ? await admin
+            .from("profiles")
+            .select("user_id, full_name")
+            .eq("hospital_id", ctx.hospitalId)
+            .in("user_id", resultByIds)
+        : { data: [] };
+    const resultByName = new Map(
+      (resultByProfiles ?? []).map((profile) => [profile.user_id, profile.full_name]),
+    );
+    const technicianNames = resultByIds
+      .map((userId) => resultByName.get(userId))
+      .filter((name): name is string => Boolean(name));
+    const latestResultAt = (items ?? [])
+      .map((item) => item.result_at)
+      .filter((value): value is string => Boolean(value))
+      .sort((a, b) => b.localeCompare(a))[0];
     const sexLabel =
       (patient?.sex ?? ord.walk_in_sex) === "male"
         ? t("male")
@@ -380,6 +408,17 @@ export default async function PrintTemplatePage({
           <div>
             {t("date")}: {formatTimestampForDisplay(ord.created_at, timeZone, calendar)}
           </div>
+          {technicianNames.length > 0 ? (
+            <div>
+              {t("technician")}: <strong>{technicianNames.join(", ")}</strong>
+            </div>
+          ) : null}
+          {latestResultAt ? (
+            <div>
+              {t("resultDate")}:{" "}
+              <strong>{formatTimestampForDisplay(latestResultAt, timeZone, calendar)}</strong>
+            </div>
+          ) : null}
         </div>
 
         <table className="w-full text-xs border-collapse">
@@ -439,11 +478,12 @@ export default async function PrintTemplatePage({
           .select("id, name, category")
           .eq("hospital_id", ctx.hospitalId),
         ord.doctor_id
-          ? supabase
+          ? admin
               .from("profiles")
               .select("full_name")
               .eq("user_id", ord.doctor_id)
-              .single()
+              .eq("hospital_id", ctx.hospitalId)
+              .maybeSingle()
           : Promise.resolve({ data: null }),
         ord.invoice_id
           ? supabase
@@ -530,7 +570,12 @@ export default async function PrintTemplatePage({
 
     const [{ data: patient }, { data: doc }, { data: dept }, { data: inv }] = await Promise.all([
       supabase.from("patients").select("mrn, full_name").eq("id", appt.patient_id).single(),
-      supabase.from("profiles").select("full_name").eq("user_id", appt.doctor_id).single(),
+      admin
+        .from("profiles")
+        .select("full_name")
+        .eq("user_id", appt.doctor_id)
+        .eq("hospital_id", ctx.hospitalId)
+        .maybeSingle(),
       appt.department_id
         ? supabase
             .from("departments")

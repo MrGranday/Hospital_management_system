@@ -84,6 +84,7 @@ export async function getReceptionSetup(): Promise<{
   if (!ctx.hospitalId) return { departments: [], appointments: [], today: todayInTimeZone() };
 
   const supabase = await createSupabaseServerClient();
+  const admin = createSupabaseAdminClient(ctx.userId);
 
   const [
     { data: hospital },
@@ -109,7 +110,7 @@ export async function getReceptionSetup(): Promise<{
       .from("doctor_profiles")
       .select("user_id, department_id, consultation_fee_minor")
       .eq("hospital_id", ctx.hospitalId),
-    supabase
+    admin
       .from("profiles")
       .select("user_id, full_name")
       .eq("hospital_id", ctx.hospitalId)
@@ -273,7 +274,7 @@ export async function createAppointmentWithVisitAndBill(input: {
     return { ok: false, error: "Pick a valid appointment date." };
   }
 
-  const admin = createSupabaseAdminClient();
+  const admin = createSupabaseAdminClient(ctx.userId);
   const [
     { data: patient },
     { data: docProfile },
@@ -444,7 +445,7 @@ export async function rescheduleAppointment(
     return { ok: false, error: "Pick a valid appointment date." };
   }
 
-  const admin = createSupabaseAdminClient();
+  const admin = createSupabaseAdminClient(ctx.userId);
   const [{ data: appt }, { data: hospital }] = await Promise.all([
     admin
       .from("appointments")
@@ -517,7 +518,7 @@ export async function cancelAppointmentAndBill(
   const ctx = await requirePermission("appointments:cancel");
   if (!ctx.hospitalId) return { ok: false, error: "Hospital context missing." };
 
-  const admin = createSupabaseAdminClient();
+  const admin = createSupabaseAdminClient(ctx.userId);
   const { data: appt } = await admin
     .from("appointments")
     .select("id, visit_id")

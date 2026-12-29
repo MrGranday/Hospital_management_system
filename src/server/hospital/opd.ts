@@ -346,7 +346,7 @@ export async function saveCheckup(input: {
     return { ok: false, error: "Invalid follow-up date." };
   }
 
-  const admin = createSupabaseAdminClient();
+  const admin = createSupabaseAdminClient(ctx.userId);
   const { error } = await admin.from("checkups").upsert(
     {
       hospital_id: ctx.hospitalId,
@@ -387,7 +387,7 @@ export async function requestAdmission(
     return { ok: false, error: "IPD is not enabled for this facility." };
   }
 
-  const admin = createSupabaseAdminClient();
+  const admin = createSupabaseAdminClient(ctx.userId);
   const { data: visit } = await admin
     .from("visits")
     .select("id, status, type")
@@ -424,7 +424,7 @@ export async function saveAdmissionDischargeNote(
     return { ok: false, error: "Discharge note must be 2000 characters or less." };
   }
 
-  const admin = createSupabaseAdminClient();
+  const admin = createSupabaseAdminClient(ctx.userId);
   const { data: updated, error } = await admin
     .from("admissions")
     .update({ discharge_note: note })
@@ -477,7 +477,7 @@ export async function createPrescriptionWithBill(input: {
   if (!ctx.hospitalId) return { ok: false, error: "Hospital context missing." };
   if (input.items.length === 0) return { ok: false, error: "Add at least one medicine." };
 
-  const admin = createSupabaseAdminClient();
+  const admin = createSupabaseAdminClient(ctx.userId);
   const hospitalId = ctx.hospitalId;
   const [{ data: visit }, { data: patient }] = await Promise.all([
     admin
@@ -618,7 +618,7 @@ export async function createLabOrderWithBill(input: {
   if (!ctx.hospitalId) return { ok: false, error: "Hospital context missing." };
   if (input.testIds.length === 0) return { ok: false, error: "Select at least one test." };
 
-  const admin = createSupabaseAdminClient();
+  const admin = createSupabaseAdminClient(ctx.userId);
   const hospitalId = ctx.hospitalId;
   const uniqueTestIds = [...new Set(input.testIds)];
   const [{ data: visit }, { data: patient }, { data: tests }] = await Promise.all([
@@ -728,7 +728,7 @@ export async function saveOwnPrescriptionSettings(
     return { ok: false, error: parsed.error.issues[0]?.message ?? "Invalid settings." };
   }
 
-  const admin = createSupabaseAdminClient();
+  const admin = createSupabaseAdminClient(ctx.userId);
   const { error } = await admin.from("doctor_profiles").upsert(
     {
       hospital_id: ctx.hospitalId,

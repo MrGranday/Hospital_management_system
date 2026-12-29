@@ -3,12 +3,13 @@ import "server-only";
 import { randomBytes } from "node:crypto";
 
 import { toLoginIdentifier } from "@/lib/auth/identifier";
-import {
-  HOSPITAL_LOGO_BUCKET,
-  HOSPITAL_LOGO_MAX_BYTES,
-  logoExtensionForMime,
-} from "@/lib/logo";
+import { HOSPITAL_LOGO_BUCKET } from "@/lib/logo";
 import type { HospitalCreateInput, HospitalUpdateInput } from "@/lib/platform/schema";
+import {
+  buildHospitalLogoPath,
+  isSafeHospitalLogoPath,
+  processHospitalLogo,
+} from "@/server/hospital/logo-image";
 import { getSuperAdminContext } from "@/server/platform/guard";
 import { createSupabaseAdminClient } from "@/server/supabase/admin";
 import { createSupabaseServerClient } from "@/server/supabase/server";
@@ -125,7 +126,7 @@ export async function getPlatformDashboardMetrics(): Promise<PlatformDashboardMe
     };
   }
 
-  const admin = createSupabaseAdminClient();
+  const admin = createSupabaseAdminClient(ctx.userId);
   const [{ data: hospitals }, { count: usersCount }] = await Promise.all([
     admin
       .from("hospitals")
@@ -157,7 +158,7 @@ export async function listHospitals(filters?: {
   const ctx = await getSuperAdminContext();
   if (!ctx) return [];
 
-  const admin = createSupabaseAdminClient();
+  const admin = createSupabaseAdminClient(ctx.userId);
   let query = admin
     .from("hospitals")
     .select("id, code, name_en, name_local, status, has_ipd, timezone, currency, address, phones, logo_path, created_at")
@@ -190,7 +191,7 @@ export async function getHospitalDetails(hospitalId: string): Promise<HospitalSu
   const ctx = await getSuperAdminContext();
   if (!ctx) return null;
 
-  const admin = createSupabaseAdminClient();
+  const admin = createSupabaseAdminClient(ctx.userId);
   const [{ data: hospital }, { count }] = await Promise.all([
     admin
       .from("hospitals")
@@ -211,7 +212,7 @@ export async function listHospitalUsers(hospitalId: string): Promise<HospitalUse
   const ctx = await getSuperAdminContext();
   if (!ctx) return [];
 
-  const admin = createSupabaseAdminClient();
+  const admin = createSupabaseAdminClient(ctx.userId);
   const { data } = await admin
     .from("profiles")
     .select("user_id, username, full_name, role, is_active, must_change_password, created_at")
@@ -225,7 +226,7 @@ export async function provisionHospital(
   input: HospitalCreateInput,
   actorUserId: string,
 ): Promise<ProvisionResult> {
-  const admin = createSupabaseAdminClient();
+  const admin = createSupabaseAdminClient(actorUserId);
 
   const { data: existing } = await admin
     .from("hospitals")
@@ -295,7 +296,7 @@ export async function provisionHospital(
     return { ok: false, error: profErr.message };
   }
 
-  await admin.schema("platform").from("audit_events").insert({
+  await admin.from("platform_audit_events").insert({
     action: "hospital_created",
     table_name: "hospitals",
     record_id: hospital.id,
@@ -320,7 +321,7 @@ export async function updateHospital(
   const ctx = await getSuperAdminContext();
   if (!ctx) return { ok: false, error: "Forbidden" };
 
-  const admin = createSupabaseAdminClient();
+  const admin = createSupabaseAdminClient(ctx.userId);
   const { error } = await admin
     .from("hospitals")
     .update({
@@ -336,7 +337,7 @@ export async function updateHospital(
 
   if (error) return { ok: false, error: error.message };
 
-  await admin.schema("platform").from("audit_events").insert({
+  await admin.from("platform_audit_events").insert({
     action: "hospital_updated",
     table_name: "hospitals",
     record_id: input.hospitalId,
@@ -356,13 +357,10 @@ export async function uploadHospitalLogo(
   const ctx = await getSuperAdminContext();
   if (!ctx) return { ok: false, error: "Forbidden" };
 
-  const ext = logoExtensionForMime(file.type);
-  if (!ext) return { ok: false, error: "Use a PNG, JPEG, or WebP image." };
-  if (file.size <= 0 || file.size > HOSPITAL_LOGO_MAX_BYTES) {
-    return { ok: false, error: "Logo must be 2 MB or smaller." };
-  }
+  const processed = await processHospitalLogo(new Uint8Array(await file.arrayBuffer()));
+  if (!processed.ok) return { ok: false, error: processed.error };
 
-  const admin = createSupabaseAdminClient();
+  const admin = createSupabaseAdminClient(ctx.userId);
   const { data: hospital } = await admin
     .from("hospitals")
     .select("id, logo_path")
@@ -370,11 +368,10 @@ export async function uploadHospitalLogo(
     .maybeSingle();
   if (!hospital) return { ok: false, error: "Hospital not found." };
 
-  const path = `${hospitalId}/logo-${Date.now()}.${ext}`;
-  const bytes = new Uint8Array(await file.arrayBuffer());
+  const path = await buildHospitalLogoPath(hospitalId);
   const { error: uploadErr } = await admin.storage
     .from(HOSPITAL_LOGO_BUCKET)
-    .upload(path, bytes, { contentType: file.type, upsert: false });
+    .upload(path, processed.bytes, { contentType: "image/png", upsert: false });
   if (uploadErr) return { ok: false, error: uploadErr.message };
 
   const { error: updateErr } = await admin
@@ -386,11 +383,15 @@ export async function uploadHospitalLogo(
     return { ok: false, error: updateErr.message };
   }
 
-  if (hospital.logo_path && hospital.logo_path !== path) {
+  if (
+    hospital.logo_path &&
+    hospital.logo_path !== path &&
+    isSafeHospitalLogoPath(hospitalId, hospital.logo_path)
+  ) {
     await admin.storage.from(HOSPITAL_LOGO_BUCKET).remove([hospital.logo_path]);
   }
 
-  await admin.schema("platform").from("audit_events").insert({
+  await admin.from("platform_audit_events").insert({
     action: "hospital_logo_updated",
     table_name: "hospitals",
     record_id: hospitalId,
@@ -411,7 +412,7 @@ export async function setHospitalStatus(
   const ctx = await getSuperAdminContext();
   if (!ctx) return { ok: false, error: "Forbidden" };
 
-  const admin = createSupabaseAdminClient();
+  const admin = createSupabaseAdminClient(ctx.userId);
   const { error } = await admin
     .from("hospitals")
     .update({ status })
@@ -419,7 +420,7 @@ export async function setHospitalStatus(
 
   if (error) return { ok: false, error: error.message };
 
-  await admin.schema("platform").from("audit_events").insert({
+  await admin.from("platform_audit_events").insert({
     action: status === "suspended" ? "hospital_suspended" : "hospital_activated",
     table_name: "hospitals",
     record_id: hospitalId,
@@ -440,7 +441,7 @@ export async function createHospitalAdmin(
   const ctx = await getSuperAdminContext();
   if (!ctx) return { ok: false, error: "Forbidden" };
 
-  const admin = createSupabaseAdminClient();
+  const admin = createSupabaseAdminClient(ctx.userId);
   const { data: hospital } = await admin
     .from("hospitals")
     .select("id, code")
@@ -485,7 +486,7 @@ export async function resetHospitalAdminPassword(
   const ctx = await getSuperAdminContext();
   if (!ctx) return { ok: false, error: "Forbidden" };
 
-  const admin = createSupabaseAdminClient();
+  const admin = createSupabaseAdminClient(ctx.userId);
   const { data: profile } = await admin
     .from("profiles")
     .select("user_id, username, hospital_id, role")
@@ -515,8 +516,7 @@ export async function listPlatformAuditEvents(): Promise<PlatformAuditEvent[]> {
 
   const supabase = await createSupabaseServerClient();
   const { data } = await supabase
-    .schema("platform")
-    .from("audit_events")
+    .from("platform_audit_events")
     .select("id, occurred_at, action, table_name, actor_role, record_id, hospital_id")
     .order("occurred_at", { ascending: false })
     .limit(100);

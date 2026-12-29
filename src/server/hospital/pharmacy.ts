@@ -196,7 +196,7 @@ export async function adjustPrescriptionToAvailableStock(
   if (!ctx.hospitalId) return { ok: false, error: "Hospital context missing." };
   const hospitalId = ctx.hospitalId;
 
-  const admin = createSupabaseAdminClient();
+  const admin = createSupabaseAdminClient(ctx.userId);
   const { data: rx } = await admin
     .from("prescriptions")
     .select("id, invoice_id, status")
@@ -520,7 +520,7 @@ export async function dispensePrescription(
 ): Promise<{ ok: true } | { ok: false; error: string }> {
   const ctx = await requirePermission("pharmacy:dispense");
   if (!ctx.hospitalId) return { ok: false, error: "Hospital context missing." };
-  const admin = createSupabaseAdminClient();
+  const admin = createSupabaseAdminClient(ctx.userId);
   const { data: hospital } = await admin
     .from("hospitals")
     .select("timezone")
@@ -558,7 +558,7 @@ export async function createWalkInPharmacySale(input: {
   const itemIds = [...quantities.keys()];
 
   const hospitalId = ctx.hospitalId;
-  const admin = createSupabaseAdminClient();
+  const admin = createSupabaseAdminClient(ctx.userId);
   const { data: catalog } = await admin
     .from("items")
     .select("id, brand_name, sale_price_minor")
@@ -655,7 +655,7 @@ export async function handOverWalkInSale(
   const ctx = await requirePermission("pharmacy:dispense");
   if (!ctx.hospitalId) return { ok: false, error: "Hospital context missing." };
 
-  const admin = createSupabaseAdminClient();
+  const admin = createSupabaseAdminClient(ctx.userId);
   const { data: hospital } = await admin
     .from("hospitals")
     .select("timezone")

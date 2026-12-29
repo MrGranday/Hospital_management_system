@@ -5,7 +5,6 @@ import { parseSessionClaims } from "@/lib/auth/claims";
 import { resolveRoute } from "@/lib/auth/routing";
 import { getPublicEnv } from "@/lib/env";
 import { buildSecurityHeaders } from "@/lib/security/headers";
-import { checkRateLimit, getClientIp } from "@/lib/security/rate-limit";
 
 function applySecurityHeaders(response: NextResponse): NextResponse {
   for (const { key, value } of buildSecurityHeaders()) {
@@ -28,22 +27,6 @@ function redirectTo(request: NextRequest, response: NextResponse, pathname: stri
 
 export default async function proxy(request: NextRequest): Promise<NextResponse> {
   const { pathname } = request.nextUrl;
-
-  if (request.method === "POST" && (pathname === "/login" || pathname === "/mfa")) {
-    const ip = getClientIp(request.headers);
-    const rate = checkRateLimit(`auth-post:${pathname}:${ip}`, {
-      limit: 20,
-      windowMs: 5 * 60_000,
-    });
-    if (!rate.allowed) {
-      const retryAfter = Math.max(1, Math.ceil((rate.resetAt - Date.now()) / 1000));
-      const blocked = NextResponse.json(
-        { error: "Too many authentication attempts. Try again shortly." },
-        { status: 429, headers: { "Retry-After": String(retryAfter) } },
-      );
-      return applySecurityHeaders(blocked);
-    }
-  }
 
   const env = getPublicEnv();
   let response = NextResponse.next({ request });

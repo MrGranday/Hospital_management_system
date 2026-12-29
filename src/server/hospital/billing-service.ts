@@ -17,6 +17,31 @@ export type BillLineInput = {
   unitPriceMinor: number;
 };
 
+async function isHospitalNumberTaken(
+  admin: ReturnType<typeof createSupabaseAdminClient>,
+  hospitalId: string,
+  counterKey: "patient_mrn" | "bill_no",
+  candidate: string,
+): Promise<boolean> {
+  const result =
+    counterKey === "patient_mrn"
+      ? await admin
+          .from("patients")
+          .select("id")
+          .eq("hospital_id", hospitalId)
+          .eq("mrn", candidate)
+          .maybeSingle()
+      : await admin
+          .from("invoices")
+          .select("id")
+          .eq("hospital_id", hospitalId)
+          .eq("bill_no", candidate)
+          .maybeSingle();
+
+  if (result.error) throw new Error(result.error.message);
+  return Boolean(result.data);
+}
+
 export async function nextHospitalNumber(
   hospitalId: string,
   counterKey: "patient_mrn" | "bill_no",
@@ -24,7 +49,7 @@ export async function nextHospitalNumber(
 ): Promise<string> {
   const admin = createSupabaseAdminClient();
 
-  for (let attempt = 0; attempt < 10; attempt++) {
+  for (let attempt = 0; attempt < 100; attempt++) {
     const { data: existing } = await admin
       .from("hospital_counters")
       .select("value")
@@ -33,12 +58,18 @@ export async function nextHospitalNumber(
       .maybeSingle();
 
     if (!existing) {
+      const candidate = `${prefix}-1001`;
       const { error: insertErr } = await admin.from("hospital_counters").insert({
         hospital_id: hospitalId,
         counter_key: counterKey,
         value: 1001,
       });
-      if (!insertErr) return `${prefix}-1001`;
+      if (!insertErr) {
+        if (!(await isHospitalNumberTaken(admin, hospitalId, counterKey, candidate))) {
+          return candidate;
+        }
+        continue;
+      }
       if (insertErr.code !== "23505") throw new Error(insertErr.message);
       continue;
     }
@@ -55,7 +86,12 @@ export async function nextHospitalNumber(
       .maybeSingle();
 
     if (updateErr) throw new Error(updateErr.message);
-    if (updated) return `${prefix}-${nextVal}`;
+    if (!updated) continue;
+
+    const candidate = `${prefix}-${nextVal}`;
+    if (!(await isHospitalNumberTaken(admin, hospitalId, counterKey, candidate))) {
+      return candidate;
+    }
   }
 
   throw new Error("Could not allocate a unique hospital number. Please try again.");
@@ -70,7 +106,7 @@ export async function createBillForModule(input: {
   category: BillCategory;
   lines: BillLineInput[];
 }): Promise<{ invoiceId: string; billNo: string; totalMinor: number }> {
-  const admin = createSupabaseAdminClient();
+  const admin = createSupabaseAdminClient(input.actorUserId);
   const billNo = await nextHospitalNumber(input.hospitalId, "bill_no", "B");
 
   const totalMinor = input.lines.reduce(
@@ -138,7 +174,7 @@ export async function cancelUnpaidBill(input: {
   invoiceId: string;
   reason: string;
 }): Promise<void> {
-  const admin = createSupabaseAdminClient();
+  const admin = createSupabaseAdminClient(input.actorUserId);
   const { data: inv } = await admin
     .from("invoices")
     .select("id, paid_minor, status")

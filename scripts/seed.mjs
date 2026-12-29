@@ -47,6 +47,8 @@ if (!seedPassword || seedPassword.length < 12) {
   process.exit(1);
 }
 
+const OLD_PROJECT_REF = "ptzkkbqxjampmukdmkfx";
+
 const projectRef = (() => {
   try {
     return new URL(supabaseUrl).hostname.split(".")[0];
@@ -54,6 +56,13 @@ const projectRef = (() => {
     return "unknown";
   }
 })();
+
+if (projectRef === OLD_PROJECT_REF && process.env.ALLOW_RESET_PROJECT_SEED !== "true") {
+  console.error(
+    `Refusing to seed (${OLD_PROJECT_REF}) without ALLOW_RESET_PROJECT_SEED=true.`,
+  );
+  process.exit(1);
+}
 
 console.log(`Seeding target Supabase project: ${projectRef} (${supabaseUrl})`);
 
@@ -125,6 +134,24 @@ async function ensureHospital({ code, name_en, name_local, has_ipd }) {
   if (setErr) throw setErr;
 
   return inserted.id;
+}
+
+async function ensureDefaultExpenseCategory(hospitalId, createdBy) {
+  const { data: existing, error: selectErr } = await admin
+    .from("expense_categories")
+    .select("id")
+    .eq("hospital_id", hospitalId)
+    .eq("name", "General")
+    .maybeSingle();
+  if (selectErr) throw selectErr;
+  if (existing) return;
+
+  const { error } = await admin.from("expense_categories").insert({
+    hospital_id: hospitalId,
+    name: "General",
+    created_by: createdBy,
+  });
+  if (error) throw error;
 }
 
 async function ensureUser({ hospitalId, hospitalCode, username, fullName, role }) {
@@ -236,13 +263,16 @@ async function run() {
     fullName: "Test Finance Manager",
     role: "finance_manager",
   });
-  await ensureUser({
+  const clinicAdminId = await ensureUser({
     hospitalId: testClinicId,
     hospitalCode: "test-clinic",
     username: "clinic.admin",
     fullName: "Test Clinic Admin",
     role: "hospital_admin",
   });
+
+  await ensureDefaultExpenseCategory(testHospitalId, adminId);
+  await ensureDefaultExpenseCategory(testClinicId, clinicAdminId);
 
   // 4. 2 Departments
   const deptNames = ["General Medicine", "Pediatrics"];
@@ -344,17 +374,44 @@ async function run() {
       .eq("hospital_id", testHospitalId)
       .eq("item_id", itemId)
       .maybeSingle();
+    let batchId = batchExist?.id;
     if (!batchExist) {
-      const { error: batchErr } = await admin.from("item_batches").insert({
+      const purchasePriceMinor = Math.max(1, Math.floor(m.price * 0.6));
+      const { data: batch, error: batchErr } = await admin
+        .from("item_batches")
+        .insert({
+          hospital_id: testHospitalId,
+          item_id: itemId,
+          quantity: m.qty,
+          expiry_date: m.exp,
+          purchase_price_minor: purchasePriceMinor,
+          supplier_name: "Kabul Pharma Wholesale",
+          created_by: adminId,
+        })
+        .select("id")
+        .single();
+      if (batchErr) throw batchErr;
+      batchId = batch.id;
+    }
+
+    const { data: receiveMovement } = await admin
+      .from("stock_movements")
+      .select("id")
+      .eq("hospital_id", testHospitalId)
+      .eq("batch_id", batchId)
+      .eq("movement_type", "receive")
+      .maybeSingle();
+    if (!receiveMovement) {
+      const { error: movementErr } = await admin.from("stock_movements").insert({
         hospital_id: testHospitalId,
         item_id: itemId,
-        quantity: m.qty,
-        expiry_date: m.exp,
-        purchase_price_minor: Math.max(1, Math.floor(m.price * 0.6)),
-        supplier_name: "Kabul Pharma Wholesale",
+        batch_id: batchId,
+        quantity_change: m.qty,
+        movement_type: "receive",
+        note: "Supplier: Kabul Pharma Wholesale",
         created_by: adminId,
       });
-      if (batchErr) throw batchErr;
+      if (movementErr) throw movementErr;
     }
   }
 
@@ -441,6 +498,24 @@ async function run() {
     );
     if (error) throw error;
   }
+  const { data: existingMrnCounter } = await admin
+    .from("hospital_counters")
+    .select("value")
+    .eq("hospital_id", testHospitalId)
+    .eq("counter_key", "patient_mrn")
+    .maybeSingle();
+  const highestSeedMrn = Math.max(
+    ...patients.map((p) => Number(p.mrn.replace(/\D/g, ""))),
+  );
+  const { error: mrnCounterError } = await admin.from("hospital_counters").upsert(
+    {
+      hospital_id: testHospitalId,
+      counter_key: "patient_mrn",
+      value: Math.max(Number(existingMrnCounter?.value ?? 0), highestSeedMrn),
+    },
+    { onConflict: "hospital_id,counter_key" },
+  );
+  if (mrnCounterError) throw mrnCounterError;
 
   console.log("Seed completed successfully.");
   console.log("Hospital code: test-hospital (has_ipd=true), test-clinic (has_ipd=false)");

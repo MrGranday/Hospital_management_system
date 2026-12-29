@@ -11,10 +11,16 @@ import {
   logoExtensionForMime,
 } from "@/lib/logo";
 import {
+  buildHospitalLogoPath,
+  isSafeHospitalLogoPath,
+  processHospitalLogo,
+} from "@/server/hospital/logo-image";
+import {
   parseDoctorSettingsFormData,
   settingsToDbRow,
 } from "@/lib/print/doctor-settings";
 import { requirePermission } from "@/server/auth/require-permission";
+import { invalidateHospitalMetaCache } from "@/server/hospital/cache";
 import { saveOwnPrescriptionSettings } from "@/server/hospital/opd";
 import {
   createHospitalStaffUser,
@@ -83,6 +89,7 @@ export async function updateHospitalSetupAction(formData: FormData): Promise<Act
 
   if (sErr) return { ok: false, error: sErr.message };
 
+  invalidateHospitalMetaCache(ctx.hospitalId);
   revalidatePath("/app/settings");
   return { ok: true };
 }
@@ -101,7 +108,10 @@ export async function uploadHospitalLogoAction(formData: FormData): Promise<Acti
     return { ok: false, error: "Logo must be 2 MB or smaller." };
   }
 
-  const admin = createSupabaseAdminClient();
+  const processed = await processHospitalLogo(new Uint8Array(await logo.arrayBuffer()));
+  if (!processed.ok) return { ok: false, error: processed.error };
+
+  const admin = createSupabaseAdminClient(ctx.userId);
   const { data: hospital } = await admin
     .from("hospitals")
     .select("logo_path")
@@ -109,11 +119,10 @@ export async function uploadHospitalLogoAction(formData: FormData): Promise<Acti
     .maybeSingle();
   if (!hospital) return { ok: false, error: "Hospital not found." };
 
-  const path = `${ctx.hospitalId}/logo-${Date.now()}.${ext}`;
-  const bytes = new Uint8Array(await logo.arrayBuffer());
+  const path = await buildHospitalLogoPath(ctx.hospitalId);
   const { error: uploadErr } = await admin.storage
     .from(HOSPITAL_LOGO_BUCKET)
-    .upload(path, bytes, { contentType: logo.type, upsert: false });
+    .upload(path, processed.bytes, { contentType: "image/png", upsert: false });
   if (uploadErr) return { ok: false, error: uploadErr.message };
 
   const { error: updateErr } = await admin
@@ -125,7 +134,11 @@ export async function uploadHospitalLogoAction(formData: FormData): Promise<Acti
     return { ok: false, error: updateErr.message };
   }
 
-  if (hospital.logo_path && hospital.logo_path !== path) {
+  if (
+    hospital.logo_path &&
+    hospital.logo_path !== path &&
+    isSafeHospitalLogoPath(ctx.hospitalId, hospital.logo_path)
+  ) {
     await admin.storage.from(HOSPITAL_LOGO_BUCKET).remove([hospital.logo_path]);
   }
 

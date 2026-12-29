@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useOptimistic, useState, useTransition } from "react";
 
 import {
   applyDiscountAction,
@@ -24,6 +24,21 @@ type CashierTab = "bills" | "checkout" | "refunds";
 
 export function CashierView({ initial }: { initial: CashierPageData }) {
   const [data, setData] = useState<CashierPageData>(initial);
+  const [optimisticBills, applyOptimisticPayment] = useOptimistic(
+    data.bills,
+    (bills, update: { invoiceId: string; amount: number }) =>
+      bills.map((b) => {
+        if (b.id !== update.invoiceId) return b;
+        const paid = Math.min(b.total_minor - b.discount_minor, b.paid_minor + update.amount);
+        const balance = Math.max(0, b.total_minor - b.discount_minor - paid);
+        return {
+          ...b,
+          paid_minor: paid,
+          balance_minor: balance,
+          status: balance === 0 ? "paid" : "partial",
+        };
+      }),
+  );
   const [query, setQuery] = useState("");
   const [pending, startTransition] = useTransition();
   const [message, setMessage] = useState<{ type: "ok" | "err"; text: string } | null>(null);
@@ -47,8 +62,8 @@ export function CashierView({ initial }: { initial: CashierPageData }) {
     return () => window.clearInterval(timer);
   }, [query, startTransition]);
 
-  const openBills = data.bills.filter((b) => b.status === "unpaid" || b.status === "partial");
-  const paidBills = data.bills.filter((b) => b.status === "paid");
+  const openBills = optimisticBills.filter((b) => b.status === "unpaid" || b.status === "partial");
+  const paidBills = optimisticBills.filter((b) => b.status === "paid");
   const pendingRefunds = data.refunds.filter((r) => r.status === "pending");
   const reviewedRefunds = data.refunds.filter((r) => r.status !== "pending");
 
@@ -194,19 +209,23 @@ export function CashierView({ initial }: { initial: CashierPageData }) {
                     isAdmin={data.isAdmin}
                     onCollect={async (amount) => {
                       setMessage(null);
-                      const fd = new FormData();
-                      fd.set("invoiceId", bill.id);
-                      fd.set("amountMinor", String(amount));
-                      const res = await collectPaymentAction(fd);
-                      if (!res.ok) {
-                        setMessage({ type: "err", text: res.error });
-                      } else {
-                        setMessage({
-                          type: "ok",
-                          text: `Collected ${amount} AFN on ${bill.bill_no} (${res.newStatus}).`,
-                        });
-                        refresh();
-                      }
+                      startTransition(async () => {
+                        applyOptimisticPayment({ invoiceId: bill.id, amount });
+                        const fd = new FormData();
+                        fd.set("invoiceId", bill.id);
+                        fd.set("amountMinor", String(amount));
+                        const res = await collectPaymentAction(fd);
+                        if (!res.ok) {
+                          setMessage({ type: "err", text: res.error });
+                        } else {
+                          setMessage({
+                            type: "ok",
+                            text: `Collected ${amount} AFN on ${bill.bill_no} (${res.newStatus}).`,
+                          });
+                          const fresh = await searchCashierAction(query);
+                          setData(fresh);
+                        }
+                      });
                     }}
                     onApplyDiscount={(discountMinor, reason) =>
                       handleApplyDiscount(bill, discountMinor, reason)

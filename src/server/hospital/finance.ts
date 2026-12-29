@@ -6,6 +6,7 @@ import {
   todayInTimeZone,
 } from "@/lib/time/hospital-time";
 import { requirePermission } from "@/server/auth/require-permission";
+import { createSupabaseAdminClient } from "@/server/supabase/admin";
 import { createSupabaseServerClient } from "@/server/supabase/server";
 
 export type FinanceReportData = {
@@ -14,6 +15,7 @@ export type FinanceReportData = {
   incomeBySource: Record<string, number>;
   totalIncomeMinor: number;
   totalExpensesMinor: number;
+  totalMedicinePurchasesMinor: number;
   totalRefundsMinor: number;
   netMinor: number;
   outstandingMinor: number;
@@ -34,6 +36,7 @@ export async function getFinanceReport(
 ): Promise<FinanceReportData> {
   const ctx = await requirePermission("finance:read");
   const supabase = await createSupabaseServerClient();
+  const admin = ctx.hospitalId ? createSupabaseAdminClient(ctx.userId) : null;
   const { data: hospital } = ctx.hospitalId
     ? await supabase
         .from("hospitals")
@@ -54,6 +57,7 @@ export async function getFinanceReport(
       incomeBySource: {},
       totalIncomeMinor: 0,
       totalExpensesMinor: 0,
+      totalMedicinePurchasesMinor: 0,
       totalRefundsMinor: 0,
       netMinor: 0,
       outstandingMinor: 0,
@@ -75,6 +79,7 @@ export async function getFinanceReport(
     { data: refunds },
     { data: categories },
     { data: profiles },
+    { data: stockReceipts },
   ] = await Promise.all([
     supabase
       .from("payments")
@@ -106,11 +111,38 @@ export async function getFinanceReport(
       .select("id, name")
       .eq("hospital_id", ctx.hospitalId)
       .order("name"),
-    supabase
+    (admin ?? supabase)
       .from("profiles")
       .select("user_id, full_name")
       .eq("hospital_id", ctx.hospitalId),
+    supabase
+      .from("stock_movements")
+      .select("batch_id, quantity_change")
+      .eq("hospital_id", ctx.hospitalId)
+      .eq("movement_type", "receive")
+      .gt("quantity_change", 0)
+      .gte("created_at", fromIso)
+      .lt("created_at", toExclusiveIso),
   ]);
+
+  const receiptBatchIds = [
+    ...new Set(
+      (stockReceipts ?? [])
+        .map((movement) => movement.batch_id)
+        .filter((id): id is string => Boolean(id)),
+    ),
+  ];
+  const { data: purchaseBatches } =
+    receiptBatchIds.length > 0
+      ? await supabase
+          .from("item_batches")
+          .select("id, purchase_price_minor")
+          .eq("hospital_id", ctx.hospitalId)
+          .in("id", receiptBatchIds)
+      : { data: [] as Array<{ id: string; purchase_price_minor: number }> };
+  const purchasePriceMap = new Map(
+    (purchaseBatches ?? []).map((batch) => [batch.id, batch.purchase_price_minor]),
+  );
 
   const invCatMap = new Map((invoices ?? []).map((i) => [i.id, i.category]));
   const catMap = new Map((categories ?? []).map((c) => [c.id, c.name]));
@@ -140,6 +172,10 @@ export async function getFinanceReport(
   }
 
   const totalExpensesMinor = (expenses ?? []).reduce((s, e) => s + e.amount_minor, 0);
+  const totalMedicinePurchasesMinor = (stockReceipts ?? []).reduce((sum, movement) => {
+    const unitCost = movement.batch_id ? purchasePriceMap.get(movement.batch_id) ?? 0 : 0;
+    return sum + movement.quantity_change * unitCost;
+  }, 0);
   const totalRefundsMinor = (refunds ?? []).reduce((s, r) => s + r.amount_minor, 0);
   const outstandingMinor = (invoices ?? []).reduce(
     (s, i) => s + Math.max(0, i.total_minor - i.discount_minor - i.paid_minor),
@@ -152,8 +188,13 @@ export async function getFinanceReport(
     incomeBySource,
     totalIncomeMinor,
     totalExpensesMinor,
+    totalMedicinePurchasesMinor,
     totalRefundsMinor,
-    netMinor: totalIncomeMinor - totalExpensesMinor - totalRefundsMinor,
+    netMinor:
+      totalIncomeMinor -
+      totalExpensesMinor -
+      totalMedicinePurchasesMinor -
+      totalRefundsMinor,
     outstandingMinor,
     collectionByCashier: [...cashierTotals.entries()].map(([id, amountMinor]) => ({
       cashierName: nameMap.get(id) ?? "Cashier",

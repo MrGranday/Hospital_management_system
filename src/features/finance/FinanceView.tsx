@@ -33,6 +33,7 @@ export function FinanceView({ initial }: { initial: FinanceReportData }) {
       ...Object.entries(report.incomeBySource).map(([k, v]) => [SOURCE_LABELS[k] ?? k, String(v)]),
       ["Total Income", String(report.totalIncomeMinor)],
       ["Total Expenses", String(report.totalExpensesMinor)],
+      ["Total Medicine Purchases", String(report.totalMedicinePurchasesMinor)],
       ["Total Refunds", String(report.totalRefundsMinor)],
       ["Net", String(report.netMinor)],
       ["Outstanding", String(report.outstandingMinor)],
@@ -84,7 +85,7 @@ export function FinanceView({ initial }: { initial: FinanceReportData }) {
         </Button>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <Card>
           <CardHeader className="pb-2">
             <CardTitle className="text-xs text-muted-foreground">Money In</CardTitle>
@@ -95,10 +96,26 @@ export function FinanceView({ initial }: { initial: FinanceReportData }) {
         </Card>
         <Card>
           <CardHeader className="pb-2">
-            <CardTitle className="text-xs text-muted-foreground">Expenses & Refunds</CardTitle>
+            <CardTitle className="text-xs text-muted-foreground">Expenses</CardTitle>
           </CardHeader>
           <CardContent className="text-2xl font-bold text-amber-700">
-            {(report.totalExpensesMinor + report.totalRefundsMinor).toLocaleString()} AFN
+            {report.totalExpensesMinor.toLocaleString()} AFN
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-xs text-muted-foreground">Medicine Purchases</CardTitle>
+          </CardHeader>
+          <CardContent className="text-2xl font-bold text-amber-700">
+            {report.totalMedicinePurchasesMinor.toLocaleString()} AFN
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-xs text-muted-foreground">Refunds</CardTitle>
+          </CardHeader>
+          <CardContent className="text-2xl font-bold text-amber-700">
+            {report.totalRefundsMinor.toLocaleString()} AFN
           </CardContent>
         </Card>
         <Card>

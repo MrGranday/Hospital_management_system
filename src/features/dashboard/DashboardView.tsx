@@ -6,7 +6,81 @@ import { ArrowRight } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import type { RoleDashboardData } from "@/server/hospital/dashboard";
 
+const SOURCE_LABELS: Record<string, string> = {
+  appointment: "Appointments",
+  pharmacy_patient: "Pharmacy (patient)",
+  pharmacy_walkin: "Pharmacy (walk-in)",
+  lab_patient: "Lab (patient)",
+  lab_walkin: "Lab (walk-in)",
+  bed_stay: "Bed Stay",
+  other: "Other",
+};
+
+function StatCard({
+  label,
+  value,
+  tone = "primary",
+}: {
+  label: string;
+  value: React.ReactNode;
+  tone?: "primary" | "green" | "amber";
+}) {
+  const border =
+    tone === "green"
+      ? "border-t-[#15803D]"
+      : tone === "amber"
+        ? "border-t-[#B45309]"
+        : "border-t-primary";
+  const valueTone =
+    tone === "green" ? "text-[#15623A]" : tone === "amber" ? "text-[#9A4206]" : "";
+  return (
+    <Card className={`border-t-2 ${border}`}>
+      <CardHeader className="pb-1">
+        <CardTitle className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+          {label}
+        </CardTitle>
+      </CardHeader>
+      <CardContent className={`text-3xl font-bold tabular-nums ${valueTone}`}>{value}</CardContent>
+    </Card>
+  );
+}
+
+function Money({ amountMinor }: { amountMinor: number }) {
+  return (
+    <>
+      {amountMinor.toLocaleString()}{" "}
+      <span className="text-base font-semibold">AFN</span>
+    </>
+  );
+}
+
+function QuickLink({
+  href,
+  label,
+  primary = false,
+}: {
+  href: string;
+  label: string;
+  primary?: boolean;
+}) {
+  return (
+    <Link
+      href={href}
+      className={
+        primary
+          ? "inline-flex h-11 items-center gap-2 rounded-md bg-primary px-5 text-sm font-medium text-primary-foreground hover:bg-[#0B3A47]"
+          : "inline-flex h-11 items-center gap-2 rounded-md border border-input bg-card px-5 text-sm font-medium hover:bg-secondary"
+      }
+    >
+      {label}
+      <ArrowRight className="h-4 w-4" />
+    </Link>
+  );
+}
+
 export function DashboardView({ data }: { data: RoleDashboardData }) {
+  const isAdmin = data.role === "hospital_admin";
+
   return (
     <div className="space-y-6">
       <div className="border-b border-border pb-4">
@@ -19,198 +93,239 @@ export function DashboardView({ data }: { data: RoleDashboardData }) {
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {(data.role === "hospital_admin" || data.role === "receptionist") && (
-          <Card className="border-t-2 border-t-primary">
-            <CardHeader className="pb-1">
-              <CardTitle className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                Today&apos;s Visits
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="text-3xl font-bold tabular-nums">
-              {data.todayPatientsCount}
-            </CardContent>
-          </Card>
+        {isAdmin && (
+          <>
+            <StatCard label="Today's Patients" value={data.todayPatientsCount} />
+            <StatCard
+              label="Today's Income"
+              value={<Money amountMinor={data.todayIncomeMinor} />}
+              tone="green"
+            />
+            {data.hasIpd && (
+              <StatCard
+                label="Occupied Beds"
+                value={
+                  <>
+                    {data.occupiedBedsCount}{" "}
+                    <span className="text-base font-normal text-muted-foreground">
+                      / {data.totalBedsCount}
+                    </span>
+                  </>
+                }
+              />
+            )}
+            <StatCard
+              label="Outstanding Money"
+              value={<Money amountMinor={data.outstandingMinor} />}
+              tone="amber"
+            />
+          </>
         )}
 
-        {(data.role === "hospital_admin" ||
-          data.role === "cashier" ||
-          data.role === "finance_manager") && (
-          <Card className="border-t-2 border-t-[#15803D]">
-            <CardHeader className="pb-1">
-              <CardTitle className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                Today&apos;s Collection
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="text-3xl font-bold tabular-nums text-[#15623A]">
-              {data.todayIncomeMinor.toLocaleString()} <span className="text-base font-semibold">AFN</span>
-            </CardContent>
-          </Card>
-        )}
-
-        {(data.role === "hospital_admin" ||
-          data.role === "cashier" ||
-          data.role === "finance_manager") && (
-          <Card className="border-t-2 border-t-[#B45309]">
-            <CardHeader className="pb-1">
-              <CardTitle className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                Outstanding Balance
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="text-3xl font-bold tabular-nums text-[#9A4206]">
-              {data.outstandingMinor.toLocaleString()} <span className="text-base font-semibold">AFN</span>
-            </CardContent>
-          </Card>
-        )}
-
-        {data.hasIpd &&
-          (data.role === "hospital_admin" || data.role === "ward_staff") && (
-            <Card className="border-t-2 border-t-primary">
-              <CardHeader className="pb-1">
-                <CardTitle className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                  Occupied Beds
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="text-3xl font-bold tabular-nums">
-                {data.occupiedBedsCount} <span className="text-base font-normal text-muted-foreground">/ {data.totalBedsCount}</span>
-              </CardContent>
-            </Card>
-          )}
-
-        {data.role === "doctor" && (
-          <Card className="border-t-2 border-t-primary">
-            <CardHeader className="pb-1">
-              <CardTitle className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                My Present Patients
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="text-3xl font-bold tabular-nums">
-              {data.myQueueCount}
-            </CardContent>
-          </Card>
+        {data.role === "receptionist" && (
+          <>
+            <StatCard label="Today's Appointments" value={data.todayAppointmentsCount} />
+            <StatCard
+              label="Doctor Queues"
+              value={data.doctorQueues.reduce((sum, queue) => sum + queue.queueCount, 0)}
+            />
+          </>
         )}
 
         {data.role === "cashier" && (
-          <Card className="border-t-2 border-t-[#B45309]">
-            <CardHeader className="pb-1">
-              <CardTitle className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                Unpaid Bills
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="text-3xl font-bold tabular-nums">
-              {data.unpaidBillsCount}
-            </CardContent>
-          </Card>
+          <>
+            <StatCard
+              label="Today's Collection"
+              value={<Money amountMinor={data.todayIncomeMinor} />}
+              tone="green"
+            />
+            <StatCard
+              label="Outstanding Balance"
+              value={<Money amountMinor={data.outstandingMinor} />}
+              tone="amber"
+            />
+            <StatCard label="Unpaid Bills" value={data.unpaidBillsCount} />
+          </>
+        )}
+
+        {data.role === "doctor" && (
+          <>
+            <StatCard label="My Present Patients" value={data.myQueueCount} />
+            <StatCard label="All Present Patients" value={data.allPresentCount} />
+          </>
         )}
 
         {data.role === "pharmacist" && (
-          <Card className="border-t-2 border-t-primary">
-            <CardHeader className="pb-1">
-              <CardTitle className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                Pending Prescriptions
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="text-3xl font-bold tabular-nums">
-              {data.pendingRxCount}
-            </CardContent>
-          </Card>
+          <>
+            <StatCard label="New Prescriptions" value={data.rxNewCount} />
+            <StatCard
+              label="Waiting for Payment"
+              value={data.rxWaitingPaymentCount}
+              tone="amber"
+            />
+            <StatCard
+              label="Ready to Give"
+              value={data.rxReadyCount}
+              tone="green"
+            />
+          </>
         )}
 
         {data.role === "lab_technician" && (
-          <Card className="border-t-2 border-t-primary">
-            <CardHeader className="pb-1">
-              <CardTitle className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                Active Lab Orders
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="text-3xl font-bold tabular-nums">
-              {data.pendingLabCount}
-            </CardContent>
-          </Card>
+          <>
+            <StatCard label="New Orders" value={data.labNewCount} />
+            <StatCard
+              label="Waiting for Payment"
+              value={data.labWaitingPaymentCount}
+              tone="amber"
+            />
+            <StatCard label="In Progress" value={data.labInProgressCount} />
+            <StatCard label="Done" value={data.labDoneCount} tone="green" />
+          </>
+        )}
+
+        {data.role === "ward_staff" && data.hasIpd && (
+          <>
+            <StatCard
+              label="Occupied Beds"
+              value={
+                <>
+                  {data.occupiedBedsCount}{" "}
+                  <span className="text-base font-normal text-muted-foreground">
+                    / {data.totalBedsCount}
+                  </span>
+                </>
+              }
+            />
+            <StatCard label="Free Beds" value={data.freeBedsCount} tone="green" />
+          </>
+        )}
+
+        {data.role === "finance_manager" && data.financeToday && (
+          <>
+            <StatCard
+              label="Today's Income"
+              value={<Money amountMinor={data.financeToday.totalIncomeMinor} />}
+              tone="green"
+            />
+            <StatCard
+              label="Today's Expenses"
+              value={<Money amountMinor={data.financeToday.totalExpensesMinor} />}
+              tone="amber"
+            />
+            <StatCard
+              label="Net Today"
+              value={<Money amountMinor={data.financeToday.netMinor} />}
+              tone={data.financeToday.netMinor >= 0 ? "green" : "amber"}
+            />
+            <StatCard
+              label="Outstanding Balance"
+              value={<Money amountMinor={data.financeToday.outstandingMinor} />}
+              tone="amber"
+            />
+          </>
         )}
       </div>
+
+      {data.role === "receptionist" && (
+        <Card>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-base">Doctor Queues</CardTitle>
+          </CardHeader>
+          <CardContent>
+            {data.doctorQueues.length === 0 ? (
+              <p className="text-sm text-muted-foreground">
+                No checked-in patients are waiting for a doctor today.
+              </p>
+            ) : (
+              <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                {data.doctorQueues.map((queue) => (
+                  <div
+                    key={queue.doctorId}
+                    className="flex items-center justify-between rounded-md border border-border bg-card px-3 py-2"
+                  >
+                    <span className="text-sm font-medium">{queue.doctorName}</span>
+                    <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-semibold tabular-nums">
+                      {queue.queueCount} waiting
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      )}
+
+      {data.role === "finance_manager" && data.financeToday && (
+        <Card>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-base">Today&apos;s Income by Source</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              {Object.entries(data.financeToday.incomeBySource).map(([source, amount]) => (
+                <div key={source} className="rounded-md border border-border bg-card px-3 py-2">
+                  <div className="text-xs text-muted-foreground">
+                    {SOURCE_LABELS[source] ?? source}
+                  </div>
+                  <div className="mt-1 font-semibold tabular-nums">
+                    <Money amountMinor={amount} />
+                  </div>
+                </div>
+              ))}
+            </div>
+            <p className="mt-3 text-xs text-muted-foreground">
+              Medicine purchases today:{" "}
+              {data.financeToday.totalMedicinePurchasesMinor.toLocaleString()} AFN · Refunds today:{" "}
+              {data.financeToday.totalRefundsMinor.toLocaleString()} AFN
+            </p>
+          </CardContent>
+        </Card>
+      )}
 
       <div className="flex flex-wrap gap-3">
         {data.role === "receptionist" && (
           <>
-            <Link
-              href="/app/patients"
-              className="inline-flex h-11 items-center gap-2 rounded-md bg-primary px-5 text-sm font-medium text-primary-foreground hover:bg-[#0B3A47]"
-            >
-              Search / Register Patient
-              <ArrowRight className="h-4 w-4" />
-            </Link>
-            <Link
-              href="/app/appointments"
-              className="inline-flex h-11 items-center gap-2 rounded-md border border-input bg-card px-5 text-sm font-medium hover:bg-secondary"
-            >
-              Book Appointment
-            </Link>
+            <QuickLink href="/app/patients" label="Search / Register Patient" primary />
+            <QuickLink href="/app/appointments" label="Book Appointment" />
           </>
         )}
-        {data.role === "doctor" && (
-          <Link
-            href="/app/opd"
-            className="inline-flex h-11 items-center gap-2 rounded-md bg-primary px-5 text-sm font-medium text-primary-foreground hover:bg-[#0B3A47]"
-          >
-            Open Doctor OPD
-            <ArrowRight className="h-4 w-4" />
-          </Link>
-        )}
+        {data.role === "doctor" && <QuickLink href="/app/opd" label="Open Doctor OPD" primary />}
         {data.role === "cashier" && (
-          <Link
-            href="/app/cashier"
-            className="inline-flex h-11 items-center gap-2 rounded-md bg-primary px-5 text-sm font-medium text-primary-foreground hover:bg-[#0B3A47]"
-          >
-            Open Cashier Desk
-            <ArrowRight className="h-4 w-4" />
-          </Link>
+          <QuickLink href="/app/cashier" label="Open Cashier Desk" primary />
         )}
         {data.role === "pharmacist" && (
-          <Link
-            href="/app/pharmacy"
-            className="inline-flex h-11 items-center gap-2 rounded-md bg-primary px-5 text-sm font-medium text-primary-foreground hover:bg-[#0B3A47]"
-          >
-            Open Pharmacy
-            <ArrowRight className="h-4 w-4" />
-          </Link>
+          <QuickLink href="/app/pharmacy" label="Open Pharmacy" primary />
         )}
         {data.role === "lab_technician" && (
-          <Link
-            href="/app/lab"
-            className="inline-flex h-11 items-center gap-2 rounded-md bg-primary px-5 text-sm font-medium text-primary-foreground hover:bg-[#0B3A47]"
-          >
-            Open Lab &amp; Radiology
-            <ArrowRight className="h-4 w-4" />
-          </Link>
+          <QuickLink href="/app/lab" label="Open Lab & Radiology" primary />
         )}
         {data.role === "ward_staff" && data.hasIpd && (
-          <Link
-            href="/app/ipd"
-            className="inline-flex h-11 items-center gap-2 rounded-md bg-primary px-5 text-sm font-medium text-primary-foreground hover:bg-[#0B3A47]"
-          >
-            Open Bed Board
-            <ArrowRight className="h-4 w-4" />
-          </Link>
+          <QuickLink href="/app/ipd" label="Open Bed Board" primary />
         )}
-        {data.role === "hospital_admin" && (
-          <Link
-            href="/app/cashier"
-            className="inline-flex h-11 items-center gap-2 rounded-md border border-input bg-card px-5 text-sm font-medium hover:bg-secondary"
-          >
-            Cashier &amp; Approvals
-            <ArrowRight className="h-4 w-4" />
-          </Link>
-        )}
-        {(data.role === "finance_manager" || data.role === "hospital_admin") && (
-          <Link
-            href="/app/finance"
-            className="inline-flex h-11 items-center gap-2 rounded-md bg-primary px-5 text-sm font-medium text-primary-foreground hover:bg-[#0B3A47]"
-          >
-            Open Finance Report
-            <ArrowRight className="h-4 w-4" />
-          </Link>
+        {data.role === "finance_manager" && (
+          <QuickLink href="/app/finance" label="Open Finance Report" primary />
         )}
       </div>
+
+      {isAdmin && (
+        <div className="space-y-3">
+          <h2 className="text-base font-semibold">All Modules</h2>
+          <div className="flex flex-wrap gap-3">
+            <QuickLink href="/app/patients" label="Patients" />
+            <QuickLink href="/app/appointments" label="Appointments" />
+            <QuickLink href="/app/opd" label="Doctor OPD" />
+            <QuickLink href="/app/cashier" label="Cashier & Approvals" />
+            <QuickLink href="/app/pharmacy" label="Pharmacy" />
+            <QuickLink href="/app/lab" label="Lab & Radiology" />
+            {data.hasIpd && <QuickLink href="/app/ipd" label="Wards & Beds" />}
+            <QuickLink href="/app/finance" label="Finance" />
+            <QuickLink href="/app/settings" label="Hospital Setup" />
+            <QuickLink href="/app/staff" label="Staff" />
+            <QuickLink href="/app/activity-log" label="Activity Log" />
+          </div>
+        </div>
+      )}
     </div>
   );
 }

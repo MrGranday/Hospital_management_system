@@ -61,8 +61,8 @@ export function OpdView({ initial }: { initial: OpdPageData }) {
   const visibleQueue =
     tab === "mine" ? initial.queue.filter((q) => q.isMyPatient) : initial.queue;
 
-  function openVisit(visitId: string) {
-    setMessage(null);
+  function openVisit(visitId: string, preserveMessage = false) {
+    if (!preserveMessage) setMessage(null);
     startTransition(async () => {
       const detail = await loadOpdVisitAction(visitId);
       setSelectedVisit(detail);
@@ -215,11 +215,11 @@ export function OpdView({ initial }: { initial: OpdPageData }) {
                               if (!res.ok) {
                                 setMessage({ type: "err", text: res.error });
                               } else {
-                                setMessage({
-                                  type: "ok",
-                                  text: "Admission requested. Ward staff can assign a bed.",
-                                });
-                                openVisit(selectedVisit.visitId);
+                                  setMessage({
+                                    type: "ok",
+                                    text: "Admission requested. Ward staff can assign a bed.",
+                                  });
+                                  openVisit(selectedVisit.visitId, true);
                               }
                             });
                           }}
@@ -318,10 +318,10 @@ export function OpdView({ initial }: { initial: OpdPageData }) {
                       startTransition(async () => {
                         const res = await saveCheckupAction(fd);
                         if (!res.ok) setMessage({ type: "err", text: res.error });
-                        else {
-                          setMessage({ type: "ok", text: "Checkup saved." });
-                          openVisit(selectedVisit.visitId);
-                        }
+                          else {
+                            setMessage({ type: "ok", text: "Checkup saved." });
+                            openVisit(selectedVisit.visitId, true);
+                          }
                       });
                     }}
                     className="space-y-3"
@@ -619,8 +619,8 @@ export function OpdView({ initial }: { initial: OpdPageData }) {
                                 type: "ok",
                                 text: `Prescription saved. Bill ${res.billNo} sent to cashier.`,
                               });
-                              setRxDraft([]);
-                              openVisit(selectedVisit.visitId);
+                                setRxDraft([]);
+                                openVisit(selectedVisit.visitId, true);
                             }
                           });
                         }}
@@ -682,8 +682,8 @@ export function OpdView({ initial }: { initial: OpdPageData }) {
                               type: "ok",
                               text: `Lab order created. Bill ${res.billNo} sent to cashier.`,
                             });
-                            setSelectedTestIds([]);
-                            openVisit(selectedVisit.visitId);
+                              setSelectedTestIds([]);
+                              openVisit(selectedVisit.visitId, true);
                           }
                         });
                       }}

@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
+import { isValidIsoDate } from "@/lib/time/hospital-time";
 import { requirePermission } from "@/server/auth/require-permission";
 import {
   adjustPrescriptionToAvailableStock,
@@ -10,6 +11,7 @@ import {
   dispensePrescription,
   handOverWalkInSale,
 } from "@/server/hospital/pharmacy";
+import { createSupabaseAdminClient } from "@/server/supabase/admin";
 import { createSupabaseServerClient } from "@/server/supabase/server";
 
 export async function dispensePrescriptionAction(prescriptionId: string) {
@@ -122,42 +124,22 @@ export async function receiveStockAction(formData: FormData) {
     supplierName: formData.get("supplierName") ?? "",
   });
   if (!parsed.success) return { ok: false as const, error: "Invalid stock batch." };
+  if (!isValidIsoDate(parsed.data.expiryDate)) {
+    return { ok: false as const, error: "Pick a valid expiry date." };
+  }
 
-  const supabase = await createSupabaseServerClient();
-  const { data: batch, error } = await supabase
-    .from("item_batches")
-    .insert({
-      hospital_id: ctx.hospitalId,
-      item_id: parsed.data.itemId,
-      quantity: parsed.data.quantity,
-      expiry_date: parsed.data.expiryDate,
-      purchase_price_minor: parsed.data.purchasePriceMinor,
-      supplier_name: parsed.data.supplierName,
-      created_by: ctx.userId,
-    })
-    .select("id")
-    .single();
-
-  if (error || !batch) return { ok: false as const, error: error?.message ?? "Failed." };
-
-  const { error: movementErr } = await supabase.from("stock_movements").insert({
-    hospital_id: ctx.hospitalId,
-    item_id: parsed.data.itemId,
-    batch_id: batch.id,
-    quantity_change: parsed.data.quantity,
-    movement_type: "receive",
-    note: parsed.data.supplierName ? `Supplier: ${parsed.data.supplierName}` : "Stock received",
-    created_by: ctx.userId,
+  const admin = createSupabaseAdminClient(ctx.userId);
+  const { error } = await admin.rpc("receive_stock_batch", {
+    p_hospital_id: ctx.hospitalId,
+    p_item_id: parsed.data.itemId,
+    p_quantity: parsed.data.quantity,
+    p_expiry_date: parsed.data.expiryDate,
+    p_purchase_price_minor: parsed.data.purchasePriceMinor,
+    p_supplier_name: parsed.data.supplierName,
+    p_actor_user_id: ctx.userId,
   });
 
-  if (movementErr) {
-    await supabase
-      .from("item_batches")
-      .delete()
-      .eq("id", batch.id)
-      .eq("hospital_id", ctx.hospitalId);
-    return { ok: false as const, error: movementErr.message };
-  }
+  if (error) return { ok: false as const, error: error.message };
 
   revalidatePath("/app/pharmacy");
   return { ok: true as const };

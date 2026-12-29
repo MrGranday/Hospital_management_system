@@ -533,14 +533,14 @@ isOneToOne: false
                   ]
                 },"lab_order_items": {
                   Row: {
-                    "created_at": string,"created_by": string | null,"hospital_id": string,"id": string,"lab_order_id": string,"result": string,"status": string,"test_id": string,"updated_at": string
+                    "created_at": string,"created_by": string | null,"hospital_id": string,"id": string,"lab_order_id": string,"result": string,"result_at": string | null,"result_by": string | null,"status": string,"test_id": string,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"created_by"?: string | null,"hospital_id": string,"id"?: string,"lab_order_id": string,"result"?: string,"status"?: string,"test_id": string,"updated_at"?: string
+                    "created_at"?: string,"created_by"?: string | null,"hospital_id": string,"id"?: string,"lab_order_id": string,"result"?: string,"result_at"?: string | null,"result_by"?: string | null,"status"?: string,"test_id": string,"updated_at"?: string
                   }
                   Update: {
-                    "created_at"?: string,"created_by"?: string | null,"hospital_id"?: string,"id"?: string,"lab_order_id"?: string,"result"?: string,"status"?: string,"test_id"?: string,"updated_at"?: string
+                    "created_at"?: string,"created_by"?: string | null,"hospital_id"?: string,"id"?: string,"lab_order_id"?: string,"result"?: string,"result_at"?: string | null,"result_by"?: string | null,"status"?: string,"test_id"?: string,"updated_at"?: string
                   }
                   Relationships: [
                     {
@@ -1010,7 +1010,30 @@ isOneToOne: false
                 }
           }
           Views: {
-            [_ in never]: never
+            "hospital_audit_events": {
+              Row: {
+                "action": string,"actor_id": string | null,"actor_role": string | null,"after": Json | null,"before": Json | null,"hospital_id": string,"id": number,"occurred_at": string,"reason": string | null,"record_id": string | null,"table_name": string
+              }
+              Insert: {
+                "action": string,"actor_id"?: string | null,"actor_role"?: string | null,"after"?: Json | null,"before"?: Json | null,"hospital_id": string,"id"?: never,"occurred_at"?: string,"reason"?: string | null,"record_id"?: string | null,"table_name": string
+              }
+              Update: {
+                "action"?: string,"actor_id"?: string | null,"actor_role"?: string | null,"after"?: Json | null,"before"?: Json | null,"hospital_id"?: string,"id"?: never,"occurred_at"?: string,"reason"?: string | null,"record_id"?: string | null,"table_name"?: string
+              }
+              Relationships: []
+            },
+            "platform_audit_events": {
+              Row: {
+                "action": string,"actor_id": string | null,"actor_role": string | null,"details": Json | null,"hospital_id": string | null,"id": number,"occurred_at": string,"reason": string | null,"record_id": string | null,"table_name": string
+              }
+              Insert: {
+                "action": string,"actor_id"?: string | null,"actor_role"?: string | null,"details"?: Json | null,"hospital_id"?: string | null,"id"?: never,"occurred_at"?: string,"reason"?: string | null,"record_id"?: string | null,"table_name": string
+              }
+              Update: {
+                "action"?: string,"actor_id"?: string | null,"actor_role"?: string | null,"details"?: Json | null,"hospital_id"?: string | null,"id"?: never,"occurred_at"?: string,"reason"?: string | null,"record_id"?: string | null,"table_name"?: string
+              }
+              Relationships: []
+            }
           }
           Functions: {
             "admit_patient_to_bed":
@@ -1033,6 +1056,9 @@ isOneToOne: false
                            },
 "preload_hospital":
 { Args: { "p_code": string }; Returns: Json
+                           },
+"receive_stock_batch":
+{ Args: { "p_actor_user_id": string; "p_expiry_date": string; "p_hospital_id": string; "p_item_id": string; "p_purchase_price_minor": number; "p_quantity": number; "p_supplier_name": string }; Returns: Json
                            },
 "release_admission_bed":
 { Args: { "p_actor_user_id": string; "p_admission_id": string; "p_discharge_note": string; "p_hospital_id": string }; Returns: Json

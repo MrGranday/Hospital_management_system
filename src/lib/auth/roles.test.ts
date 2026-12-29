@@ -3,9 +3,25 @@ import { describe, expect, it } from "vitest";
 import { getAllowedPagesForRole, getNavForRole } from "./roles";
 
 describe("role navigation", () => {
-  it("keeps hospital admin sidebar to at most six items", () => {
-    expect(getNavForRole("hospital_admin", true).length).toBeLessThanOrEqual(6);
-    expect(getNavForRole("hospital_admin", false).length).toBeLessThanOrEqual(6);
+  it("gives hospital admin access to every hospital tab in the sidebar", () => {
+    const withIpd = getNavForRole("hospital_admin", true).map((n) => n.page);
+    expect(withIpd).toEqual([
+      "dashboard",
+      "patients",
+      "appointments",
+      "opd",
+      "cashier",
+      "pharmacy",
+      "lab",
+      "ipd",
+      "finance",
+      "settings",
+      "staff",
+      "activity-log",
+    ]);
+    const withoutIpd = getNavForRole("hospital_admin", false).map((n) => n.page);
+    expect(withoutIpd).not.toContain("ipd");
+    expect(withoutIpd.length).toBe(11);
   });
 
   it("lets hospital admin open the cashier page for approvals", () => {

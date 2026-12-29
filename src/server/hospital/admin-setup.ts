@@ -2,6 +2,10 @@ import "server-only";
 
 import { randomBytes } from "node:crypto";
 
+import {
+  auditFunctionalityForTable,
+  auditTablesForFunctionality,
+} from "@/lib/audit/format";
 import { toLoginIdentifier } from "@/lib/auth/identifier";
 import { isHospitalRole } from "@/lib/auth/roles";
 import { HOSPITAL_LOGO_BUCKET } from "@/lib/logo";
@@ -9,7 +13,11 @@ import {
   mapDoctorProfileSettings,
   type DoctorPrescriptionSettings,
 } from "@/lib/print/doctor-settings";
-import type { CalendarSystem } from "@/lib/time/hospital-time";
+import {
+  dayRangeInTimeZone,
+  isValidIsoDate,
+  type CalendarSystem,
+} from "@/lib/time/hospital-time";
 import { requirePermission } from "@/server/auth/require-permission";
 import { createSupabaseAdminClient } from "@/server/supabase/admin";
 import { createSupabaseServerClient } from "@/server/supabase/server";
@@ -213,7 +221,7 @@ export async function createHospitalStaffUser(input: {
     return { ok: false, error: "Invalid fixed role." };
   }
 
-  const admin = createSupabaseAdminClient();
+  const admin = createSupabaseAdminClient(ctx.userId);
   const { data: hospital } = await admin
     .from("hospitals")
     .select("code")
@@ -262,7 +270,7 @@ export async function toggleHospitalStaffActive(
     return { ok: false, error: "You cannot deactivate your own account." };
   }
 
-  const admin = createSupabaseAdminClient();
+  const admin = createSupabaseAdminClient(ctx.userId);
   const { error } = await admin
     .from("profiles")
     .update({ is_active: isActive })
@@ -279,7 +287,7 @@ export async function resetHospitalStaffPassword(
   const ctx = await requirePermission("users:manage");
   if (!ctx.hospitalId) return { ok: false, error: "Hospital context missing." };
 
-  const admin = createSupabaseAdminClient();
+  const admin = createSupabaseAdminClient(ctx.userId);
   const { data: profile } = await admin
     .from("profiles")
     .select("username")
@@ -304,18 +312,184 @@ export async function resetHospitalStaffPassword(
   return { ok: true, username: profile.username, tempPassword };
 }
 
-export async function listHospitalAuditLog(limit = 100) {
+export const AUDIT_LOG_PAGE_SIZE = 50;
+
+export type HospitalAuditLogQuery = {
+  from?: string;
+  to?: string;
+  username?: string;
+  functionality?: string;
+  action?: string;
+  page?: number;
+};
+
+export type HospitalAuditEvent = {
+  id: number;
+  occurredAt: string;
+  action: string;
+  tableName: string;
+  functionalityKey: string;
+  functionalityLabel: string;
+  actorId: string | null;
+  actorUsername: string | null;
+  actorFullName: string | null;
+  actorRole: string | null;
+  recordId: string | null;
+  reason: string | null;
+  before: unknown;
+  after: unknown;
+};
+
+export type HospitalAuditLogResult = {
+  events: HospitalAuditEvent[];
+  total: number;
+  page: number;
+  pageSize: number;
+  hospitalName: string;
+  timeZone: string;
+  filters: {
+    from: string;
+    to: string;
+    username: string;
+    functionality: string;
+    action: string;
+  };
+};
+
+const AUDIT_ACTIONS = new Set(["INSERT", "UPDATE", "DELETE"]);
+
+export async function listHospitalAuditLog(
+  query: HospitalAuditLogQuery = {},
+): Promise<HospitalAuditLogResult> {
   const ctx = await requirePermission("audit:read");
-  if (!ctx.hospitalId) return [];
+  const empty: HospitalAuditLogResult = {
+    events: [],
+    total: 0,
+    page: 1,
+    pageSize: AUDIT_LOG_PAGE_SIZE,
+    hospitalName: "",
+    timeZone: "Asia/Kabul",
+    filters: {
+      from: query.from ?? "",
+      to: query.to ?? "",
+      username: query.username?.trim() ?? "",
+      functionality: query.functionality ?? "",
+      action: query.action ?? "",
+    },
+  };
+  if (!ctx.hospitalId) return empty;
 
   const supabase = await createSupabaseServerClient();
-  const { data } = await supabase
-    .schema("audit")
-    .from("events")
-    .select("id, occurred_at, action, table_name, actor_role, record_id, reason")
-    .eq("hospital_id", ctx.hospitalId)
-    .order("occurred_at", { ascending: false })
-    .limit(limit);
+  const admin = createSupabaseAdminClient(ctx.userId);
+  const [{ data: hospital }, { data: profiles }] = await Promise.all([
+    supabase
+      .from("hospitals")
+      .select("name_en, timezone")
+      .eq("id", ctx.hospitalId)
+      .maybeSingle(),
+    admin
+      .from("profiles")
+      .select("user_id, username, full_name, role")
+      .eq("hospital_id", ctx.hospitalId),
+  ]);
 
-  return data ?? [];
+  const timeZone = hospital?.timezone ?? "Asia/Kabul";
+  const from = query.from && isValidIsoDate(query.from) ? query.from : "";
+  const to = query.to && isValidIsoDate(query.to) ? query.to : "";
+  const username = query.username?.trim() ?? "";
+  const usernameNeedle = username.toLowerCase();
+  const matchedActors = usernameNeedle
+    ? (profiles ?? []).filter(
+        (profile) =>
+          profile.username.toLowerCase().includes(usernameNeedle) ||
+          profile.full_name.toLowerCase().includes(usernameNeedle),
+      )
+    : null;
+  const functionalityTables = query.functionality
+    ? auditTablesForFunctionality(query.functionality)
+    : null;
+  const action = query.action && AUDIT_ACTIONS.has(query.action.toUpperCase())
+    ? query.action.toUpperCase()
+    : "";
+  const page = Math.max(1, Math.trunc(Number(query.page) || 1));
+  const filters = {
+    from,
+    to,
+    username,
+    functionality: functionalityTables ? query.functionality ?? "" : "",
+    action,
+  };
+
+  if ((matchedActors && matchedActors.length === 0) || (from && to && from > to)) {
+    return {
+      ...empty,
+      hospitalName: hospital?.name_en ?? "",
+      timeZone,
+      page,
+      filters,
+    };
+  }
+
+    let select = supabase
+      .from("hospital_audit_events")
+      .select(
+      "id, occurred_at, action, table_name, actor_id, actor_role, record_id, reason, before, after",
+      { count: "exact" },
+    )
+    .eq("hospital_id", ctx.hospitalId);
+
+  if (from) {
+    select = select.gte("occurred_at", dayRangeInTimeZone(from, timeZone).startIso);
+  }
+  if (to) {
+    select = select.lt("occurred_at", dayRangeInTimeZone(to, timeZone).endExclusiveIso);
+  }
+  if (action) select = select.eq("action", action);
+  if (functionalityTables) select = select.in("table_name", functionalityTables);
+  if (matchedActors) {
+    select = select.in(
+      "actor_id",
+      matchedActors.map((actor) => actor.user_id),
+    );
+  }
+
+  const start = (page - 1) * AUDIT_LOG_PAGE_SIZE;
+  const { data, count } = await select
+    .order("occurred_at", { ascending: false })
+    .order("id", { ascending: false })
+    .range(start, start + AUDIT_LOG_PAGE_SIZE - 1);
+
+  const profileMap = new Map(
+    (profiles ?? []).map((profile) => [profile.user_id, profile]),
+  );
+  const events: HospitalAuditEvent[] = (data ?? []).map((row) => {
+    const actor = row.actor_id ? profileMap.get(row.actor_id) : undefined;
+    const functionality = auditFunctionalityForTable(row.table_name);
+    return {
+      id: row.id,
+      occurredAt: row.occurred_at,
+      action: row.action,
+      tableName: row.table_name,
+      functionalityKey: functionality.key,
+      functionalityLabel: functionality.label,
+      actorId: row.actor_id,
+      actorUsername: actor?.username ?? null,
+      actorFullName: actor?.full_name ?? null,
+      actorRole: actor?.role ?? row.actor_role,
+      recordId: row.record_id,
+      reason: row.reason,
+      before: row.before,
+      after: row.after,
+    };
+  });
+
+  return {
+    events,
+    total: count ?? events.length,
+    page,
+    pageSize: AUDIT_LOG_PAGE_SIZE,
+    hospitalName: hospital?.name_en ?? "",
+    timeZone,
+    filters,
+  };
 }

@@ -95,9 +95,10 @@ export async function signInAction(
 
   const reqHeaders = await headers();
   const ip = getClientIp(reqHeaders);
+  const ipRate = checkRateLimit(`login-ip:${ip}`, { limit: 40, windowMs: 15 * 60_000 });
   const rateKey = `login:${ip}:${parsed.data.hospitalCode}:${parsed.data.username}`;
   const rate = checkRateLimit(rateKey, { limit: 10, windowMs: 15 * 60_000 });
-  if (!rate.allowed) {
+  if (!ipRate.allowed || !rate.allowed) {
     logger.warn({
       action: "auth.sign_in.rate_limited",
       errorCode: "RATE_LIMITED",
@@ -159,7 +160,7 @@ export async function changePasswordAction(
   const { error } = await supabase.auth.updateUser({ password: parsed.data.password });
   if (error) return { error: "Could not update the password. Try again." };
 
-  const admin = createSupabaseAdminClient();
+  const admin = createSupabaseAdminClient(context.userId);
   const { error: flagError } = await admin
     .from("profiles")
     .update({ must_change_password: false })

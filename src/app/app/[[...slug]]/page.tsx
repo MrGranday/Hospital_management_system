@@ -1,18 +1,44 @@
+import dynamicImport from "next/dynamic";
 import { redirect } from "next/navigation";
 
 import { AppShell } from "@/components/shared/AppShell";
-import { ActivityLogView } from "@/features/audit-log/ActivityLogView";
-import { CashierView } from "@/features/cashier/CashierView";
-import { DashboardView } from "@/features/dashboard/DashboardView";
-import { FinanceView } from "@/features/finance/FinanceView";
-import { IpdView } from "@/features/ipd/IpdView";
-import { LabView } from "@/features/lab/LabView";
-import { OpdView } from "@/features/opd/OpdView";
-import { PharmacyView } from "@/features/pharmacy/PharmacyView";
-import { AppointmentsView } from "@/features/reception/AppointmentsView";
-import { PatientsView } from "@/features/reception/PatientsView";
-import { AdminSetupView } from "@/features/settings/AdminSetupView";
-import { StaffView } from "@/features/staff/StaffView";
+
+const ActivityLogView = dynamicImport(() =>
+  import("@/features/audit-log/ActivityLogView").then((m) => m.ActivityLogView),
+);
+const CashierView = dynamicImport(() =>
+  import("@/features/cashier/CashierView").then((m) => m.CashierView),
+);
+const DashboardView = dynamicImport(() =>
+  import("@/features/dashboard/DashboardView").then((m) => m.DashboardView),
+);
+const FinanceView = dynamicImport(() =>
+  import("@/features/finance/FinanceView").then((m) => m.FinanceView),
+);
+const IpdView = dynamicImport(() =>
+  import("@/features/ipd/IpdView").then((m) => m.IpdView),
+);
+const LabView = dynamicImport(() =>
+  import("@/features/lab/LabView").then((m) => m.LabView),
+);
+const OpdView = dynamicImport(() =>
+  import("@/features/opd/OpdView").then((m) => m.OpdView),
+);
+const PharmacyView = dynamicImport(() =>
+  import("@/features/pharmacy/PharmacyView").then((m) => m.PharmacyView),
+);
+const AppointmentsView = dynamicImport(() =>
+  import("@/features/reception/AppointmentsView").then((m) => m.AppointmentsView),
+);
+const PatientsView = dynamicImport(() =>
+  import("@/features/reception/PatientsView").then((m) => m.PatientsView),
+);
+const AdminSetupView = dynamicImport(() =>
+  import("@/features/settings/AdminSetupView").then((m) => m.AdminSetupView),
+);
+const StaffView = dynamicImport(() =>
+  import("@/features/staff/StaffView").then((m) => m.StaffView),
+);
 import { pageFromSlug } from "@/lib/app-routes";
 import { isMfaSatisfied } from "@/lib/auth/mfa";
 import { getAllowedPagesForRole } from "@/lib/auth/roles";
@@ -35,8 +61,10 @@ export const dynamic = "force-dynamic";
 
 export default async function AppModulePage({
   params,
+  searchParams,
 }: {
   params: Promise<{ slug?: string[] }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const context = await getAuthContext();
   if (!context) redirect("/login");
@@ -44,8 +72,12 @@ export default async function AppModulePage({
   if (!isMfaSatisfied(context.role, context.aal)) redirect("/mfa");
   if (context.role === "super_admin") redirect("/platform");
 
-  const { slug } = await params;
+  const [{ slug }, query] = await Promise.all([params, searchParams]);
   const page = pageFromSlug(slug);
+  const firstQuery = (key: string) => {
+    const value = query[key];
+    return Array.isArray(value) ? value[0] : value;
+  };
 
   // Server-side role & IPD guard: redirect if this role cannot access this page
   const allowedPages = getAllowedPagesForRole(context.role, context.hasIpd);
@@ -67,7 +99,18 @@ export default async function AppModulePage({
       content = <StaffView initialStaff={await listHospitalStaff()} hasIpd={context.hasIpd} />;
       break;
     case "activity-log":
-      content = <ActivityLogView events={await listHospitalAuditLog()} />;
+      content = (
+        <ActivityLogView
+          result={await listHospitalAuditLog({
+            from: firstQuery("from"),
+            to: firstQuery("to"),
+            username: firstQuery("username"),
+            functionality: firstQuery("functionality"),
+            action: firstQuery("action"),
+            page: Number(firstQuery("page") ?? "1"),
+          })}
+        />
+      );
       break;
     case "patients":
       content = <PatientsView initialPatients={await searchPatients("")} />;
