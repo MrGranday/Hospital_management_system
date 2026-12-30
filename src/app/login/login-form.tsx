@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useState, useTransition, type FocusEvent } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Building2, LockKeyhole, ShieldCheck, Stethoscope } from "lucide-react";
 
@@ -48,7 +49,7 @@ export default function LoginForm() {
         <div className="rounded-xl border border-border bg-card shadow-[0_6px_24px_rgba(19,34,41,0.08)] overflow-hidden">
           {/* Classic top institutional band (solid, zero gradient) */}
           <div className="bg-[#132229] px-7 py-6 text-white border-b border-[#243944]">
-            <div className="flex items-center gap-3.5">
+            <Link href="/" className="flex w-fit items-center gap-3.5 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70">
               <div className="flex h-11 w-11 items-center justify-center rounded-lg bg-[#1F6B7E] text-white border border-white/15">
                 <Stethoscope className="h-5 w-5" aria-hidden="true" />
               </div>
@@ -56,7 +57,7 @@ export default function LoginForm() {
                 <p className="text-lg font-semibold tracking-tight leading-tight">MediCore</p>
                 <p className="text-xs text-[#B6C8D0]">Hospital &amp; Clinic Management</p>
               </div>
-            </div>
+            </Link>
           </div>
 
           <div className="p-7">
@@ -142,6 +143,12 @@ export default function LoginForm() {
                 facility.
               </span>
             </div>
+            <Link
+              href="/"
+              className="mt-4 inline-flex text-xs font-medium text-primary underline-offset-4 hover:underline"
+            >
+              Back to the MediCore website
+            </Link>
           </div>
         </div>
       </div>

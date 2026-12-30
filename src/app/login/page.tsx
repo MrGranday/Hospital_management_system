@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 
+import { pagePath } from "@/lib/app-routes";
 import { isMfaSatisfied } from "@/lib/auth/mfa";
 import { getAuthContext } from "@/server/auth/session";
 
@@ -17,7 +18,7 @@ export default async function LoginPage() {
   if (context) {
     if (context.mustChangePassword) redirect("/change-password");
     if (!isMfaSatisfied(context.role, context.aal)) redirect("/mfa");
-    redirect(context.role === "super_admin" ? "/platform" : "/");
+    redirect(context.role === "super_admin" ? "/platform" : pagePath("dashboard"));
   }
 
   return <LoginForm />;

@@ -1,18 +1,29 @@
+import { pagePath } from "@/lib/app-routes";
 import type { SessionClaims } from "@/lib/auth/claims";
 import { isMfaSatisfied } from "@/lib/auth/mfa";
 
-export const PUBLIC_PATHS = new Set(["/login"]);
+export const PUBLIC_PATHS = new Set(["/", "/login", "/robots.txt", "/sitemap.xml"]);
 const ALWAYS_PUBLIC_PATHS = new Set(["/api/health"]);
+const MARKETING_PREFIXES = ["/website/"];
 
 export type RouteDecision =
   | { type: "pass" }
   | { type: "redirect"; target: string };
 
+function isPublicMarketingPath(pathname: string): boolean {
+  return (
+    pathname === "/" ||
+    pathname === "/robots.txt" ||
+    pathname === "/sitemap.xml" ||
+    MARKETING_PREFIXES.some((prefix) => pathname.startsWith(prefix))
+  );
+}
+
 export function resolveRoute(
   claims: SessionClaims | null,
   pathname: string,
 ): RouteDecision {
-  if (ALWAYS_PUBLIC_PATHS.has(pathname)) {
+  if (ALWAYS_PUBLIC_PATHS.has(pathname) || isPublicMarketingPath(pathname)) {
     return { type: "pass" };
   }
 
@@ -36,7 +47,7 @@ export function resolveRoute(
   }
 
   const isSuperAdmin = claims.role === "super_admin";
-  const homePath = isSuperAdmin ? "/platform" : "/";
+  const homePath = isSuperAdmin ? "/platform" : pagePath("dashboard");
 
   if (pathname === "/mfa" || pathname === "/login" || pathname === "/change-password") {
     return { type: "redirect", target: homePath };
@@ -49,7 +60,7 @@ export function resolveRoute(
   }
 
   if (!isSuperAdmin && isPlatformPath) {
-    return { type: "redirect", target: "/" };
+    return { type: "redirect", target: homePath };
   }
 
   return { type: "pass" };

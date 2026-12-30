@@ -2,6 +2,7 @@
 
 import { redirect } from "next/navigation";
 
+import { pagePath } from "@/lib/app-routes";
 import { isMfaRequiredForRole, mfaVerifySchema } from "@/lib/auth/mfa";
 import { requireAuthenticatedUser } from "@/server/auth/require-permission";
 import { createSupabaseServerClient } from "@/server/supabase/server";
@@ -77,5 +78,5 @@ export async function verifyMfaAction(
 
   if (verify.error) return { error: GENERIC_CODE_ERROR };
 
-  redirect(context.role === "super_admin" ? "/platform" : "/");
+  redirect(context.role === "super_admin" ? "/platform" : pagePath("dashboard"));
 }

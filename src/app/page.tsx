@@ -11,7 +11,5 @@ export default async function Home() {
   if (!context) redirect("/login");
   if (context.mustChangePassword) redirect("/change-password");
   if (!isMfaSatisfied(context.role, context.aal)) redirect("/mfa");
-  if (context.role === "super_admin") redirect("/platform");
-
-  redirect(pagePath("dashboard"));
+  redirect(context.role === "super_admin" ? "/platform" : pagePath("dashboard"));
 }

@@ -38,8 +38,11 @@ const doctorClaims: SessionClaims = {
 
 describe("resolveRoute", () => {
   describe("unauthenticated", () => {
-    it("allows access to public paths like /login", () => {
+    it("allows access to public paths like /login and the marketing website", () => {
       expect(resolveRoute(null, "/login")).toEqual({ type: "pass" });
+      expect(resolveRoute(null, "/")).toEqual({ type: "pass" });
+      expect(resolveRoute(null, "/website/css/site.css")).toEqual({ type: "pass" });
+      expect(resolveRoute(null, "/robots.txt")).toEqual({ type: "pass" });
     });
 
     it("allows unauthenticated access to the health endpoint", () => {
@@ -47,10 +50,10 @@ describe("resolveRoute", () => {
     });
 
     it("redirects protected paths to /login", () => {
-      expect(resolveRoute(null, "/")).toEqual({ type: "redirect", target: "/login" });
       expect(resolveRoute(null, "/platform")).toEqual({ type: "redirect", target: "/login" });
       expect(resolveRoute(null, "/mfa")).toEqual({ type: "redirect", target: "/login" });
       expect(resolveRoute(null, "/patients")).toEqual({ type: "redirect", target: "/login" });
+      expect(resolveRoute(null, "/app/dashboard")).toEqual({ type: "redirect", target: "/login" });
     });
   });
 
@@ -61,10 +64,17 @@ describe("resolveRoute", () => {
       expect(resolveRoute(claims, "/change-password")).toEqual({ type: "pass" });
     });
 
-    it("redirects other paths to /change-password", () => {
-      expect(resolveRoute(claims, "/")).toEqual({ type: "redirect", target: "/change-password" });
+    it("redirects protected paths to /change-password", () => {
       expect(resolveRoute(claims, "/platform")).toEqual({ type: "redirect", target: "/change-password" });
       expect(resolveRoute(claims, "/mfa")).toEqual({ type: "redirect", target: "/change-password" });
+      expect(resolveRoute(claims, "/app/dashboard")).toEqual({
+        type: "redirect",
+        target: "/change-password",
+      });
+    });
+
+    it("keeps the public marketing website readable", () => {
+      expect(resolveRoute(claims, "/")).toEqual({ type: "pass" });
     });
   });
 
@@ -73,15 +83,17 @@ describe("resolveRoute", () => {
       expect(resolveRoute(superAdminClaims, "/mfa")).toEqual({ type: "pass" });
     });
 
-    it("redirects super_admin from /platform or / to /mfa", () => {
+    it("redirects super_admin from /platform or protected routes to /mfa", () => {
       expect(resolveRoute(superAdminClaims, "/platform")).toEqual({ type: "redirect", target: "/mfa" });
       expect(resolveRoute(superAdminClaims, "/platform/hospitals")).toEqual({ type: "redirect", target: "/mfa" });
-      expect(resolveRoute(superAdminClaims, "/")).toEqual({ type: "redirect", target: "/mfa" });
       expect(resolveRoute(superAdminClaims, "/login")).toEqual({ type: "redirect", target: "/mfa" });
     });
 
     it("does not require MFA for hospital_admin", () => {
-      expect(resolveRoute(hospitalAdminClaims, "/mfa")).toEqual({ type: "redirect", target: "/" });
+      expect(resolveRoute(hospitalAdminClaims, "/mfa")).toEqual({
+        type: "redirect",
+        target: "/app/dashboard",
+      });
       expect(resolveRoute(hospitalAdminClaims, "/")).toEqual({ type: "pass" });
       expect(resolveRoute(hospitalAdminClaims, "/app/settings")).toEqual({ type: "pass" });
     });
@@ -96,23 +108,41 @@ describe("resolveRoute", () => {
       expect(resolveRoute(superAdminAal2, "/platform/hospitals")).toEqual({ type: "pass" });
       expect(resolveRoute(superAdminAal2, "/mfa")).toEqual({ type: "redirect", target: "/platform" });
       expect(resolveRoute(superAdminAal2, "/login")).toEqual({ type: "redirect", target: "/platform" });
-      expect(resolveRoute(superAdminAal2, "/")).toEqual({ type: "redirect", target: "/platform" });
+      expect(resolveRoute(superAdminAal2, "/")).toEqual({ type: "pass" });
     });
 
     it("hospital_admin with aal2 stays in hospital routes and is blocked from /platform", () => {
       expect(resolveRoute(hospitalAdminAal2, "/")).toEqual({ type: "pass" });
       expect(resolveRoute(hospitalAdminAal2, "/patients")).toEqual({ type: "pass" });
-      expect(resolveRoute(hospitalAdminAal2, "/mfa")).toEqual({ type: "redirect", target: "/" });
-      expect(resolveRoute(hospitalAdminAal2, "/login")).toEqual({ type: "redirect", target: "/" });
-      expect(resolveRoute(hospitalAdminAal2, "/platform")).toEqual({ type: "redirect", target: "/" });
-      expect(resolveRoute(hospitalAdminAal2, "/platform/hospitals")).toEqual({ type: "redirect", target: "/" });
+      expect(resolveRoute(hospitalAdminAal2, "/mfa")).toEqual({
+        type: "redirect",
+        target: "/app/dashboard",
+      });
+      expect(resolveRoute(hospitalAdminAal2, "/login")).toEqual({
+        type: "redirect",
+        target: "/app/dashboard",
+      });
+      expect(resolveRoute(hospitalAdminAal2, "/platform")).toEqual({
+        type: "redirect",
+        target: "/app/dashboard",
+      });
+      expect(resolveRoute(hospitalAdminAal2, "/platform/hospitals")).toEqual({
+        type: "redirect",
+        target: "/app/dashboard",
+      });
     });
 
     it("doctor does not require MFA and stays in hospital routes", () => {
       expect(resolveRoute(doctorClaims, "/")).toEqual({ type: "pass" });
       expect(resolveRoute(doctorClaims, "/patients")).toEqual({ type: "pass" });
-      expect(resolveRoute(doctorClaims, "/mfa")).toEqual({ type: "redirect", target: "/" });
-      expect(resolveRoute(doctorClaims, "/platform")).toEqual({ type: "redirect", target: "/" });
+      expect(resolveRoute(doctorClaims, "/mfa")).toEqual({
+        type: "redirect",
+        target: "/app/dashboard",
+      });
+      expect(resolveRoute(doctorClaims, "/platform")).toEqual({
+        type: "redirect",
+        target: "/app/dashboard",
+      });
     });
 
     it("keeps the health endpoint public for signed-in users", () => {

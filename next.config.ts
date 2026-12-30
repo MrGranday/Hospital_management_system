@@ -9,6 +9,18 @@ const nextConfig: NextConfig = {
       bodySizeLimit: "12mb",
     },
   },
+  async rewrites() {
+    return {
+      beforeFiles: [
+        {
+          source: "/",
+          destination: "/website/index.html",
+        },
+      ],
+      afterFiles: [],
+      fallback: [],
+    };
+  },
   async headers() {
     return [
       {

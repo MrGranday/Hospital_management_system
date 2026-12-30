@@ -121,7 +121,7 @@ export async function signInAction(
   }
 
   const context = await getAuthContext();
-  if (!context) redirect("/");
+  if (!context) redirect("/login");
   if (context.mustChangePassword) redirect("/change-password");
   if (!isMfaSatisfied(context.role, context.aal)) redirect("/mfa");
   if (context.role === "super_admin") redirect("/platform");
@@ -173,5 +173,5 @@ export async function changePasswordAction(
   }
 
   await supabase.auth.refreshSession();
-  redirect("/");
+  redirect(context.role === "super_admin" ? "/platform" : pagePath("dashboard"));
 }

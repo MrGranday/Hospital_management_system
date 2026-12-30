@@ -46,7 +46,7 @@ describe("Every Tab & Functionality: Functional + Security Test Pairs", () => {
       });
       expect(resolveRoute(makeClaims("hospital_admin", "aal2"), "/platform")).toEqual({
         type: "redirect",
-        target: "/",
+        target: "/app/dashboard",
       });
     });
   });

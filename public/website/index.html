@@ -1,0 +1,511 @@
+<!doctype html>
+<html lang="en" data-site="medicore">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>MediCore — Hospital and clinic management for Afghanistan</title>
+  <meta name="description" content="Reception, doctor visits, cashier, lab, pharmacy, beds, finance and audit in one system for hospitals and clinics in Afghanistan. Dari, Pashto and English.">
+  <meta name="theme-color" content="#F4F0E6">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="MediCore — Every patient. One record.">
+  <meta property="og:description" content="One hospital system for reception, OPD, cashier, lab, pharmacy, inpatient care, finance and audit. Built for Afghanistan.">
+  <meta property="og:image" content="/website/share.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="MediCore — Every patient. One record.">
+  <meta name="twitter:description" content="One hospital system for reception, OPD, cashier, lab, pharmacy, inpatient care, finance and audit.">
+  <meta name="twitter:image" content="/website/share.png">
+  <link rel="icon" href="/website/favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="/website/fonts/schibsted-grotesk-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/website/css/fonts.css">
+  <link rel="stylesheet" href="/website/css/site.css">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": "MediCore",
+    "applicationCategory": "HealthApplication",
+    "operatingSystem": "Web",
+    "inLanguage": ["en", "fa", "ps"],
+    "description": "Hospital and clinic management for Afghanistan: reception, OPD, cashier, lab, pharmacy, inpatient, finance and audit.",
+    "featureList": [
+      "Patient registration and appointments",
+      "Doctor OPD and prescriptions",
+      "Cashier and partial payments",
+      "Laboratory orders and results",
+      "Pharmacy stock and dispensing",
+      "Inpatient beds and discharge",
+      "Finance reports and CSV export",
+      "Role-based activity log"
+    ]
+  }
+  </script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="site-header" id="site-header">
+    <div class="shell header-inner">
+      <a class="brand" href="#top" aria-label="MediCore home">
+        <svg class="brand-mark" viewBox="0 0 36 36" aria-hidden="true">
+          <rect x="2" y="2" width="32" height="32" rx="8" fill="none" stroke="currentColor" stroke-width="2.5"/>
+          <path d="M11 27V16c0-4 3-7 7-7s7 3 7 7v11" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/>
+          <path d="M18 20v7M14.5 23.5h7" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/>
+        </svg>
+        <span class="brand-name">MediCore</span>
+      </a>
+
+      <nav class="desktop-nav" aria-label="Primary">
+        <a href="#workflow">Workflow</a>
+        <a href="#billing">Billing</a>
+        <a href="#roles">Roles</a>
+        <a href="#languages">Languages</a>
+      </nav>
+
+      <div class="header-actions">
+        <a class="button button-primary header-signin" href="/login">Staff sign in</a>
+        <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="mobile-menu" aria-label="Open menu">
+          <span></span><span></span>
+        </button>
+      </div>
+    </div>
+
+    <div class="mobile-menu" id="mobile-menu" hidden>
+      <nav aria-label="Mobile">
+        <a href="#workflow">Workflow</a>
+        <a href="#billing">Billing</a>
+        <a href="#lab-pharmacy">Lab &amp; pharmacy</a>
+        <a href="#inpatient">Inpatient</a>
+        <a href="#roles">Roles</a>
+        <a href="#languages">Languages</a>
+        <a href="#activity">Activity log</a>
+        <a class="button button-primary" href="/login">Staff sign in</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="hero section" id="top" aria-labelledby="hero-title">
+      <div class="shell hero-grid">
+        <div class="hero-copy">
+          <p class="hero-kicker">Hospital &amp; clinic system · Afghanistan</p>
+          <h1 id="hero-title">Every patient.<br>One record.</h1>
+          <p class="hero-lead">Reception, doctor visits, cashier, lab, pharmacy, beds and finance in one clear system — in Dari, Pashto and English.</p>
+          <div class="button-row">
+            <a class="button button-primary" href="/login">Sign in to your hospital</a>
+            <a class="button button-secondary" href="#workflow">See how a visit moves</a>
+          </div>
+          <p class="hero-note">Multi-hospital. Each hospital&rsquo;s data stays separate.</p>
+        </div>
+
+        <div class="hero-visual" aria-label="Sample MediCore hospital dashboard">
+          <div class="app-window" data-reveal>
+            <div class="app-bar">
+              <div class="app-dots" aria-hidden="true"><i></i><i></i><i></i></div>
+              <span class="app-title">MediCore · Test Hospital</span>
+              <span class="sample-tag">Sample day</span>
+            </div>
+            <div class="app-body">
+              <aside class="app-side" aria-hidden="true">
+                <span class="side-active">Today</span>
+                <span>Patients</span>
+                <span>Appointments</span>
+                <span>Doctor OPD</span>
+                <span>Cashier</span>
+                <span>Pharmacy</span>
+                <span>Lab</span>
+                <span>Wards</span>
+                <span>Finance</span>
+              </aside>
+              <div class="app-main">
+                <div class="app-head">
+                  <div>
+                    <p class="tiny-label">Tuesday, 29 December</p>
+                    <h2 class="app-h">Today at the hospital</h2>
+                  </div>
+                  <span class="app-pill">9 staff on duty</span>
+                </div>
+                <div class="queue">
+                  <article class="queue-row">
+                    <div class="queue-person">
+                      <span class="avatar">F</span>
+                      <div>
+                        <strong>Fatima · P-1002</strong>
+                        <span>Appointment · consultation fee</span>
+                      </div>
+                    </div>
+                    <div class="queue-meta">
+                      <span class="status status-amber">Waiting to pay</span>
+                      <span class="queue-next">Cashier · 500 AFN</span>
+                    </div>
+                  </article>
+                  <article class="queue-row">
+                    <div class="queue-person">
+                      <span class="avatar">A</span>
+                      <div>
+                        <strong>Ahmad · P-1001</strong>
+                        <span>Lab order · CBC</span>
+                      </div>
+                    </div>
+                    <div class="queue-meta">
+                      <span class="status status-teal">Result ready</span>
+                      <span class="queue-next">Lab · print report</span>
+                    </div>
+                  </article>
+                  <article class="queue-row">
+                    <div class="queue-person">
+                      <span class="avatar">B</span>
+                      <div>
+                        <strong>Bilal · P-1003</strong>
+                        <span>Prescription · 3 items</span>
+                      </div>
+                    </div>
+                    <div class="queue-meta">
+                      <span class="status status-green">Ready to give</span>
+                      <span class="queue-next">Pharmacy · dispense</span>
+                    </div>
+                  </article>
+                </div>
+                <div class="app-stats">
+                  <div><span>Collected today</span><strong>1,850 AFN</strong></div>
+                  <div><span>Beds occupied</span><strong>1 / 4</strong></div>
+                  <div><span>Open bills</span><strong>0</strong></div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <p class="visual-caption">A sample day in the system. Real screens use your hospital&rsquo;s own records.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="section section-workflow" id="workflow" aria-labelledby="workflow-title" data-signature>
+      <div class="shell">
+        <div class="section-intro">
+          <p class="section-kicker">One visit, five handovers</p>
+          <h2 id="workflow-title">The same record moves with the patient.</h2>
+          <p>Each desk sees the next action, not a new form to retype. Pick a desk to see what changes.</p>
+        </div>
+
+        <div class="workflow" data-workflow>
+          <div class="workflow-tabs" role="tablist" aria-label="Hospital workflow steps">
+            <button type="button" role="tab" id="wf-tab-register" aria-controls="wf-panel" aria-selected="true" data-step="register"><span class="step-mark">Reception</span><span>Register</span></button>
+            <button type="button" role="tab" id="wf-tab-doctor" aria-controls="wf-panel" aria-selected="false" tabindex="-1" data-step="doctor"><span class="step-mark">OPD</span><span>Doctor</span></button>
+            <button type="button" role="tab" id="wf-tab-cashier" aria-controls="wf-panel" aria-selected="false" tabindex="-1" data-step="cashier"><span class="step-mark">Cashier</span><span>Pay</span></button>
+            <button type="button" role="tab" id="wf-tab-ancillary" aria-controls="wf-panel" aria-selected="false" tabindex="-1" data-step="ancillary"><span class="step-mark">Lab &amp; pharmacy</span><span>Result &amp; medicine</span></button>
+            <button type="button" role="tab" id="wf-tab-ward" aria-controls="wf-panel" aria-selected="false" tabindex="-1" data-step="ward"><span class="step-mark">Ward</span><span>Admit &amp; discharge</span></button>
+          </div>
+
+          <div class="workflow-panel" id="wf-panel" role="tabpanel" aria-live="polite" tabindex="0">
+            <div class="workflow-copy">
+              <p class="panel-kicker" data-wf-kicker>Reception desk</p>
+              <h3 data-wf-title>Find the patient. Open the visit.</h3>
+              <p data-wf-text>Search by name, phone, or patient ID first. Register only when the person is new. The next MRN and appointment token are issued automatically.</p>
+              <ul class="plain-list" data-wf-list>
+                <li>Patient found: Ahmad · P-1001</li>
+                <li>Appointment token 1 created</li>
+                <li>Invoice B-1001 waits at the cashier</li>
+              </ul>
+            </div>
+            <div class="workflow-demo" aria-hidden="true">
+              <div class="mini-window">
+                <div class="mini-head"><span data-wf-demo-title>Patient search</span><span class="mini-dot" data-wf-demo-tag>Reception</span></div>
+                <div class="mini-body" data-wf-demo>
+                  <div class="input-mock"><span>Search name, phone or MRN</span><b>Ahmad</b></div>
+                  <div class="result-mock">
+                    <span class="avatar avatar-small">A</span>
+                    <div><strong>Ahmad · P-1001</strong><small>Karte 4, Kabul · 0700200001</small></div>
+                    <span class="status status-green">Found</span>
+                  </div>
+                  <div class="result-mock">
+                    <span class="avatar avatar-small avatar-outline">+</span>
+                    <div><strong>Register new patient</strong><small>Next MRN: P-1004</small></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section section-billing" id="billing" aria-labelledby="billing-title">
+      <div class="shell billing-grid">
+        <div class="billing-copy">
+          <p class="section-kicker">Cashier &amp; billing</p>
+          <h2 id="billing-title">Money is counted once.</h2>
+          <p>The cashier records every payment against the visit&rsquo;s bills. Receipts show what was paid, what remains, and who took the payment. Nothing is deleted.</p>
+          <ul class="checks">
+            <li>Full or partial payments with a clear balance</li>
+            <li>Refunds recorded with a reason</li>
+            <li>Expenses and medicine purchases kept apart from income</li>
+          </ul>
+        </div>
+        <div class="receipt-wrap" data-reveal>
+          <article class="receipt" aria-label="Sample payment receipt">
+            <div class="receipt-top">
+              <div>
+                <span class="sample-tag">Sample receipt</span>
+                <h3>Payment Receipt</h3>
+                <p>Test Hospital · B-1004</p>
+              </div>
+              <span class="status status-amber">Partial</span>
+            </div>
+            <dl class="receipt-patient">
+              <div><dt>Patient</dt><dd>Ahmad · P-1001</dd></div>
+              <div><dt>Cashier</dt><dd>Test Cashier</dd></div>
+            </dl>
+            <div class="receipt-lines">
+              <div><span>Appointment</span><span>500 AFN</span></div>
+              <div><span>Lab · CBC</span><span>150 AFN</span></div>
+              <div><span>Bed stay · 1 day</span><span>1,000 AFN</span></div>
+            </div>
+            <dl class="receipt-totals">
+              <div><dt>Total</dt><dd>1,650 AFN</dd></div>
+              <div><dt>Paid</dt><dd>800 AFN</dd></div>
+              <div class="receipt-balance"><dt>Balance</dt><dd>850 AFN</dd></div>
+            </dl>
+            <p class="receipt-foot">Printable in English, Dari or Pashto.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section section-lab" id="lab-pharmacy" aria-labelledby="lab-title">
+      <div class="shell">
+        <div class="section-intro section-intro-wide">
+          <p class="section-kicker">Lab &amp; pharmacy</p>
+          <h2 id="lab-title">Paid work moves. Handover moves stock.</h2>
+          <p>Lab and pharmacy queues only carry orders that are ready for them. A lab result prints with the technician and date. Medicine stock is deducted when it is handed over, not when the prescription is written.</p>
+        </div>
+        <div class="duo-grid">
+          <article class="demo-card" data-reveal>
+            <div class="demo-card-head">
+              <span class="demo-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24"><path d="M9 3h6M10 3v6l-5 8a2 2 0 0 0 1.7 3h10.6A2 2 0 0 0 19 17l-5-8V3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              </span>
+              <div><p class="tiny-label">Lab order · CBC</p><h3>Result ready to print</h3></div>
+              <span class="status status-green">Done</span>
+            </div>
+            <div class="result-table">
+              <div class="result-row result-head"><span>Test</span><span>Result</span><span>Normal</span></div>
+              <div class="result-row"><span>Haemoglobin</span><strong>13.4 g/dL</strong><span>12–16</span></div>
+              <div class="result-row"><span>White cells</span><strong>6.8 ×10⁹/L</strong><span>4–11</span></div>
+            </div>
+            <p class="demo-foot">Technician: Test Lab Technician · Result date: 29 Dec 2026</p>
+          </article>
+          <article class="demo-card" data-reveal>
+            <div class="demo-card-head">
+              <span class="demo-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24"><path d="M10 3h4M11 3v6l-3 5v5a2 2 0 0 0 2 2h4a2 2 0 0 0 2-2v-5l-3-5V3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M8 15h8" stroke="currentColor" stroke-width="1.8"/></svg>
+              </span>
+              <div><p class="tiny-label">Prescription · 3 items</p><h3>Stock deducted at handover</h3></div>
+              <span class="status status-teal">Ready</span>
+            </div>
+            <div class="rx-list">
+              <div><span class="rx-check">✓</span><div><strong>Panadol 500 mg</strong><small>10 tablets dispensed · stock −10</small></div></div>
+              <div><span class="rx-wait">•</span><div><strong>Amoxicillin 250 mg</strong><small>1 item still to give</small></div></div>
+            </div>
+            <p class="demo-foot">Stock movement linked to the patient and the prescription.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section section-inpatient" id="inpatient" aria-labelledby="inpatient-title">
+      <div class="shell inpatient-grid">
+        <div class="inpatient-copy">
+          <p class="section-kicker">Wards &amp; beds</p>
+          <h2 id="inpatient-title">Beds and notes on one board.</h2>
+          <p>Available when a hospital enables inpatient care. Admit to a free bed, keep ward notes with the visit, and release the bed only after the stay bill is cleared.</p>
+        </div>
+        <div class="bed-board" data-reveal>
+          <div class="bed-board-head">
+            <span>General Ward</span>
+            <span class="sample-tag sample-tag-dark">Sample board</span>
+          </div>
+          <div class="beds">
+            <div class="bed bed-occupied">
+              <span class="bed-name">B-101</span>
+              <strong>Ahmad · P-1001</strong>
+              <small>Occupied · stay bill paid</small>
+              <span class="status status-green">Ready to discharge</span>
+            </div>
+            <div class="bed"><span class="bed-name">B-102</span><strong>Free</strong><small>1,000 AFN / day</small></div>
+            <div class="bed"><span class="bed-name">B-103</span><strong>Free</strong><small>1,000 AFN / day</small></div>
+            <div class="bed"><span class="bed-name">B-104</span><strong>Free</strong><small>1,000 AFN / day</small></div>
+          </div>
+          <p class="bed-foot">Discharge is blocked while a stay bill is unpaid.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="section section-roles" id="roles" aria-labelledby="roles-title">
+      <div class="shell">
+        <div class="section-intro section-intro-wide">
+          <p class="section-kicker">Roles &amp; access</p>
+          <h2 id="roles-title">Each role opens to its own desk.</h2>
+          <p>Sidebars stay short and flat. Staff only see the modules their role can use, and the server checks the same rule before every action.</p>
+        </div>
+        <div class="roles-widget" data-roles>
+          <div class="role-buttons" role="tablist" aria-label="Hospital roles">
+            <button type="button" role="tab" aria-selected="true" aria-controls="role-panel" data-role="receptionist">Receptionist</button>
+            <button type="button" role="tab" aria-selected="false" aria-controls="role-panel" tabindex="-1" data-role="doctor">Doctor</button>
+            <button type="button" role="tab" aria-selected="false" aria-controls="role-panel" tabindex="-1" data-role="cashier">Cashier</button>
+            <button type="button" role="tab" aria-selected="false" aria-controls="role-panel" tabindex="-1" data-role="pharmacist">Pharmacist</button>
+            <button type="button" role="tab" aria-selected="false" aria-controls="role-panel" tabindex="-1" data-role="lab">Lab technician</button>
+            <button type="button" role="tab" aria-selected="false" aria-controls="role-panel" tabindex="-1" data-role="ward">Ward staff</button>
+            <button type="button" role="tab" aria-selected="false" aria-controls="role-panel" tabindex="-1" data-role="finance">Finance manager</button>
+            <button type="button" role="tab" aria-selected="false" aria-controls="role-panel" tabindex="-1" data-role="admin">Hospital admin</button>
+          </div>
+          <div class="role-panel" id="role-panel" role="tabpanel" tabindex="0" aria-live="polite">
+            <div class="role-panel-copy">
+              <p class="tiny-label" data-role-pages>Pages open</p>
+              <h3 data-role-title>Patients &amp; Appointments</h3>
+              <p data-role-text>Find or register a patient, book an appointment, print the token and walk-in slip, and see each doctor&rsquo;s queue.</p>
+            </div>
+            <div class="role-panel-side">
+              <div class="side-mock" aria-hidden="true">
+                <span class="side-mock-head" data-role-side-head>Reception desk</span>
+                <span class="side-mock-active" data-role-side-1>Patients</span>
+                <span data-role-side-2>Appointments</span>
+              </div>
+              <p class="role-note" data-role-note>Short sidebar. No dropdown menus.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section section-languages" id="languages" aria-labelledby="languages-title">
+      <div class="shell">
+        <div class="section-intro section-intro-wide">
+          <p class="section-kicker">Languages &amp; print</p>
+          <h2 id="languages-title">Prints in the language the patient reads.</h2>
+          <p>Choose Dari, Pashto or English for prescriptions, lab reports and receipts. Pick Solar Hijri, Lunar Hijri or Gregorian dates for display, and A4 or A5 paper for the printer.</p>
+        </div>
+        <div class="language-grid">
+          <article class="paper" lang="en" dir="ltr">
+            <div class="paper-head"><span>Prescription</span><span>EN</span></div>
+            <dl><div><dt>Patient</dt><dd>Ahmad</dd></div><div><dt>MRN</dt><dd>P-1001</dd></div><div><dt>Date</dt><dd>2026-12-29</dd></div></dl>
+            <div class="paper-rx"><strong>Panadol 500 mg</strong><span>1 tablet · After food · 5 days</span></div>
+            <p class="paper-sign">Doctor signature &amp; stamp</p>
+          </article>
+          <article class="paper" lang="fa" dir="rtl">
+            <div class="paper-head"><span>نسخه</span><span>دری</span></div>
+            <dl><div><dt>مریض</dt><dd>احمد</dd></div><div><dt>شماره مریض</dt><dd>P-1001</dd></div><div><dt>تاریخ</dt><dd>2026-12-29</dd></div></dl>
+            <div class="paper-rx"><strong>Panadol 500 mg</strong><span>1 قرص · بعد از غذا · 5 روز</span></div>
+            <p class="paper-sign">امضا و مهر داکتر</p>
+          </article>
+          <article class="paper" lang="ps" dir="rtl">
+            <div class="paper-head"><span>نسخه</span><span>پښتو</span></div>
+            <dl><div><dt>ناروغ</dt><dd>احمد</dd></div><div><dt>د ناروغ شمېره</dt><dd>P-1001</dd></div><div><dt>نېټه</dt><dd>2026-12-29</dd></div></dl>
+            <div class="paper-rx"><strong>Panadol 500 mg</strong><span>1 ټابلېټ · د خوړو وروسته · 5 ورځې</span></div>
+            <p class="paper-sign">لاسلیک او مهر</p>
+          </article>
+        </div>
+        <div class="print-facts">
+          <div><span>Display calendar</span><strong>Solar Hijri · Lunar Hijri · Gregorian</strong></div>
+          <div><span>Paper size</span><strong>A4 or A5</strong></div>
+          <div><span>Print documents</span><strong>Prescription · lab report · receipt · slips</strong></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section section-activity" id="activity" aria-labelledby="activity-title">
+      <div class="shell">
+        <div class="section-intro section-intro-wide">
+          <p class="section-kicker">Activity log</p>
+          <h2 id="activity-title">A record of who did what.</h2>
+          <p>The activity log shows the staff member, role, module, record and time. Search by username, pick a date range, or filter by functionality. Entries stay in the log when a record changes.</p>
+        </div>
+        <div class="audit" data-audit>
+          <div class="audit-tools">
+            <label class="audit-search">
+              <span class="sr-only">Search activity by name or username</span>
+              <input type="search" id="audit-search" placeholder="Search name or username" autocomplete="off">
+            </label>
+            <div class="audit-filters" role="group" aria-label="Filter activity by module">
+              <button type="button" class="is-active" data-audit-filter="all">All</button>
+              <button type="button" data-audit-filter="pharmacy">Pharmacy</button>
+              <button type="button" data-audit-filter="cashier">Cashier</button>
+              <button type="button" data-audit-filter="lab">Lab</button>
+              <button type="button" data-audit-filter="opd">OPD</button>
+            </div>
+          </div>
+          <div class="audit-table" role="table" aria-label="Sample activity log">
+            <div class="audit-row audit-head" role="row">
+              <span role="columnheader">Date &amp; time</span><span role="columnheader">Username</span><span role="columnheader">Role</span><span role="columnheader">Module</span><span role="columnheader">What was done</span>
+            </div>
+            <div class="audit-row" role="row" data-module="pharmacy" data-search="test.pharmacist pharmacist test pharmacist stock movement pharmacy e2e supplier">
+              <span role="cell">29 Dec · 11:56</span><span role="cell">test.pharmacist</span><span role="cell">Pharmacist</span><span role="cell">Pharmacy</span><span role="cell">Stock movement created · Supplier: E2E Supplier</span>
+            </div>
+            <div class="audit-row" role="row" data-module="cashier" data-search="test.cashier cashier payment cashier b-1004 1000 afn">
+              <span role="cell">29 Dec · 11:42</span><span role="cell">test.cashier</span><span role="cell">Cashier</span><span role="cell">Cashier</span><span role="cell">Payment recorded · Bill B-1004 · 1,000 AFN</span>
+            </div>
+            <div class="audit-row" role="row" data-module="lab" data-search="test.lab lab technician lab result cbc 95">
+              <span role="cell">29 Dec · 11:35</span><span role="cell">test.lab</span><span role="cell">Lab Technician</span><span role="cell">Lab</span><span role="cell">Lab result saved · CBC · 95</span>
+            </div>
+            <div class="audit-row" role="row" data-module="opd" data-search="test.doctor doctor opd prescription 3 items">
+              <span role="cell">29 Dec · 11:20</span><span role="cell">test.doctor</span><span role="cell">Doctor</span><span role="cell">OPD</span><span role="cell">Prescription created · 3 items</span>
+            </div>
+            <div class="audit-row" role="row" data-module="lab" data-search="test.doctor doctor opd lab order cbc">
+              <span role="cell">29 Dec · 11:18</span><span role="cell">test.doctor</span><span role="cell">Doctor</span><span role="cell">OPD</span><span role="cell">Lab order requested · CBC</span>
+            </div>
+          </div>
+          <p class="audit-status" aria-live="polite" id="audit-status">Showing 5 sample events</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="section section-close" id="start" aria-labelledby="start-title">
+      <div class="shell close-inner">
+        <p class="section-kicker">Open your desk</p>
+        <h2 id="start-title">Start with your hospital code.</h2>
+        <p>Use the hospital code and username issued by your administrator. If you already have an account, sign in to continue.</p>
+        <div class="button-row">
+          <a class="button button-primary button-large" href="/login">Sign in to your hospital</a>
+          <a class="button button-secondary" href="#workflow">Back to the workflow</a>
+        </div>
+        <p class="close-note">Staff accounts are created by the hospital administrator. This public page shows sample data only.</p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="shell footer-inner">
+      <div class="footer-brand">
+        <a class="brand" href="#top" aria-label="MediCore home">
+          <svg class="brand-mark" viewBox="0 0 36 36" aria-hidden="true">
+            <rect x="2" y="2" width="32" height="32" rx="8" fill="none" stroke="currentColor" stroke-width="2.5"/>
+            <path d="M11 27V16c0-4 3-7 7-7s7 3 7 7v11" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/>
+            <path d="M18 20v7M14.5 23.5h7" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/>
+          </svg>
+          <span class="brand-name">MediCore</span>
+        </a>
+        <p>Hospital and clinic management for Afghanistan.</p>
+      </div>
+      <nav class="footer-nav" aria-label="Footer">
+        <div>
+          <h2>System</h2>
+          <a href="#workflow">Workflow</a>
+          <a href="#billing">Billing</a>
+          <a href="#lab-pharmacy">Lab &amp; pharmacy</a>
+          <a href="#inpatient">Inpatient</a>
+        </div>
+        <div>
+          <h2>Access</h2>
+          <a href="#roles">Roles</a>
+          <a href="#languages">Languages</a>
+          <a href="#activity">Activity log</a>
+          <a href="/login">Staff sign in</a>
+        </div>
+      </nav>
+      <p class="footer-legal">© 2026 MediCore · Sample screens use test records.</p>
+    </div>
+  </footer>
+
+  <script src="/website/js/site.js" defer></script>
+</body>
+</html>
