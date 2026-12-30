@@ -10,6 +10,8 @@ import {
   dischargeBedAction,
   transferBedAction,
 } from "@/app/app/ipd-actions";
+import { PageHeader } from "@/components/shared/PageHeader";
+import { StatusBadge } from "@/components/shared/StatusBadge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -38,12 +40,10 @@ export function IpdView({ initial }: { initial: IpdPageData }) {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight">IPD Bed Board</h1>
-        <p className="text-sm text-muted-foreground">
-          Admit patients to free beds, record daily ward notes, and release beds on discharge.
-        </p>
-      </div>
+      <PageHeader
+        title="IPD Bed Board"
+        description="Admit patients to free beds, record daily ward notes, and release beds on discharge."
+      />
 
       {message ? (
         <div
@@ -97,15 +97,7 @@ export function IpdView({ initial }: { initial: IpdPageData }) {
               >
                 <div className="flex items-center justify-between">
                   <span className="font-bold">{bed.bed_number}</span>
-                  <span
-                    className={`rounded-full px-2 py-0.5 text-xs font-medium ${
-                      bed.status === "occupied"
-                        ? "bg-amber-200 text-amber-900"
-                        : "bg-emerald-200 text-emerald-900"
-                    }`}
-                  >
-                    {bed.status === "occupied" ? "Occupied" : "Free"}
-                  </span>
+                  <StatusBadge status={bed.status} />
                 </div>
                 <div className="text-xs text-muted-foreground">
                   {bed.daily_price_minor} AFN / day

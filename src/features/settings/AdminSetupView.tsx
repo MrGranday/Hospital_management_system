@@ -14,6 +14,7 @@ import {
 } from "@/app/app/admin-actions";
 import type { PrintLanguage, PrintPaperSize } from "@/lib/print/doctor-settings";
 import type { CalendarSystem } from "@/lib/time/hospital-time";
+import { PageHeader } from "@/components/shared/PageHeader";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -47,13 +48,10 @@ export function AdminSetupView({ initial }: { initial: AdminSetupData }) {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight">Hospital Setup</h1>
-        <p className="text-sm text-muted-foreground">
-          {initial.hospital.hasIpd ? "Hospital (with IPD)" : "Clinic (no IPD)"} · Code:{" "}
-          <span className="font-mono">{initial.hospital.code}</span>
-        </p>
-      </div>
+      <PageHeader
+        title="Hospital Setup"
+        description={`${initial.hospital.hasIpd ? "Hospital (with IPD)" : "Clinic (no IPD)"} · Code: ${initial.hospital.code}`}
+      />
 
       {message ? (
         <div

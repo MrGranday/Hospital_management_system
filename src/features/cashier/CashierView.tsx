@@ -10,6 +10,7 @@ import {
   reviewRefundAction,
   searchCashierAction,
 } from "@/app/app/cashier-actions";
+import { PageHeader } from "@/components/shared/PageHeader";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -136,40 +137,38 @@ export function CashierView({ initial }: { initial: CashierPageData }) {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight">Cashier</h1>
-          <p className="text-sm text-muted-foreground">
-            Today&apos;s Collection:{" "}
-            <strong className="text-foreground">
-              {data.todayCollectionMinor.toLocaleString()} AFN
-            </strong>
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <Button
-            type="button"
-            variant={tab === "bills" ? "default" : "outline"}
-            onClick={() => setTab("bills")}
-          >
-            Open Bills ({openBills.length})
-          </Button>
-          <Button
-            type="button"
-            variant={tab === "checkout" ? "default" : "outline"}
-            onClick={() => setTab("checkout")}
-          >
-            Visit Checkout ({data.openVisits.length})
-          </Button>
-          <Button
-            type="button"
-            variant={tab === "refunds" ? "default" : "outline"}
-            onClick={() => setTab("refunds")}
-          >
-            Refund Requests ({pendingRefunds.length})
-          </Button>
-        </div>
-      </div>
+      <PageHeader
+        title="Cashier"
+        description={`Today's Collection: ${data.todayCollectionMinor.toLocaleString()} AFN`}
+        actions={
+          <div className="inline-flex rounded-lg border border-border bg-muted/60 p-1 gap-1">
+            <Button
+              type="button"
+              size="sm"
+              variant={tab === "bills" ? "default" : "ghost"}
+              onClick={() => setTab("bills")}
+            >
+              Open Bills ({openBills.length})
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant={tab === "checkout" ? "default" : "ghost"}
+              onClick={() => setTab("checkout")}
+            >
+              Visit Checkout ({data.openVisits.length})
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant={tab === "refunds" ? "default" : "ghost"}
+              onClick={() => setTab("refunds")}
+            >
+              Refund Requests ({pendingRefunds.length})
+            </Button>
+          </div>
+        }
+      />
 
       {message ? (
         <div

@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 
 import { loadFinanceReportAction, recordExpenseAction } from "@/app/app/finance-actions";
+import { PageHeader } from "@/components/shared/PageHeader";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -52,17 +53,15 @@ export function FinanceView({ initial }: { initial: FinanceReportData }) {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight">Finance Report</h1>
-          <p className="text-sm text-muted-foreground">
-            Income reflects money actually received.
-          </p>
-        </div>
-        <Button type="button" variant="outline" onClick={exportCsv}>
-          Export CSV
-        </Button>
-      </div>
+      <PageHeader
+        title="Finance Report"
+        description="Income reflects money actually received."
+        actions={
+          <Button type="button" variant="outline" onClick={exportCsv}>
+            Export CSV
+          </Button>
+        }
+      />
 
       <div className="flex flex-wrap items-end gap-3 rounded-lg border border-border bg-card p-4">
         <div className="space-y-1">

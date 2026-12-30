@@ -10,6 +10,8 @@ import {
   rescheduleAppointmentAction,
   searchPatientsAction,
 } from "@/app/app/reception-actions";
+import { PageHeader } from "@/components/shared/PageHeader";
+import { StatusBadge } from "@/components/shared/StatusBadge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -66,12 +68,10 @@ export function AppointmentsView({
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight">Appointments & Queue</h1>
-        <p className="text-sm text-muted-foreground">
-          Booking creates the visit, token, and fee bill automatically.
-        </p>
-      </div>
+      <PageHeader
+        title="Appointments & Queue"
+        description="Booking creates the visit, token, and fee bill automatically."
+      />
 
       {message ? (
         <div
@@ -253,11 +253,13 @@ export function AppointmentsView({
                 <div className="font-semibold">
                   Token #{a.token_number} — {a.patient_name} ({a.patient_mrn})
                 </div>
-                <div className="text-xs text-muted-foreground">
-                  {a.appointment_date} · {a.doctor_name} ({a.department_name}) · Type:{" "}
-                  {a.visit_type.toUpperCase()} · Bill {a.bill_no}:{" "}
-                  <span className="font-semibold">{a.bill_status}</span> · Status:{" "}
-                  <span className="font-semibold">{a.status}</span>
+                <div className="text-xs text-muted-foreground flex flex-wrap items-center gap-1.5">
+                  <span>
+                    {a.appointment_date} · {a.doctor_name} ({a.department_name}) ·{" "}
+                    {a.visit_type.toUpperCase()} · Bill {a.bill_no}
+                  </span>
+                  <StatusBadge status={a.bill_status} />
+                  <StatusBadge status={a.status} />
                 </div>
               </div>
 

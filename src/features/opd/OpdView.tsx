@@ -12,6 +12,7 @@ import {
   submitLabOrderAction,
   submitPrescriptionAction,
 } from "@/app/app/opd-actions";
+import { PageHeader } from "@/components/shared/PageHeader";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -92,30 +93,30 @@ export function OpdView({ initial }: { initial: OpdPageData }) {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight">Doctor OPD</h1>
-          <p className="text-sm text-muted-foreground">
-            Select a patient to record checkup, write prescription, or order lab tests.
-          </p>
-        </div>
-        <div className="flex gap-2">
-          <Button
-            type="button"
-            variant={tab === "mine" ? "default" : "outline"}
-            onClick={() => setTab("mine")}
-          >
-            My Patients ({initial.queue.filter((q) => q.isMyPatient).length})
-          </Button>
-          <Button
-            type="button"
-            variant={tab === "all" ? "default" : "outline"}
-            onClick={() => setTab("all")}
-          >
-            All Present Patients ({initial.queue.length})
-          </Button>
-        </div>
-      </div>
+      <PageHeader
+        title="Doctor OPD"
+        description="Select a patient to record checkup, write prescription, or order lab tests."
+        actions={
+          <div className="inline-flex rounded-lg border border-border bg-muted/60 p-1 gap-1">
+            <Button
+              type="button"
+              size="sm"
+              variant={tab === "mine" ? "default" : "ghost"}
+              onClick={() => setTab("mine")}
+            >
+              My Patients ({initial.queue.filter((q) => q.isMyPatient).length})
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant={tab === "all" ? "default" : "ghost"}
+              onClick={() => setTab("all")}
+            >
+              All Present Patients ({initial.queue.length})
+            </Button>
+          </div>
+        }
+      />
 
       <PrescriptionSettingsCard initial={initial.prescriptionSettings} />
 

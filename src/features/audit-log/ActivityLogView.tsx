@@ -4,6 +4,7 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 
+import { PageHeader } from "@/components/shared/PageHeader";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -93,13 +94,10 @@ export function ActivityLogView({ result }: { result: HospitalAuditLogResult }) 
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight">Activity Log</h1>
-        <p className="text-sm text-muted-foreground">
-          Complete audit trail grouped by date ({result.total} matching events) — search by date,
-          username, or functionality.
-        </p>
-      </div>
+      <PageHeader
+        title="Activity Log"
+        description={`Complete audit trail grouped by date (${result.total} matching events) — search by date, username, or functionality.`}
+      />
 
       <Card>
         <CardContent className="pt-5 space-y-4">

@@ -7,6 +7,7 @@ import {
   searchPatientsAction,
   updatePatientAction,
 } from "@/app/app/reception-actions";
+import { PageHeader } from "@/components/shared/PageHeader";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -34,12 +35,10 @@ export function PatientsView({ initialPatients }: { initialPatients: PatientRow[
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight">Patients</h1>
-        <p className="text-sm text-muted-foreground">
-          Search first by name, phone, or Patient ID. Register only if not found.
-        </p>
-      </div>
+      <PageHeader
+        title="Patients"
+        description="Search first by name, phone, or Patient ID. Register only if not found."
+      />
 
       {message ? (
         <div

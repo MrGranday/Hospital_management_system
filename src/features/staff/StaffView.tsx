@@ -7,6 +7,8 @@ import {
   resetStaffPasswordAction,
   toggleStaffActiveAction,
 } from "@/app/app/admin-actions";
+import { PageHeader } from "@/components/shared/PageHeader";
+import { StatusBadge } from "@/components/shared/StatusBadge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -35,12 +37,10 @@ export function StaffView({
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight">Staff Accounts</h1>
-        <p className="text-sm text-muted-foreground">
-          Create staff with fixed roles. New users must change their temporary password on first login.
-        </p>
-      </div>
+      <PageHeader
+        title="Staff Accounts"
+        description="Create staff with fixed roles. New users must change their temporary password on first login."
+      />
 
       {error ? (
         <div role="alert" className="rounded-md border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">
@@ -122,17 +122,9 @@ export function StaffView({
               className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-border p-3"
             >
               <div>
-                <div className="font-medium">
-                  {u.full_name}{" "}
-                  <span
-                    className={`ml-2 rounded-full px-2 py-0.5 text-xs ${
-                      u.is_active
-                        ? "bg-emerald-50 text-emerald-700"
-                        : "bg-amber-50 text-amber-700"
-                    }`}
-                  >
-                    {u.is_active ? "Active" : "Inactive"}
-                  </span>
+                <div className="font-medium flex items-center gap-2">
+                  <span>{u.full_name}</span>
+                  <StatusBadge status={u.is_active ? "active" : "inactive"} />
                 </div>
                 <div className="text-xs text-muted-foreground">
                   @{u.username} · {ROLE_LABELS[u.role as HospitalRole] ?? u.role}

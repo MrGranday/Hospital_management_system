@@ -9,6 +9,7 @@ import {
   createWalkInLabOrderAction,
   saveLabResultAction,
 } from "@/app/app/lab-actions";
+import { PageHeader } from "@/components/shared/PageHeader";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -43,37 +44,38 @@ export function LabView({
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight">Lab & Radiology</h1>
-          <p className="text-sm text-muted-foreground">
-            Outpatient & walk-in orders require cashier payment before entering results.
-          </p>
-        </div>
-        <div className="flex gap-2">
-          <Button
-            type="button"
-            variant={tab === "orders" ? "default" : "outline"}
-            onClick={() => setTab("orders")}
-          >
-            Orders ({orders.length})
-          </Button>
-          <Button
-            type="button"
-            variant={tab === "walkin" ? "default" : "outline"}
-            onClick={() => setTab("walkin")}
-          >
-            Walk-in Order
-          </Button>
-          <Button
-            type="button"
-            variant={tab === "catalog" ? "default" : "outline"}
-            onClick={() => setTab("catalog")}
-          >
-            Tests & Prices ({tests.length})
-          </Button>
-        </div>
-      </div>
+      <PageHeader
+        title="Lab & Radiology"
+        description="Outpatient & walk-in orders require cashier payment before entering results."
+        actions={
+          <div className="inline-flex rounded-lg border border-border bg-muted/60 p-1 gap-1">
+            <Button
+              type="button"
+              size="sm"
+              variant={tab === "orders" ? "default" : "ghost"}
+              onClick={() => setTab("orders")}
+            >
+              Orders ({orders.length})
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant={tab === "walkin" ? "default" : "ghost"}
+              onClick={() => setTab("walkin")}
+            >
+              Walk-in Order
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant={tab === "catalog" ? "default" : "ghost"}
+              onClick={() => setTab("catalog")}
+            >
+              Tests &amp; Prices ({tests.length})
+            </Button>
+          </div>
+        }
+      />
 
       {message ? (
         <div

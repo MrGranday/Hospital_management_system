@@ -12,6 +12,7 @@ import {
   handOverWalkInSaleAction,
   receiveStockAction,
 } from "@/app/app/pharmacy-actions";
+import { PageHeader } from "@/components/shared/PageHeader";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -35,37 +36,38 @@ export function PharmacyView({ initial }: { initial: PharmacyPageData }) {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight">Pharmacy</h1>
-          <p className="text-sm text-muted-foreground">
-            Payment at cashier is required before handover. Expired medicine is blocked.
-          </p>
-        </div>
-        <div className="flex gap-2">
-          <Button
-            type="button"
-            variant={tab === "rx" ? "default" : "outline"}
-            onClick={() => setTab("rx")}
-          >
-            Prescriptions ({initial.prescriptions.length})
-          </Button>
-          <Button
-            type="button"
-            variant={tab === "walkin" ? "default" : "outline"}
-            onClick={() => setTab("walkin")}
-          >
-            Walk-in Sales ({initial.walkInSales.length})
-          </Button>
-          <Button
-            type="button"
-            variant={tab === "stock" ? "default" : "outline"}
-            onClick={() => setTab("stock")}
-          >
-            Medicines & Stock ({initial.medicines.length})
-          </Button>
-        </div>
-      </div>
+      <PageHeader
+        title="Pharmacy"
+        description="Payment at cashier is required before handover. Expired medicine is blocked."
+        actions={
+          <div className="inline-flex rounded-lg border border-border bg-muted/60 p-1 gap-1">
+            <Button
+              type="button"
+              size="sm"
+              variant={tab === "rx" ? "default" : "ghost"}
+              onClick={() => setTab("rx")}
+            >
+              Prescriptions ({initial.prescriptions.length})
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant={tab === "walkin" ? "default" : "ghost"}
+              onClick={() => setTab("walkin")}
+            >
+              Walk-in Sales ({initial.walkInSales.length})
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant={tab === "stock" ? "default" : "ghost"}
+              onClick={() => setTab("stock")}
+            >
+              Medicines &amp; Stock ({initial.medicines.length})
+            </Button>
+          </div>
+        }
+      />
 
       {message ? (
         <div

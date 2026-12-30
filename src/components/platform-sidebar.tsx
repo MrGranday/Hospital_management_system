@@ -69,16 +69,16 @@ function Brand({ collapsed }: { collapsed: boolean }) {
     <div
       className={cn(
         "flex h-16 shrink-0 items-center border-b border-sidebar-border",
-        collapsed ? "justify-center px-2" : "gap-2.5 px-5",
+        collapsed ? "justify-center px-2" : "gap-3 px-4",
       )}
     >
-      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-brand-500 to-brand-700 shadow-blue-glow">
-        <Building2 className="h-5 w-5 text-white" />
+      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-sidebar-primary text-sidebar-primary-foreground">
+        <Building2 className="h-4 w-4 text-white" />
       </div>
       {!collapsed ? (
         <div>
-          <p className="font-bold leading-none tracking-tight text-foreground">MediCore</p>
-          <p className="mt-0.5 text-[10px] uppercase tracking-wider text-muted-foreground">
+          <p className="font-semibold leading-none tracking-tight text-white">MediCore</p>
+          <p className="mt-1 text-[11px] uppercase tracking-wider text-[#9DB3BE]">
             Platform
           </p>
         </div>
@@ -116,29 +116,21 @@ function Navigation({
                   onClick={onNavigate}
                   title={collapsed ? item.label : undefined}
                   className={cn(
-                    "group relative flex items-center gap-3 rounded-lg text-sm transition-all duration-150",
-                    collapsed ? "justify-center px-0 py-2.5" : "px-3 py-2",
+                    "group relative flex items-center gap-3 rounded-md text-sm font-medium transition-colors",
+                    collapsed ? "justify-center px-0 py-2.5" : "px-3 py-2.5",
                     active
-                      ? "bg-brand-600 text-white shadow-blue-glow"
-                      : "text-sidebar-foreground hover:bg-brand-50 hover:text-brand-700",
+                      ? "bg-sidebar-primary text-sidebar-primary-foreground shadow-[0_1px_2px_rgba(0,0,0,0.2)]"
+                      : "text-[#C9D6DC] hover:bg-sidebar-accent hover:text-white",
                   )}
                 >
-                  {active && !collapsed ? (
-                    <span className="absolute left-0 top-1/2 h-5 w-1 -translate-y-1/2 rounded-r-full bg-brand-600" />
-                  ) : null}
                   <Icon
                     className={cn(
-                      "h-[18px] w-[18px] shrink-0",
-                      active ? "text-white" : "text-muted-foreground group-hover:text-brand-600",
+                      "h-4 w-4 shrink-0",
+                      active ? "text-white" : "text-[#9DB3BE] group-hover:text-white",
                     )}
                   />
                   {!collapsed ? (
-                    <span
-                      className={cn(
-                        "flex-1 truncate text-left font-medium",
-                        !active && "text-foreground/80",
-                      )}
-                    >
+                    <span className="flex-1 truncate text-left">
                       {item.label}
                     </span>
                   ) : null}
@@ -161,15 +153,15 @@ function AccountPanel({ user, collapsed }: { user: PlatformUser; collapsed: bool
           collapsed && "justify-center px-0",
         )}
       >
-        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-brand-500 to-brand-700 text-[11px] font-semibold text-white">
+        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-sidebar-primary text-[11px] font-semibold text-white">
           {initials(user?.name)}
         </div>
         {!collapsed ? (
           <div className="min-w-0 flex-1">
-            <p className="truncate text-xs font-semibold leading-tight">
+            <p className="truncate text-xs font-semibold leading-tight text-white">
               {user?.name ?? user?.username ?? "Super Admin"}
             </p>
-            <p className="truncate text-[10px] leading-tight text-muted-foreground">
+            <p className="truncate text-[10px] leading-tight text-[#8FA7B3]">
               {user?.username ?? "Platform owner"}
             </p>
           </div>
@@ -180,7 +172,7 @@ function AccountPanel({ user, collapsed }: { user: PlatformUser; collapsed: bool
           type="submit"
           title={collapsed ? "Sign out" : undefined}
           className={cn(
-            "flex w-full items-center gap-3 rounded-lg text-sm text-sidebar-foreground transition-colors hover:bg-rose-50 hover:text-rose-700",
+            "flex w-full items-center gap-3 rounded-md text-sm text-[#C9D6DC] transition-colors hover:bg-[#243D49] hover:text-white",
             collapsed ? "justify-center px-0 py-2.5" : "px-3 py-2",
           )}
         >
