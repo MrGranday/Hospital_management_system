@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { useMessageToast } from "@/lib/notify";
 import type { FinanceReportData } from "@/server/hospital/finance";
 
 const SOURCE_LABELS: Record<string, string> = {
@@ -26,6 +27,7 @@ export function FinanceView({ initial }: { initial: FinanceReportData }) {
   const [catId, setCatId] = useState(initial.categories[0]?.id ?? "");
   const [pending, startTransition] = useTransition();
   const [message, setMessage] = useState<{ type: "ok" | "err"; text: string } | null>(null);
+  useMessageToast(message);
 
   function exportCsv() {
     const rows = [

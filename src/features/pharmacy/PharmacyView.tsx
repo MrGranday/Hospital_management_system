@@ -16,6 +16,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { useMessageToast } from "@/lib/notify";
 import type { PharmacyPageData } from "@/server/hospital/pharmacy";
 
 export function PharmacyView({ initial }: { initial: PharmacyPageData }) {
@@ -24,6 +25,7 @@ export function PharmacyView({ initial }: { initial: PharmacyPageData }) {
   const [tab, setTab] = useState<"rx" | "walkin" | "stock">("rx");
   const [pending, startTransition] = useTransition();
   const [message, setMessage] = useState<{ type: "ok" | "err"; text: string } | null>(null);
+  useMessageToast(message);
 
   // Walk-in sale state
   const [walkName, setWalkName] = useState("");

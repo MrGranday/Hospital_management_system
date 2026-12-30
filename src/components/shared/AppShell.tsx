@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import {
   Activity,
   BedDouble,
@@ -42,7 +43,6 @@ const PAGE_ICONS: Record<AppPageKey, React.ElementType> = {
 };
 
 export type SimpleShellProps = {
-  activePage: AppPageKey;
   hospitalName: string;
   userName: string;
   role: string;
@@ -51,7 +51,6 @@ export type SimpleShellProps = {
 };
 
 export function AppShell({
-  activePage,
   hospitalName,
   userName,
   role,
@@ -59,13 +58,14 @@ export function AppShell({
   children,
 }: SimpleShellProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
+  const pathname = usePathname();
   const navItems = getNavForRole(role, hasIpd);
   const roleLabel = ROLE_LABELS[role as FixedRole] ?? role;
+  const activePage = (pathname.split("/")[2] as AppPageKey | undefined) ?? "dashboard";
   const activeNav = navItems.find((n) => n.page === activePage);
 
   return (
     <div className="min-h-screen bg-background text-foreground flex flex-col md:flex-row">
-      {/* Mobile backdrop */}
       {mobileOpen ? (
         <div
           className="fixed inset-0 z-30 bg-black/40 md:hidden"
@@ -73,7 +73,6 @@ export function AppShell({
         />
       ) : null}
 
-      {/* Classic Dark Slate-Teal Sidebar */}
       <aside
         className={`fixed inset-y-0 left-0 z-40 w-64 bg-sidebar text-sidebar-foreground border-r border-sidebar-border flex flex-col transition-transform md:static md:translate-x-0 ${
           mobileOpen ? "translate-x-0" : "-translate-x-full"
@@ -109,6 +108,7 @@ export function AppShell({
               <Link
                 key={item.page}
                 href={item.href}
+                prefetch={true}
                 onClick={() => setMobileOpen(false)}
                 className={`flex items-center gap-3 rounded-md px-3 py-2.5 text-sm font-medium transition-colors ${
                   active
@@ -142,7 +142,6 @@ export function AppShell({
         </div>
       </aside>
 
-      {/* Main Workspace */}
       <div className="flex-1 flex flex-col min-w-0">
         <header className="flex items-center justify-between border-b border-border bg-card px-4 py-3 md:px-6">
           <div className="flex items-center gap-3 min-w-0">

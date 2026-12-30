@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { useMessageToast } from "@/lib/notify";
 import type { PatientRow } from "@/server/hospital/reception";
 
 export function PatientsView({ initialPatients }: { initialPatients: PatientRow[] }) {
@@ -21,6 +22,7 @@ export function PatientsView({ initialPatients }: { initialPatients: PatientRow[
   const [editSex, setEditSex] = useState<"male" | "female">("male");
   const [pending, startTransition] = useTransition();
   const [message, setMessage] = useState<{ type: "ok" | "err"; text: string } | null>(null);
+  useMessageToast(message);
 
   function handleSearch(nextQuery: string) {
     setQuery(nextQuery);

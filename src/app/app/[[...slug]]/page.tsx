@@ -1,8 +1,6 @@
 import dynamicImport from "next/dynamic";
 import { redirect } from "next/navigation";
 
-import { AppShell } from "@/components/shared/AppShell";
-
 const ActivityLogView = dynamicImport(() =>
   import("@/features/audit-log/ActivityLogView").then((m) => m.ActivityLogView),
 );
@@ -85,12 +83,10 @@ export default async function AppModulePage({
     redirect("/app/dashboard");
   }
 
-  const dash = await getRoleDashboardData();
-
   let content: React.ReactNode = null;
   switch (page) {
     case "dashboard":
-      content = <DashboardView data={dash} />;
+      content = <DashboardView data={await getRoleDashboardData()} />;
       break;
     case "settings":
       content = <AdminSetupView initial={await getAdminSetupData()} />;
@@ -149,15 +145,5 @@ export default async function AppModulePage({
       break;
   }
 
-  return (
-    <AppShell
-      activePage={page}
-      hospitalName={dash.hospitalName}
-      userName={context.fullName}
-      role={context.role}
-      hasIpd={context.hasIpd}
-    >
-      {content}
-    </AppShell>
-  );
+  return <>{content}</>;
 }

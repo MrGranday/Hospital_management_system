@@ -18,6 +18,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { PrescriptionSettingsCard } from "@/features/opd/PrescriptionSettingsCard";
+import { useMessageToast } from "@/lib/notify";
 import type { OpdPageData, OpdVisitDetail } from "@/server/hospital/opd";
 
 type RxDraftItem = {
@@ -36,6 +37,7 @@ export function OpdView({ initial }: { initial: OpdPageData }) {
   const [selectedVisit, setSelectedVisit] = useState<OpdVisitDetail | null>(null);
   const [pending, startTransition] = useTransition();
   const [message, setMessage] = useState<{ type: "ok" | "err"; text: string } | null>(null);
+  useMessageToast(message);
 
   // Allergy input
   const [allergyText, setAllergyText] = useState("");

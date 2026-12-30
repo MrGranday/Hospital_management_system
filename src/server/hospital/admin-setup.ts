@@ -312,7 +312,7 @@ export async function resetHospitalStaffPassword(
   return { ok: true, username: profile.username, tempPassword };
 }
 
-export const AUDIT_LOG_PAGE_SIZE = 50;
+export const AUDIT_LOG_PAGE_SIZE = 20;
 
 export type HospitalAuditLogQuery = {
   from?: string;

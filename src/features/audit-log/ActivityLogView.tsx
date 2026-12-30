@@ -1,5 +1,6 @@
 "use client";
 
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 
@@ -57,7 +58,9 @@ export function ActivityLogView({ result }: { result: HospitalAuditLogResult }) 
   const [action, setAction] = useState(result.filters.action);
   const [expandedId, setExpandedId] = useState<number | null>(null);
 
-  function applyFilters(overrides?: Partial<typeof result.filters>) {
+  const totalPages = Math.max(1, Math.ceil(result.total / result.pageSize));
+
+  function applyFilters(overrides?: Partial<typeof result.filters> & { page?: number }) {
     const next = {
       from,
       to,
@@ -72,6 +75,7 @@ export function ActivityLogView({ result }: { result: HospitalAuditLogResult }) 
     if (next.username.trim()) sp.set("username", next.username.trim());
     if (next.functionality) sp.set("functionality", next.functionality);
     if (next.action) sp.set("action", next.action);
+    if (overrides?.page && overrides.page > 1) sp.set("page", String(overrides.page));
     const qs = sp.toString();
     router.push(qs ? `/app/activity-log?${qs}` : "/app/activity-log");
   }
@@ -281,6 +285,40 @@ export function ActivityLogView({ result }: { result: HospitalAuditLogResult }) 
           </Card>
         ))
       )}
+
+      {result.total > 0 ? (
+        <div className="flex items-center justify-between rounded-lg border border-border bg-card px-4 py-3 text-sm">
+          <span className="text-muted-foreground">
+            Page <strong className="text-foreground">{result.page}</strong> of{" "}
+            <strong className="text-foreground">{totalPages}</strong> ({result.total} total ·{" "}
+            {result.pageSize} per page)
+          </span>
+          <div className="flex items-center gap-2">
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={result.page <= 1}
+              onClick={() => applyFilters({ page: result.page - 1 })}
+              aria-label="Previous page"
+            >
+              <ChevronLeft className="h-4 w-4" />
+              Previous
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={result.page >= totalPages}
+              onClick={() => applyFilters({ page: result.page + 1 })}
+              aria-label="Next page"
+            >
+              Next
+              <ChevronRight className="h-4 w-4" />
+            </Button>
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }

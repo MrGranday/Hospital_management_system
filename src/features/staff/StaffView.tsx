@@ -12,6 +12,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { HOSPITAL_ROLES, ROLE_LABELS, type HospitalRole } from "@/lib/auth/roles";
+import { useErrorToast } from "@/lib/notify";
 import type { StaffMember } from "@/server/hospital/admin-setup";
 
 export function StaffView({
@@ -24,6 +25,7 @@ export function StaffView({
   const [pending, startTransition] = useTransition();
   const [selectedRole, setSelectedRole] = useState<HospitalRole>("receptionist");
   const [error, setError] = useState<string | null>(null);
+  useErrorToast(error);
   const [credentialBanner, setCredentialBanner] = useState<{
     username: string;
     tempPassword: string;

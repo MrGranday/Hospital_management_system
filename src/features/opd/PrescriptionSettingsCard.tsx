@@ -8,6 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { useMessageToast } from "@/lib/notify";
 import type { DoctorPrescriptionSettings } from "@/lib/print/doctor-settings";
 import { isRtlPrintLanguage, printLabel } from "@/lib/i18n/print-labels";
 
@@ -45,6 +46,7 @@ export function PrescriptionSettingsCard({
   const [settings, setSettings] = useState(initial);
   const [pending, startTransition] = useTransition();
   const [message, setMessage] = useState<{ type: "ok" | "err"; text: string } | null>(null);
+  useMessageToast(message);
 
   function update<K extends keyof DoctorPrescriptionSettings>(
     key: K,

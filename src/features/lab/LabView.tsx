@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { useMessageToast } from "@/lib/notify";
 import type { LabOrderViewRow, LabTestRow } from "@/server/hospital/lab";
 
 export function LabView({
@@ -27,6 +28,7 @@ export function LabView({
   const [tab, setTab] = useState<"orders" | "walkin" | "catalog">("orders");
   const [pending, startTransition] = useTransition();
   const [message, setMessage] = useState<{ type: "ok" | "err"; text: string } | null>(null);
+  useMessageToast(message);
 
   // Walk-in state
   const [walkName, setWalkName] = useState("");

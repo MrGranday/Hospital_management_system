@@ -14,6 +14,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { useMessageToast } from "@/lib/notify";
 import type {
   CashierBillRow,
   CashierPageData,
@@ -42,6 +43,7 @@ export function CashierView({ initial }: { initial: CashierPageData }) {
   const [query, setQuery] = useState("");
   const [pending, startTransition] = useTransition();
   const [message, setMessage] = useState<{ type: "ok" | "err"; text: string } | null>(null);
+  useMessageToast(message);
   const [tab, setTab] = useState<CashierTab>("bills");
 
   function refresh(nextQuery = query) {

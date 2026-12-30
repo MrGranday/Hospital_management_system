@@ -18,12 +18,14 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { useMessageToast } from "@/lib/notify";
 import type { AdminSetupData } from "@/server/hospital/admin-setup";
 
 export function AdminSetupView({ initial }: { initial: AdminSetupData }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [message, setMessage] = useState<{ type: "ok" | "err"; text: string } | null>(null);
+  useMessageToast(message);
   const [calendar, setCalendar] = useState<CalendarSystem>(initial.hospital.calendar);
   const [printLanguage, setPrintLanguage] = useState<PrintLanguage>(
     initial.hospital.printLanguage,

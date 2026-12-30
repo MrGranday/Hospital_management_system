@@ -13,6 +13,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { useMessageToast } from "@/lib/notify";
 import type { IpdPageData } from "@/server/hospital/ipd";
 
 export function IpdView({ initial }: { initial: IpdPageData }) {
@@ -23,6 +24,7 @@ export function IpdView({ initial }: { initial: IpdPageData }) {
   );
   const [pending, startTransition] = useTransition();
   const [message, setMessage] = useState<{ type: "ok" | "err"; text: string } | null>(null);
+  useMessageToast(message);
   const [noteInputs, setNoteInputs] = useState<Record<string, string>>({});
   const [transferAdmissionId, setTransferAdmissionId] = useState<string | null>(null);
   const effectiveVisitId = initial.openVisitsForAdmission.some(
