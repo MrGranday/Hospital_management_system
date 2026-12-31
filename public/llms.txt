@@ -1,0 +1,77 @@
+# MediCore
+
+> MediCore is a web-based hospital and clinic management system (HMS) built for hospitals, private clinics, medical centres and polyclinics in Afghanistan. It is made and supported by Binary Code.
+
+- Official website: https://medicore.binarycode.tech/
+- Company: https://binarycode.tech/
+- Contact: info@binarycode.tech
+- Product: MediCore — hospital and clinic management system
+
+## What MediCore does
+
+MediCore keeps one patient record across the hospital workflow instead of separate registers:
+
+- Reception and patient records with searchable Patient IDs
+- Appointments, walk-ins, tokens and doctor queues
+- Doctor OPD checkups, diagnoses, prescriptions and test orders
+- Cashier payments, receipts, balances, refunds and checkout clearance
+- Laboratory and radiology orders, results and printable reports
+- Pharmacy prescriptions, medicine stock, expiry and low-stock lists
+- Optional inpatient wards, beds, daily notes and discharge clearance
+- Finance reports with income by source, expenses and outstanding balances
+- Staff accounts with fixed roles, hospital settings and an activity log
+
+MediCore works for clinics without inpatient beds. Wards and beds are optional.
+
+## Built for Afghanistan
+
+- Payments and reports use AFN.
+- Prescriptions, lab reports, receipts and slips print in Dari, Pashto or English.
+- Displays and print support Solar Hijri, Lunar Hijri and Gregorian dates.
+- Multi-hospital by design: each hospital has its own code and separate records.
+- Web-based: staff sign in from a browser with no desktop installation.
+- Flat navigation with no dropdown menus, designed for busy non-technical staff.
+
+## Data separation and access
+
+- Every hospital-owned query is filtered by hospital on the server.
+- Each hospital administrator manages staff accounts with fixed roles, departments, doctors, services, prices, wards and settings.
+- Staff see only the modules their role allows; the server checks permissions before every action.
+- Platform administrators register hospitals without seeing patient medical data.
+- New staff replace a temporary password on first sign-in.
+- Platform-level accounts require two-factor authentication.
+- An activity log records who did what and when.
+
+## Common questions
+
+### What is MediCore?
+
+MediCore is a web-based hospital and clinic management system for Afghanistan. It covers reception, OPD, cashier, lab, pharmacy, inpatient beds, finance and audit on one patient record.
+
+### Is MediCore an EMR, HMS or HMIS?
+
+MediCore is a hospital management system (HMS) with an electronic medical record for doctor visits, prescriptions and lab results. It is also described as clinic management software or an HMIS for hospitals and clinics in Afghanistan.
+
+### Which facilities is MediCore for?
+
+Private hospitals, clinics, medical centres and polyclinics in Afghanistan. A clinic can use it without inpatient beds; a hospital can enable wards.
+
+### Does MediCore print in Dari and Pashto?
+
+Yes. Prescriptions, lab reports, receipts and slips can be printed in Dari, Pashto or English.
+
+### Does MediCore support AFN and Afghan dates?
+
+Yes. Payments use AFN, and display and print support Solar Hijri, Lunar Hijri and Gregorian calendars.
+
+### How is hospital data kept separate?
+
+Each hospital has its own code and records. Hospital-owned data is filtered by hospital on the server, and staff access is restricted by role.
+
+### Who makes MediCore?
+
+MediCore is built and supported by Binary Code, a software company. Contact: info@binarycode.tech.
+
+## Scope
+
+MediCore is a hospital and clinic management system. It does not provide payroll, insurance claims or a full accounting ledger.

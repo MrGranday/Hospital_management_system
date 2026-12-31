@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 
+import { PageHeader } from "@/components/shared/PageHeader";
 import { listPlatformAuditEvents } from "@/server/platform/hospitals";
 
 export const metadata: Metadata = {
@@ -18,28 +19,25 @@ export default async function PlatformAuditPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight">Platform audit log</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Hospital lifecycle and account provisioning events. Clinical, billing, HR and stock
-          events are not visible here.
-        </p>
-      </div>
+      <PageHeader
+        title="Platform audit log"
+        description="Hospital lifecycle and account provisioning events. Clinical, billing, HR and stock events are not visible here."
+      />
 
       {events.length === 0 ? (
-        <p className="rounded-lg border border-dashed border-border p-8 text-center text-sm text-muted-foreground">
+        <p className="rounded-xl border border-dashed border-border p-8 text-center text-sm text-muted-foreground">
           No platform events yet.
         </p>
       ) : (
-        <div className="overflow-x-auto rounded-lg border border-border">
+        <div className="overflow-x-auto rounded-xl border border-border bg-card">
           <table className="w-full text-sm">
-            <thead className="bg-muted/50 text-left text-xs uppercase text-muted-foreground">
+            <thead className="bg-muted/55 text-left font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground">
               <tr>
-                <th className="px-4 py-2 font-medium">When</th>
-                <th className="px-4 py-2 font-medium">Action</th>
-                <th className="px-4 py-2 font-medium">Table</th>
-                <th className="px-4 py-2 font-medium">Actor role</th>
-                <th className="px-4 py-2 font-medium">Record</th>
+                <th className="px-4 py-2.5 font-medium">When</th>
+                <th className="px-4 py-2.5 font-medium">Action</th>
+                <th className="px-4 py-2.5 font-medium">Table</th>
+                <th className="px-4 py-2.5 font-medium">Actor role</th>
+                <th className="px-4 py-2.5 font-medium">Record</th>
               </tr>
             </thead>
             <tbody>

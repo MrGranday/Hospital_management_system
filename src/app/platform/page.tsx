@@ -1,20 +1,27 @@
 import Link from "next/link";
 import type { Metadata } from "next";
 
+import { PageHeader } from "@/components/shared/PageHeader";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
 import {
   getPlatformDashboardMetrics,
   listPlatformAuditEvents,
   type HospitalStatus,
 } from "@/server/platform/hospitals";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 
 export const metadata: Metadata = {
   title: "Platform Dashboard",
 };
 
 const STATUS_STYLES: Record<HospitalStatus, string> = {
-  active: "bg-emerald-50 text-emerald-700 border-emerald-200",
-  suspended: "bg-amber-50 text-amber-700 border-amber-200",
+  active: "border-[#c8dfcd] bg-[#e3f0e5] text-[#17613b]",
+  suspended: "border-[#edd8af] bg-[#fbf0da] text-[#8a4409]",
 };
 
 function formatTimestamp(value: string): string {
@@ -33,94 +40,72 @@ export default async function PlatformDashboardPage() {
 
   return (
     <div className="space-y-8">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight">Platform Dashboard</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Registered hospitals and clinic tenants. No patient medical data is visible here.
-          </p>
-        </div>
-        <Link
-          href="/platform/hospitals/new"
-          className="inline-flex h-10 items-center justify-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary/90"
-        >
-          Register Hospital / Clinic
-        </Link>
-      </div>
+      <PageHeader
+        title="Platform Dashboard"
+        description="Registered hospitals and clinic tenants. No patient medical data is visible here."
+        actions={
+          <Link
+            href="/platform/hospitals/new"
+            className="inline-flex h-10 items-center justify-center rounded-md bg-primary px-4 text-sm font-semibold tracking-[-0.01em] text-primary-foreground transition-colors hover:bg-[#0b3845]"
+          >
+            Register Hospital / Clinic
+          </Link>
+        }
+      />
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Card>
-          <CardHeader className="pb-2">
-            <CardDescription className="text-xs">Total Tenants</CardDescription>
-            <CardTitle className="text-3xl font-bold">{metrics.totalHospitals}</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <p className="text-xs text-muted-foreground">Hospitals & clinics</p>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader className="pb-2">
-            <CardDescription className="text-xs">Active</CardDescription>
-            <CardTitle className="text-3xl font-bold text-emerald-600">
-              {metrics.activeHospitals}
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <p className="text-xs text-muted-foreground">Operational</p>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader className="pb-2">
-            <CardDescription className="text-xs">Suspended</CardDescription>
-            <CardTitle className="text-3xl font-bold text-amber-600">
-              {metrics.suspendedHospitals}
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <p className="text-xs text-muted-foreground">Logins blocked, data kept</p>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader className="pb-2">
-            <CardDescription className="text-xs">Staff Accounts</CardDescription>
-            <CardTitle className="text-3xl font-bold">{metrics.totalUsers}</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <p className="text-xs text-muted-foreground">Across all tenants</p>
-          </CardContent>
-        </Card>
+        <div className="stat-card">
+          <span className="stat-label">Total tenants</span>
+          <span className="stat-value">{metrics.totalHospitals}</span>
+          <p className="mt-2 text-xs text-muted-foreground">Hospitals &amp; clinics</p>
+        </div>
+        <div className="stat-card">
+          <span className="stat-label">Active</span>
+          <span className="stat-value text-[#17613b]">{metrics.activeHospitals}</span>
+          <p className="mt-2 text-xs text-muted-foreground">Operational</p>
+        </div>
+        <div className="stat-card">
+          <span className="stat-label">Suspended</span>
+          <span className="stat-value text-[#8a4409]">{metrics.suspendedHospitals}</span>
+          <p className="mt-2 text-xs text-muted-foreground">Logins blocked, data kept</p>
+        </div>
+        <div className="stat-card">
+          <span className="stat-label">Staff accounts</span>
+          <span className="stat-value">{metrics.totalUsers}</span>
+          <p className="mt-2 text-xs text-muted-foreground">Across all tenants</p>
+        </div>
       </div>
 
       <div className="grid gap-6 lg:grid-cols-2">
         <Card>
           <CardHeader>
-            <CardTitle className="text-base">Recent Hospitals</CardTitle>
+            <CardDescription className="font-mono text-[10px] uppercase tracking-[0.14em]">
+              Tenants
+            </CardDescription>
+            <CardTitle>Recent hospitals</CardTitle>
           </CardHeader>
-          <CardContent className="space-y-3">
+          <CardContent className="space-y-2">
             {metrics.recentHospitals.length === 0 ? (
               <p className="text-sm text-muted-foreground">No hospitals registered yet.</p>
             ) : (
               metrics.recentHospitals.map((h) => (
                 <div
                   key={h.id}
-                  className="flex items-center justify-between rounded-md border border-border p-3"
+                  className="flex items-center justify-between gap-3 rounded-lg border border-border p-3"
                 >
-                  <div>
+                  <div className="min-w-0">
                     <Link
                       href={`/platform/hospitals/${h.id}`}
-                      className="font-medium hover:underline"
+                      className="text-sm font-semibold hover:underline"
                     >
                       {h.nameEn}
                     </Link>
-                    <p className="text-xs text-muted-foreground">
+                    <p className="mt-0.5 text-xs text-muted-foreground">
                       {h.code} · {h.hasIpd ? "Hospital (with IPD)" : "Clinic (no IPD)"}
                     </p>
                   </div>
                   <span
-                    className={`rounded-full border px-2.5 py-0.5 text-xs font-medium ${STATUS_STYLES[h.status]}`}
+                    className={`shrink-0 rounded border px-2 py-0.5 text-[11px] font-semibold capitalize ${STATUS_STYLES[h.status]}`}
                   >
                     {h.status}
                   </span>
@@ -132,7 +117,10 @@ export default async function PlatformDashboardPage() {
 
         <Card>
           <CardHeader>
-            <CardTitle className="text-base">Recent Platform Events</CardTitle>
+            <CardDescription className="font-mono text-[10px] uppercase tracking-[0.14em]">
+              Audit
+            </CardDescription>
+            <CardTitle>Recent platform events</CardTitle>
           </CardHeader>
           <CardContent className="space-y-2">
             {recentEvents.length === 0 ? (
@@ -141,10 +129,10 @@ export default async function PlatformDashboardPage() {
               recentEvents.map((ev) => (
                 <div
                   key={`${ev.occurred_at}-${ev.id}`}
-                  className="flex items-center justify-between border-b border-border pb-2 text-sm last:border-0"
+                  className="flex items-center justify-between gap-3 border-b border-border pb-2 text-sm last:border-0"
                 >
                   <span className="font-medium">{ev.action}</span>
-                  <span className="text-xs text-muted-foreground">
+                  <span className="shrink-0 text-xs text-muted-foreground">
                     {formatTimestamp(ev.occurred_at)}
                   </span>
                 </div>

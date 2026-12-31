@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
-  Building2,
   ChevronsLeft,
   Hospital,
   LayoutDashboard,
@@ -14,6 +13,7 @@ import {
   X,
 } from "lucide-react";
 
+import { BrandLockup, BrandMark } from "@/components/shared/BrandMark";
 import { cn } from "@/lib/utils";
 import { signOutAction } from "@/server/auth/actions";
 
@@ -69,20 +69,25 @@ function Brand({ collapsed }: { collapsed: boolean }) {
     <div
       className={cn(
         "flex h-16 shrink-0 items-center border-b border-sidebar-border",
-        collapsed ? "justify-center px-2" : "gap-3 px-4",
+        collapsed ? "justify-center px-2" : "px-4",
       )}
     >
-      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-sidebar-primary text-sidebar-primary-foreground">
-        <Building2 className="h-4 w-4 text-white" />
-      </div>
-      {!collapsed ? (
-        <div>
-          <p className="font-semibold leading-none tracking-tight text-white">MediCore</p>
-          <p className="mt-1 text-[11px] uppercase tracking-wider text-[#9DB3BE]">
-            Platform
-          </p>
-        </div>
-      ) : null}
+      <Link
+        href="/platform"
+        aria-label="MediCore platform home"
+        className="rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#f4f0e6]/70"
+      >
+        {collapsed ? (
+          <BrandMark className="h-8 w-8 text-[#f4f0e6]" />
+        ) : (
+          <BrandLockup
+            markClassName="h-8 w-8 text-[#f4f0e6]"
+            nameClassName="text-[#f4f0e6]"
+            subtitle="Platform"
+            subtitleClassName="text-[#8fa7b3]"
+          />
+        )}
+      </Link>
     </div>
   );
 }
@@ -101,7 +106,7 @@ function Navigation({
       {NAV_GROUPS.map((group) => (
         <div key={group.label}>
           {!collapsed ? (
-            <p className="mb-2 px-3 text-[10px] font-semibold uppercase tracking-[0.12em] text-sidebar-foreground/40">
+            <p className="mb-2 px-3 font-mono text-[9px] uppercase tracking-[0.16em] text-[#7f98a2]">
               {group.label}
             </p>
           ) : null}
@@ -119,14 +124,14 @@ function Navigation({
                     "group relative flex items-center gap-3 rounded-md text-sm font-medium transition-colors",
                     collapsed ? "justify-center px-0 py-2.5" : "px-3 py-2.5",
                     active
-                      ? "bg-sidebar-primary text-sidebar-primary-foreground shadow-[0_1px_2px_rgba(0,0,0,0.2)]"
-                      : "text-[#C9D6DC] hover:bg-sidebar-accent hover:text-white",
+                      ? "bg-sidebar-primary text-sidebar-primary-foreground"
+                      : "text-[#c9d6dc] hover:bg-sidebar-accent hover:text-white",
                   )}
                 >
                   <Icon
                     className={cn(
                       "h-4 w-4 shrink-0",
-                      active ? "text-white" : "text-[#9DB3BE] group-hover:text-white",
+                      active ? "text-white" : "text-[#9db3be] group-hover:text-white",
                     )}
                   />
                   {!collapsed ? (
@@ -161,7 +166,7 @@ function AccountPanel({ user, collapsed }: { user: PlatformUser; collapsed: bool
             <p className="truncate text-xs font-semibold leading-tight text-white">
               {user?.name ?? user?.username ?? "Super Admin"}
             </p>
-            <p className="truncate text-[10px] leading-tight text-[#8FA7B3]">
+            <p className="truncate text-[10px] leading-tight text-[#8fa7b3]">
               {user?.username ?? "Platform owner"}
             </p>
           </div>
@@ -172,7 +177,7 @@ function AccountPanel({ user, collapsed }: { user: PlatformUser; collapsed: bool
           type="submit"
           title={collapsed ? "Sign out" : undefined}
           className={cn(
-            "flex w-full items-center gap-3 rounded-md text-sm text-[#C9D6DC] transition-colors hover:bg-[#243D49] hover:text-white",
+            "flex w-full items-center gap-3 rounded-md text-sm text-[#c9d6dc] transition-colors hover:bg-sidebar-accent hover:text-white",
             collapsed ? "justify-center px-0 py-2.5" : "px-3 py-2",
           )}
         >
@@ -245,21 +250,23 @@ export function PlatformMobileNav({
           />
           <aside className="fixed inset-y-0 left-0 z-50 flex w-[280px] flex-col bg-sidebar text-sidebar-foreground md:hidden">
             <div className="flex h-16 shrink-0 items-center justify-between border-b border-sidebar-border px-4">
-              <div className="flex items-center gap-2.5">
-                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-brand-500 to-brand-700 shadow-blue-glow">
-                  <Building2 className="h-5 w-5 text-white" />
-                </div>
-                <div>
-                  <p className="font-bold leading-none text-foreground">MediCore</p>
-                  <p className="mt-0.5 text-[10px] uppercase tracking-wider text-muted-foreground">
-                    Platform
-                  </p>
-                </div>
-              </div>
+              <Link
+                href="/platform"
+                onClick={() => onOpenChange(false)}
+                aria-label="MediCore platform home"
+                className="rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#f4f0e6]/70"
+              >
+                <BrandLockup
+                  markClassName="h-8 w-8 text-[#f4f0e6]"
+                  nameClassName="text-[#f4f0e6]"
+                  subtitle="Platform"
+                  subtitleClassName="text-[#8fa7b3]"
+                />
+              </Link>
               <button
                 type="button"
                 onClick={() => onOpenChange(false)}
-                className="rounded-lg p-2 text-muted-foreground hover:bg-accent"
+                className="rounded-md p-2 text-[#9db3be] hover:bg-sidebar-accent hover:text-white"
                 aria-label="Close platform navigation"
               >
                 <X className="h-5 w-5" />

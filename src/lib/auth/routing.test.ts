@@ -43,6 +43,8 @@ describe("resolveRoute", () => {
       expect(resolveRoute(null, "/")).toEqual({ type: "pass" });
       expect(resolveRoute(null, "/website/css/site.css")).toEqual({ type: "pass" });
       expect(resolveRoute(null, "/robots.txt")).toEqual({ type: "pass" });
+      expect(resolveRoute(null, "/sitemap.xml")).toEqual({ type: "pass" });
+      expect(resolveRoute(null, "/llms.txt")).toEqual({ type: "pass" });
     });
 
     it("allows unauthenticated access to the health endpoint", () => {
@@ -75,6 +77,7 @@ describe("resolveRoute", () => {
 
     it("keeps the public marketing website readable", () => {
       expect(resolveRoute(claims, "/")).toEqual({ type: "pass" });
+      expect(resolveRoute(claims, "/llms.txt")).toEqual({ type: "pass" });
     });
   });
 

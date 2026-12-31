@@ -3,19 +3,28 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>MediCore — Hospital and clinic management for Afghanistan</title>
-  <meta name="description" content="Reception, doctor visits, cashier, lab, pharmacy, beds, finance and audit in one system for hospitals and clinics in Afghanistan. Dari, Pashto and English.">
+  <title>MediCore | Hospital Management System for Afghanistan</title>
+  <meta name="description" content="MediCore is a hospital and clinic management system for Afghanistan. Run reception, OPD, cashier, lab, pharmacy, beds, finance and audit in Dari, Pashto and English.">
+  <meta name="robots" content="index,follow,max-image-preview:large,max-snippet:-1">
+  <meta name="author" content="Binary Code">
+  <meta name="keywords" content="hospital management system Afghanistan, clinic management software Afghanistan, hospital information system, EMR Afghanistan, HMIS Afghanistan, patient records software, pharmacy management, laboratory management, Kabul, Herat, Kandahar, Mazar-i-Sharif">
   <meta name="theme-color" content="#F4F0E6">
+  <link rel="canonical" href="https://medicore.binarycode.tech/">
   <meta property="og:type" content="website">
-  <meta property="og:title" content="MediCore — Every patient. One record.">
-  <meta property="og:description" content="One hospital system for reception, OPD, cashier, lab, pharmacy, inpatient care, finance and audit. Built for Afghanistan.">
-  <meta property="og:image" content="/website/share.png">
+  <meta property="og:site_name" content="MediCore">
+  <meta property="og:locale" content="en_US">
+  <meta property="og:url" content="https://medicore.binarycode.tech/">
+  <meta property="og:title" content="MediCore | Hospital &amp; Clinic Management for Afghanistan">
+  <meta property="og:description" content="One hospital system for reception, OPD, cashier, lab, pharmacy, inpatient care, finance and audit. Built for Afghanistan by Binary Code.">
+  <meta property="og:image" content="https://medicore.binarycode.tech/website/share.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="MediCore hospital and clinic management system sample dashboard">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="MediCore — Every patient. One record.">
-  <meta name="twitter:description" content="One hospital system for reception, OPD, cashier, lab, pharmacy, inpatient care, finance and audit.">
-  <meta name="twitter:image" content="/website/share.png">
+  <meta name="twitter:title" content="MediCore | Hospital Management System for Afghanistan">
+  <meta name="twitter:description" content="Reception, OPD, cashier, lab, pharmacy, beds and finance on one patient record. Built for Afghan hospitals and clinics.">
+  <meta name="twitter:image" content="https://medicore.binarycode.tech/website/share.png">
+  <meta name="twitter:image:alt" content="MediCore hospital and clinic management system sample dashboard">
   <link rel="icon" href="/website/favicon.svg" type="image/svg+xml">
   <link rel="preload" href="/website/fonts/schibsted-grotesk-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/website/css/fonts.css">
@@ -23,21 +32,132 @@
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
-    "@type": "SoftwareApplication",
-    "name": "MediCore",
-    "applicationCategory": "HealthApplication",
-    "operatingSystem": "Web",
-    "inLanguage": ["en", "fa", "ps"],
-    "description": "Hospital and clinic management for Afghanistan: reception, OPD, cashier, lab, pharmacy, inpatient, finance and audit.",
-    "featureList": [
-      "Patient registration and appointments",
-      "Doctor OPD and prescriptions",
-      "Cashier and partial payments",
-      "Laboratory orders and results",
-      "Pharmacy stock and dispensing",
-      "Inpatient beds and discharge",
-      "Finance reports and CSV export",
-      "Role-based activity log"
+    "@graph": [
+      {
+        "@type": "Organization",
+        "@id": "https://binarycode.tech/#organization",
+        "name": "Binary Code",
+        "url": "https://binarycode.tech/",
+        "email": "info@binarycode.tech",
+        "description": "Software company and maker of MediCore, a hospital and clinic management system built for Afghanistan.",
+        "areaServed": { "@type": "Country", "name": "Afghanistan" },
+        "contactPoint": {
+          "@type": "ContactPoint",
+          "contactType": "customer support",
+          "email": "info@binarycode.tech",
+          "availableLanguage": ["English", "Dari", "Pashto"],
+          "areaServed": "AF"
+        }
+      },
+      {
+        "@type": "WebSite",
+        "@id": "https://medicore.binarycode.tech/#website",
+        "url": "https://medicore.binarycode.tech/",
+        "name": "MediCore",
+        "description": "Hospital and clinic management system for Afghanistan.",
+        "inLanguage": ["en", "fa", "ps"],
+        "publisher": { "@id": "https://binarycode.tech/#organization" }
+      },
+      {
+        "@type": "SoftwareApplication",
+        "@id": "https://medicore.binarycode.tech/#software",
+        "name": "MediCore",
+        "alternateName": ["MediCore Hospital Management System", "MediCore Clinic Management Software"],
+        "url": "https://medicore.binarycode.tech/",
+        "applicationCategory": "HealthApplication",
+        "applicationSubCategory": "Hospital management system",
+        "operatingSystem": "Web browser",
+        "browserRequirements": "Requires a modern web browser and an internet connection.",
+        "inLanguage": ["en", "fa", "ps"],
+        "description": "MediCore is a web-based hospital management system and clinic management software for Afghanistan. It connects reception, OPD, cashier, laboratory, pharmacy, inpatient beds, finance and audit on one patient record.",
+        "featureList": [
+          "Patient registration and searchable medical record numbers",
+          "Appointments, walk-ins and doctor queues",
+          "Doctor OPD checkup, diagnosis and prescriptions",
+          "Cashier payments, receipts, balances and refunds",
+          "Laboratory and radiology orders with printable results",
+          "Pharmacy prescriptions, stock and expiry control",
+          "Optional inpatient wards, beds and discharge clearance",
+          "Finance reports with income by source and CSV export",
+          "Role-based access and activity log",
+          "Separate records for each hospital",
+          "Dari, Pashto and English printing",
+          "AFN currency and Solar Hijri, Lunar Hijri or Gregorian dates"
+        ],
+        "areaServed": { "@type": "Country", "name": "Afghanistan" },
+        "author": { "@id": "https://binarycode.tech/#organization" },
+        "publisher": { "@id": "https://binarycode.tech/#organization" }
+      },
+      {
+        "@type": "FAQPage",
+        "@id": "https://medicore.binarycode.tech/#faq",
+        "mainEntity": [
+          {
+            "@type": "Question",
+            "name": "What is MediCore?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "MediCore is a web-based hospital and clinic management system built for Afghanistan. It keeps one patient record across reception, OPD, cashier, lab, pharmacy, inpatient beds, finance and audit."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Is MediCore an EMR, HMS or HMIS?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "MediCore is a hospital management system (HMS) with an electronic medical record for doctor visits, prescriptions and lab results. It is also described as clinic management software or an HMIS for hospitals and clinics in Afghanistan."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Which hospitals and clinics is MediCore for?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "MediCore is designed for private hospitals, clinics, medical centres and polyclinics in Afghanistan. A facility can use it as a clinic without inpatient beds or as a hospital with wards and beds enabled."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Does MediCore work in Dari and Pashto?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Yes. Prescriptions, lab reports, receipts and slips can be printed in Dari, Pashto or English, and displays support Solar Hijri, Lunar Hijri or Gregorian dates."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "How does MediCore keep each hospital's data separate?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Each hospital has its own code and its own records. Hospital-owned data is filtered by hospital on the server, and staff access is limited by role."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Does MediCore support AFN and Afghan dates?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Yes. Payments and reports use AFN, and display and print settings support Solar Hijri, Lunar Hijri and Gregorian calendars."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Which departments does MediCore connect?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "MediCore connects reception, appointments, doctor OPD, cashier, laboratory and radiology, pharmacy, inpatient wards, finance, staff administration and the activity log."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "How can a hospital in Afghanistan contact Binary Code about MediCore?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Email info@binarycode.tech to ask a question or discuss a walkthrough for your hospital or clinic. MediCore is built and supported by Binary Code at binarycode.tech."
+            }
+          }
+        ]
+      }
     ]
   }
   </script>
@@ -57,10 +177,11 @@
       </a>
 
       <nav class="desktop-nav" aria-label="Primary">
+        <a href="#overview">Overview</a>
+        <a href="#modules">Modules</a>
         <a href="#workflow">Workflow</a>
-        <a href="#billing">Billing</a>
         <a href="#roles">Roles</a>
-        <a href="#languages">Languages</a>
+        <a href="#faq">FAQ</a>
       </nav>
 
       <div class="header-actions">
@@ -73,13 +194,14 @@
 
     <div class="mobile-menu" id="mobile-menu" hidden>
       <nav aria-label="Mobile">
+        <a href="#overview">Overview</a>
+        <a href="#modules">Modules</a>
         <a href="#workflow">Workflow</a>
-        <a href="#billing">Billing</a>
-        <a href="#lab-pharmacy">Lab &amp; pharmacy</a>
-        <a href="#inpatient">Inpatient</a>
         <a href="#roles">Roles</a>
         <a href="#languages">Languages</a>
         <a href="#activity">Activity log</a>
+        <a href="#faq">FAQ</a>
+        <a href="#contact">Contact</a>
         <a class="button button-primary" href="/login">Staff sign in</a>
       </nav>
     </div>
@@ -89,14 +211,14 @@
     <section class="hero section" id="top" aria-labelledby="hero-title">
       <div class="shell hero-grid">
         <div class="hero-copy">
-          <p class="hero-kicker">Hospital &amp; clinic system · Afghanistan</p>
+          <p class="hero-kicker">Hospital management system · Afghanistan</p>
           <h1 id="hero-title">Every patient.<br>One record.</h1>
-          <p class="hero-lead">Reception, doctor visits, cashier, lab, pharmacy, beds and finance in one clear system — in Dari, Pashto and English.</p>
+          <p class="hero-lead">Reception, doctor visits, cashier, lab, pharmacy, beds and finance on one patient record — a hospital and clinic management system built for Afghanistan, in Dari, Pashto and English.</p>
           <div class="button-row">
             <a class="button button-primary" href="/login">Sign in to your hospital</a>
-            <a class="button button-secondary" href="#workflow">See how a visit moves</a>
+            <a class="button button-secondary" href="#overview">Explore the system</a>
           </div>
-          <p class="hero-note">Multi-hospital. Each hospital&rsquo;s data stays separate.</p>
+          <p class="hero-note">Web-based and multi-hospital. Each hospital&rsquo;s data stays separate.</p>
         </div>
 
         <div class="hero-visual" aria-label="Sample MediCore hospital dashboard">
@@ -176,6 +298,84 @@
             </div>
           </div>
           <p class="visual-caption">A sample day in the system. Real screens use your hospital&rsquo;s own records.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="section section-overview" id="overview" aria-labelledby="overview-title">
+      <div class="shell overview-grid">
+        <div class="overview-copy">
+          <p class="section-kicker">Overview</p>
+          <h2 id="overview-title">A hospital management system built for Afghanistan.</h2>
+          <p class="overview-lead">MediCore is a web-based hospital and clinic management system (HMS) that keeps one patient record from reception to final payment.</p>
+          <p>It is made for private hospitals, clinics, medical centres and polyclinics in Afghanistan. Use it as a clinic management system without beds, or enable inpatient wards when your facility needs them. Reception, doctor OPD, cashier, laboratory and radiology, pharmacy, finance and audit work from the same record instead of separate registers.</p>
+          <p>Staff work in a simple, flat layout with no dropdown menus. Prescriptions, lab reports, receipts and slips print in Dari, Pashto or English, with AFN amounts and Solar Hijri, Lunar Hijri or Gregorian dates.</p>
+          <a class="text-link" href="#modules">See every module <span aria-hidden="true">&rarr;</span></a>
+        </div>
+        <dl class="overview-facts" aria-label="MediCore at a glance">
+          <div><dt>System</dt><dd>Web-based hospital management system (HMS) and clinic management software</dd></div>
+          <div><dt>Built for</dt><dd>Hospitals, private clinics, medical centres and polyclinics in Afghanistan</dd></div>
+          <div><dt>Modules</dt><dd>Reception, appointments, OPD, cashier, lab, pharmacy, inpatient, finance, audit</dd></div>
+          <div><dt>Languages</dt><dd>Dari, Pashto and English print; Solar Hijri, Lunar Hijri and Gregorian dates</dd></div>
+          <div><dt>Local terms</dt><dd><span lang="fa" dir="rtl">سیستم مدیریت شفاخانه</span> &middot; <span lang="ps" dir="rtl">د روغتون مدیریت سیستم</span></dd></div>
+          <div><dt>Maker</dt><dd>Binary Code &middot; <a href="https://binarycode.tech" rel="noopener">binarycode.tech</a></dd></div>
+        </dl>
+      </div>
+    </section>
+
+    <section class="section section-modules" id="modules" aria-labelledby="modules-title">
+      <div class="shell">
+        <div class="section-intro section-intro-wide">
+          <p class="section-kicker">Modules</p>
+          <h2 id="modules-title">Every desk works from the same patient record.</h2>
+          <p>Choose the parts your facility needs. Each module shares patients, visits and bills, so staff do not retype the same details at the next desk.</p>
+        </div>
+        <div class="module-list">
+          <article class="module-item">
+            <span class="module-meta">Front desk</span>
+            <h3>Reception &amp; patient records</h3>
+            <p>Search by name, phone or Patient ID before registering. Each patient gets one record and medical record number (MRN), with visit history kept in the same place.</p>
+          </article>
+          <article class="module-item">
+            <span class="module-meta">Appointments</span>
+            <h3>Appointments &amp; doctor queues</h3>
+            <p>Book future appointments or same-day walk-ins, issue a token number, check the patient in, and show each doctor&rsquo;s queue in order.</p>
+          </article>
+          <article class="module-item">
+            <span class="module-meta">Doctor OPD</span>
+            <h3>Doctor desk &amp; prescription</h3>
+            <p>Record the checkup, history, diagnosis and prescription. Order lab or radiology tests and print the prescription in the chosen language.</p>
+          </article>
+          <article class="module-item">
+            <span class="module-meta">Cashier</span>
+            <h3>Cashier &amp; patient billing</h3>
+            <p>Collect appointment, lab, medicine and bed charges with full or partial payments. Receipts show the balance, and refunds require a reason and approval.</p>
+          </article>
+          <article class="module-item">
+            <span class="module-meta">Laboratory &amp; radiology</span>
+            <h3>Lab orders &amp; results</h3>
+            <p>Only paid orders reach the lab queue. Enter and print results with the technician and date, or record written radiology findings. Walk-in lab orders are supported.</p>
+          </article>
+          <article class="module-item">
+            <span class="module-meta">Pharmacy</span>
+            <h3>Pharmacy &amp; medicine stock</h3>
+            <p>Paid prescriptions arrive in the pharmacy queue. Stock is deducted when medicine is handed over, with low-stock and expiry lists, medicine receipts and walk-in sales.</p>
+          </article>
+          <article class="module-item">
+            <span class="module-meta">Inpatient &middot; optional</span>
+            <h3>Wards, beds &amp; discharge</h3>
+            <p>Enable inpatient care when needed. Admit to a free bed, keep daily ward notes, add bed charges, and release the bed after the cashier settles the stay bill.</p>
+          </article>
+          <article class="module-item">
+            <span class="module-meta">Finance</span>
+            <h3>Finance &amp; reports</h3>
+            <p>See income by source, record expenses and medicine purchases, track outstanding balances and collection per cashier, and export reports for a chosen date range.</p>
+          </article>
+          <article class="module-item">
+            <span class="module-meta">Administration</span>
+            <h3>Staff, settings &amp; activity log</h3>
+            <p>Create staff accounts with fixed roles, manage departments, doctors, services, wards and prices, and review an activity log of who did what and when.</p>
+          </article>
         </div>
       </div>
     </section>
@@ -378,6 +578,36 @@
       </div>
     </section>
 
+    <section class="section section-why" id="why" aria-labelledby="why-title">
+      <div class="shell">
+        <div class="why-grid">
+          <div class="why-copy">
+            <p class="section-kicker">Built for Afghanistan</p>
+            <h2 id="why-title">Local workflows, local money, local dates.</h2>
+            <p>MediCore is designed around how hospitals and clinics in Afghanistan work &mdash; from a walk-in patient at reception to a receipt in AFN and a prescription in the patient&rsquo;s own language.</p>
+            <ul class="why-list">
+              <li><strong>Multi-hospital by design.</strong> Each hospital has its own code and its own separate records.</li>
+              <li><strong>No dropdown menus.</strong> Flat sidebars and clear buttons keep screens simple for busy staff.</li>
+              <li><strong>AFN and three calendars.</strong> Payments and reports use AFN; display and print support Solar Hijri, Lunar Hijri and Gregorian dates.</li>
+              <li><strong>Dari, Pashto and English.</strong> Prescriptions, lab reports, receipts and slips print in the language the patient reads.</li>
+              <li><strong>Works in a browser.</strong> No desktop installation; staff sign in from a connected computer at the hospital.</li>
+              <li><strong>Clinic or hospital.</strong> Start without inpatient beds or enable wards when your facility needs them.</li>
+            </ul>
+          </div>
+        </div>
+        <div class="trust-panel">
+          <div>
+            <p class="section-kicker section-kicker-invert">Security &amp; separation</p>
+            <h3>Each hospital&rsquo;s data stays inside its own record.</h3>
+          </div>
+          <div class="trust-copy">
+            <p>Every hospital-owned query is filtered by hospital on the server. Staff see only the modules their role allows, and the server checks that role again before each action. Platform administrators manage hospitals without seeing patient medical data.</p>
+            <p>New staff replace a temporary password on first sign-in, and platform-level accounts require two-factor authentication. The activity log records the staff member, role, module, record and time for changes.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <section class="section section-languages" id="languages" aria-labelledby="languages-title">
       <div class="shell">
         <div class="section-intro section-intro-wide">
@@ -459,16 +689,73 @@
       </div>
     </section>
 
-    <section class="section section-close" id="start" aria-labelledby="start-title">
-      <div class="shell close-inner">
-        <p class="section-kicker">Open your desk</p>
-        <h2 id="start-title">Start with your hospital code.</h2>
-        <p>Use the hospital code and username issued by your administrator. If you already have an account, sign in to continue.</p>
-        <div class="button-row">
-          <a class="button button-primary button-large" href="/login">Sign in to your hospital</a>
-          <a class="button button-secondary" href="#workflow">Back to the workflow</a>
+    <section class="section section-faq" id="faq" aria-labelledby="faq-title">
+      <div class="shell">
+        <div class="section-intro section-intro-wide">
+          <p class="section-kicker">Questions &amp; answers</p>
+          <h2 id="faq-title">What hospitals and clinics ask about MediCore.</h2>
+          <p>Short, direct answers about the system, languages, data separation and how to contact Binary Code.</p>
         </div>
-        <p class="close-note">Staff accounts are created by the hospital administrator. This public page shows sample data only.</p>
+        <div class="faq-list">
+          <article class="faq-item">
+            <h3>What is MediCore?</h3>
+            <p>MediCore is a web-based hospital and clinic management system built for Afghanistan. It keeps one patient record across reception, OPD, cashier, lab, pharmacy, inpatient beds, finance and audit.</p>
+          </article>
+          <article class="faq-item">
+            <h3>Is MediCore an EMR, HMS or HMIS?</h3>
+            <p>MediCore is a hospital management system (HMS) with an electronic medical record for doctor visits, prescriptions and lab results. It is also described as clinic management software or an HMIS for hospitals and clinics in Afghanistan.</p>
+          </article>
+          <article class="faq-item">
+            <h3>Which hospitals and clinics is MediCore for?</h3>
+            <p>MediCore is designed for private hospitals, clinics, medical centres and polyclinics in Afghanistan. A facility can use it as a clinic without inpatient beds or as a hospital with wards and beds enabled.</p>
+          </article>
+          <article class="faq-item">
+            <h3>Does MediCore work in Dari and Pashto?</h3>
+            <p>Yes. Prescriptions, lab reports, receipts and slips can be printed in Dari, Pashto or English, and displays support Solar Hijri, Lunar Hijri or Gregorian dates.</p>
+          </article>
+          <article class="faq-item">
+            <h3>How does MediCore keep each hospital's data separate?</h3>
+            <p>Each hospital has its own code and its own records. Hospital-owned data is filtered by hospital on the server, and staff access is limited by role.</p>
+          </article>
+          <article class="faq-item">
+            <h3>Does MediCore support AFN and Afghan dates?</h3>
+            <p>Yes. Payments and reports use AFN, and display and print settings support Solar Hijri, Lunar Hijri and Gregorian calendars.</p>
+          </article>
+          <article class="faq-item">
+            <h3>Which departments does MediCore connect?</h3>
+            <p>MediCore connects reception, appointments, doctor OPD, cashier, laboratory and radiology, pharmacy, inpatient wards, finance, staff administration and the activity log.</p>
+          </article>
+          <article class="faq-item">
+            <h3>How can a hospital in Afghanistan contact Binary Code about MediCore?</h3>
+            <p>Email <a href="mailto:info@binarycode.tech">info@binarycode.tech</a> to ask a question or discuss a walkthrough for your hospital or clinic. MediCore is built and supported by Binary Code at <a href="https://binarycode.tech" rel="noopener">binarycode.tech</a>.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section section-contact" id="contact" aria-labelledby="contact-title">
+      <div class="shell contact-grid">
+        <div class="contact-copy">
+          <p class="section-kicker">Contact Binary Code</p>
+          <h2 id="contact-title">Planning a hospital or clinic system in Afghanistan?</h2>
+          <p>Ask a question, request a walkthrough, or discuss onboarding for your facility. MediCore is built and supported by Binary Code, a software company.</p>
+          <p>If you already use MediCore, sign in with the hospital code and username issued by your administrator.</p>
+          <div class="button-row">
+            <a class="button button-primary button-large" href="mailto:info@binarycode.tech">Email info@binarycode.tech</a>
+            <a class="button button-secondary" href="/login">Staff sign in</a>
+          </div>
+        </div>
+        <aside class="contact-card" aria-label="Contact details">
+          <p class="tiny-label">Contact details</p>
+          <h3>Binary Code</h3>
+          <dl class="contact-list">
+            <div><dt>Email</dt><dd><a href="mailto:info@binarycode.tech">info@binarycode.tech</a></dd></div>
+            <div><dt>Company</dt><dd><a href="https://binarycode.tech" rel="noopener">binarycode.tech</a></dd></div>
+            <div><dt>Product</dt><dd>MediCore &mdash; hospital &amp; clinic management system (HMS)</dd></div>
+            <div><dt>Coverage</dt><dd>Hospitals and clinics across Afghanistan</dd></div>
+          </dl>
+          <p class="contact-note">Staff accounts are created by the hospital administrator. This public page uses sample records only.</p>
+        </aside>
       </div>
     </section>
   </main>
@@ -484,11 +771,14 @@
           </svg>
           <span class="brand-name">MediCore</span>
         </a>
-        <p>Hospital and clinic management for Afghanistan.</p>
+        <p>Hospital and clinic management for Afghanistan. A product of <a href="https://binarycode.tech" rel="noopener">Binary Code</a>.</p>
+        <p class="footer-contact"><a href="mailto:info@binarycode.tech">info@binarycode.tech</a></p>
       </div>
       <nav class="footer-nav" aria-label="Footer">
         <div>
           <h2>System</h2>
+          <a href="#overview">Overview</a>
+          <a href="#modules">Modules</a>
           <a href="#workflow">Workflow</a>
           <a href="#billing">Billing</a>
           <a href="#lab-pharmacy">Lab &amp; pharmacy</a>
@@ -499,10 +789,12 @@
           <a href="#roles">Roles</a>
           <a href="#languages">Languages</a>
           <a href="#activity">Activity log</a>
+          <a href="#faq">FAQ</a>
+          <a href="#contact">Contact</a>
           <a href="/login">Staff sign in</a>
         </div>
       </nav>
-      <p class="footer-legal">© 2026 MediCore · Sample screens use test records.</p>
+      <p class="footer-legal">© 2026 MediCore · A product of Binary Code · Sample screens use test records.</p>
     </div>
   </footer>
 

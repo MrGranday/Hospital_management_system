@@ -3,6 +3,7 @@
 import Image from "next/image";
 import { useActionState } from "react";
 
+import { AuthScaffold } from "@/components/auth/AuthScaffold";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -18,7 +19,7 @@ function QrCode({ value }: { value: string }) {
   const inlineSvg = parseQrCodeSvg(value);
 
   return (
-    <div className="mx-auto flex h-64 w-64 items-center justify-center rounded-xl border border-neutral-200 bg-white p-4 shadow-sm">
+    <div className="mx-auto flex h-64 w-64 items-center justify-center rounded-xl border border-border bg-white p-4">
       {inlineSvg ? (
         <div
           className="h-full w-full [&_svg]:h-full [&_svg]:w-full"
@@ -44,9 +45,9 @@ function VerifyForm({ factorId }: { factorId: string }) {
   const [state, formAction, pending] = useActionState(verifyMfaAction, undefined);
 
   return (
-    <form action={formAction} className="mt-6 space-y-4" noValidate>
+    <form action={formAction} className="space-y-4" noValidate>
       <input type="hidden" name="factorId" value={factorId} />
-      <div className="space-y-2">
+      <div className="space-y-1.5">
         <Label htmlFor="code">Authenticator code</Label>
         <Input
           id="code"
@@ -68,7 +69,7 @@ function VerifyForm({ factorId }: { factorId: string }) {
         </p>
       ) : null}
 
-      <Button type="submit" className="w-full" disabled={pending}>
+      <Button type="submit" size="lg" className="w-full" disabled={pending}>
         {pending ? "Verifying..." : "Verify and continue"}
       </Button>
     </form>
@@ -80,47 +81,49 @@ export default function MfaForm({ factorId }: { factorId: string | null }) {
   const enrolment: MfaEnrolmentState = state;
 
   return (
-    <main className="min-h-screen flex items-center justify-center bg-background px-4 py-10">
-      <div className="w-full max-w-md">
-        <h1 className="text-xl font-semibold tracking-tight">
-          {factorId ? "Two-factor authentication" : "Set up two-factor authentication"}
-        </h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          {factorId
-            ? "Enter the 6-digit code from your authenticator app to continue."
-            : "Your role requires a second factor. Scan the QR code with an authenticator app, then enter the 6-digit code."}
-        </p>
-
-        {factorId ? (
-          <VerifyForm factorId={factorId} />
-        ) : enrolment && "factorId" in enrolment ? (
-          <div className="mt-6 space-y-4">
-            <QrCode value={enrolment.qrCode} />
-            <div className="rounded-md border border-border bg-card p-3 text-center">
-              <p className="text-xs text-muted-foreground">Manual setup key</p>
-              <p className="mt-1 break-all select-all font-mono text-sm tracking-wider">{enrolment.secret}</p>
-            </div>
-            <VerifyForm factorId={enrolment.factorId} />
-          </div>
-        ) : (
-          <form action={formAction} className="mt-6 space-y-4">
-            {enrolment?.error ? (
-              <p role="alert" className="text-sm text-destructive">
-                {enrolment.error}
-              </p>
-            ) : null}
-            <Button type="submit" className="w-full" disabled={pending}>
-              {pending ? "Preparing..." : "Start setup"}
-            </Button>
-          </form>
-        )}
-
-        <form action={signOutAction} className="mt-6">
-          <Button type="submit" variant="ghost" className="w-full">
+    <AuthScaffold
+      kicker="Account security"
+      title={factorId ? "Two-factor authentication" : "Set up two-factor authentication"}
+      description={
+        factorId
+          ? "Enter the 6-digit code from your authenticator app to continue."
+          : "Your role requires a second factor. Scan the QR code with an authenticator app, then enter the 6-digit code."
+      }
+      footer={
+        <form action={signOutAction}>
+          <Button type="submit" variant="outline" className="w-full">
             Sign out
           </Button>
         </form>
-      </div>
-    </main>
+      }
+    >
+      {factorId ? (
+        <VerifyForm factorId={factorId} />
+      ) : enrolment && "factorId" in enrolment ? (
+        <div className="space-y-4">
+          <QrCode value={enrolment.qrCode} />
+          <div className="rounded-md border border-border bg-background p-3 text-center">
+            <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground">
+              Manual setup key
+            </p>
+            <p className="mt-1.5 break-all font-mono text-sm tracking-wider select-all">
+              {enrolment.secret}
+            </p>
+          </div>
+          <VerifyForm factorId={enrolment.factorId} />
+        </div>
+      ) : (
+        <form action={formAction} className="space-y-4">
+          {enrolment?.error ? (
+            <p role="alert" className="text-sm text-destructive">
+              {enrolment.error}
+            </p>
+          ) : null}
+          <Button type="submit" size="lg" className="w-full" disabled={pending}>
+            {pending ? "Preparing..." : "Start setup"}
+          </Button>
+        </form>
+      )}
+    </AuthScaffold>
   );
 }

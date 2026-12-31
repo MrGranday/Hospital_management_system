@@ -1,11 +1,61 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 
+@font-face {
+  font-family: "Schibsted Grotesk";
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url("/website/fonts/schibsted-grotesk-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: "Schibsted Grotesk";
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/website/fonts/schibsted-grotesk-italic-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: "JetBrains Mono";
+  font-style: normal;
+  font-weight: 400 500;
+  font-display: swap;
+  src: url("/website/fonts/jetbrains-mono-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: "Noto Naskh Arabic";
+  font-style: normal;
+  font-weight: 400 500;
+  font-display: swap;
+  src: url("/website/fonts/noto-naskh-arabic-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: "Noto Naskh Arabic";
+  font-style: normal;
+  font-weight: 400 500;
+  font-display: swap;
+  src: url("/website/fonts/noto-naskh-arabic-arabic.woff2") format("woff2");
+  unicode-range: U+0600-06FF, U+0750-077F, U+0870-0891, U+0897-08E1, U+08E3-08FF, U+200C-200E, U+2010-2011, U+204F, U+2E41, U+FB50-FDFF, U+FE70-FE74, U+FE76-FEFC, U+102E0-102FB, U+10E60-10E7E, U+10EC2-10EC7, U+10EC9-10EEE, U+10EF0-10EFF, U+1EE00-1EE03, U+1EE05-1EE1F, U+1EE21-1EE22, U+1EE24, U+1EE27, U+1EE29-1EE32, U+1EE34-1EE37, U+1EE39, U+1EE3B, U+1EE42, U+1EE47, U+1EE49, U+1EE4B, U+1EE4D-1EE4F, U+1EE51-1EE52, U+1EE54, U+1EE57, U+1EE59, U+1EE5B, U+1EE5D, U+1EE5F, U+1EE61-1EE62, U+1EE64, U+1EE67-1EE6A, U+1EE6C-1EE72, U+1EE74-1EE77, U+1EE79-1EE7C, U+1EE7E, U+1EE80-1EE89, U+1EE8B-1EE9B, U+1EEA1-1EEA3, U+1EEA5-1EEA9, U+1EEAB-1EEBB, U+1EEF0-1EEF1;
+}
+
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: "Schibsted Grotesk", "Noto Naskh Arabic", "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", "Consolas", monospace;
+  --color-clay: var(--clay);
+  --color-clay-deep: var(--clay-deep);
+  --color-paper: var(--paper);
+  --color-paper-deep: var(--paper-deep);
+  --color-surface: var(--surface);
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -40,63 +90,69 @@
 :root {
   --radius: 0.5rem;
 
-  /* Clinical palette — ivory background, deep teal-slate ink */
-  --background: #F6F5F0;
-  --foreground: #172126;
+  /* Website palette: ivory paper, ink, deep teal, clay accent */
+  --paper: #f4f0e6;
+  --paper-deep: #ebe5d7;
+  --surface: #fffdf8;
+  --ink: #12262d;
+  --clay: #b84a2b;
+  --clay-deep: #97391f;
 
-  --card: #FFFFFF;
-  --card-foreground: #172126;
+  --background: var(--paper);
+  --foreground: var(--ink);
 
-  --popover: #FFFFFF;
-  --popover-foreground: #172126;
+  --card: var(--surface);
+  --card-foreground: var(--ink);
 
-  --primary: #0F4C5C;
-  --primary-foreground: #FFFFFF;
-  --primary-hover: #0B3A47;
+  --popover: var(--surface);
+  --popover-foreground: var(--ink);
 
-  --secondary: #ECEAE3;
-  --secondary-foreground: #24333B;
+  --primary: #0f4c5c;
+  --primary-foreground: #ffffff;
+  --primary-hover: #0b3845;
 
-  --muted: #EFEDE7;
-  --muted-foreground: #54646D;
+  --secondary: var(--paper-deep);
+  --secondary-foreground: var(--ink);
 
-  --accent: #E6EFF2;
-  --accent-foreground: #0F4C5C;
+  --muted: var(--paper-deep);
+  --muted-foreground: #53645d;
 
-  --destructive: #B42318;
-  --destructive-foreground: #FFFFFF;
+  --accent: #e2ecec;
+  --accent-foreground: #0b3845;
 
-  --success: #15623A;
-  --success-foreground: #FFFFFF;
-  --success-bg: #EFF7F2;
+  --destructive: #b42318;
+  --destructive-foreground: #ffffff;
 
-  --warning: #9A4206;
-  --warning-foreground: #FFFFFF;
-  --warning-bg: #FBF3EC;
+  --success: #17613b;
+  --success-foreground: #ffffff;
+  --success-bg: #e3f0e5;
 
-  --border: #DFDDD4;
-  --input: #CFCBC0;
-  --ring: #0F4C5C;
+  --warning: #8a4409;
+  --warning-foreground: #ffffff;
+  --warning-bg: #fbf0da;
 
-  /* Hero section tones */
-  --hero: #0F4C5C;
-  --hero-foreground: #FFFFFF;
-  --hero-muted: #D7E3E8;
+  --border: #d8d0bf;
+  --input: #c9c0ad;
+  --ring: #b84a2b;
 
-  /* Authoritative Dark Slate-Teal Rail */
-  --sidebar: #132229;
-  --sidebar-foreground: #E6ECEF;
-  --sidebar-primary: #1F6B7E;
-  --sidebar-primary-foreground: #FFFFFF;
-  --sidebar-accent: #1C313B;
-  --sidebar-accent-foreground: #FFFFFF;
-  --sidebar-border: #243944;
-  --sidebar-ring: #1F6B7E;
+  /* Flat dark hero, matching the website's app window and sidebar */
+  --hero: #10252c;
+  --hero-foreground: #f4f0e6;
+  --hero-muted: #b8c8cc;
 
-  /* Stat card tones */
-  --stat: #FFFFFF;
-  --stat-foreground: #172126;
-  --stat-border: #DFDDD4;
+  /* Dark rail */
+  --sidebar: #10252c;
+  --sidebar-foreground: #c9d6dc;
+  --sidebar-primary: #1f5a68;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #1b353d;
+  --sidebar-accent-foreground: #ffffff;
+  --sidebar-border: #2b474f;
+  --sidebar-ring: #b84a2b;
+
+  --stat: var(--surface);
+  --stat-foreground: var(--ink);
+  --stat-border: var(--border);
 }
 
 @layer base {
@@ -104,14 +160,24 @@
     @apply border-border;
   }
 
+  html {
+    background-color: var(--paper);
+  }
+
   body {
     @apply bg-background text-foreground;
-    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+    line-height: 1.5;
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  [dir="rtl"] {
+    font-family: "Noto Naskh Arabic", "Schibsted Grotesk", Tahoma, sans-serif;
   }
 
   ::selection {
-    background-color: #0F4C5C;
-    color: #FFFFFF;
+    background-color: var(--primary);
+    color: #ffffff;
   }
 
   table {
@@ -119,106 +185,118 @@
   }
 }
 
-/* Subtle classic architectural ledger grid pattern (pure SVG, no gradients) */
+/* Subtle ledger grid used by legacy surfaces */
 .bg-classic-grid {
-  background-color: #F6F5F0;
-  background-image: url("data:image/svg+xml,%3Csvg width='32' height='32' viewBox='0 0 32 32' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M32 0H0v32' fill='none' stroke='%23D8D5CA' stroke-width='0.6'/%3E%3C/svg%3E");
+  background-color: var(--paper);
+  background-image: url("data:image/svg+xml,%3Csvg width='32' height='32' viewBox='0 0 32 32' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M32 0H0v32' fill='none' stroke='%23d8d0bf' stroke-width='0.6'/%3E%3C/svg%3E");
 }
 
-/* Refined classic scrollbars */
 ::-webkit-scrollbar {
   width: 8px;
   height: 8px;
 }
 
 ::-webkit-scrollbar-track {
-  background: #EFECE4;
+  background: var(--paper-deep);
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #C4C0B5;
+  background: #c4baa5;
   border-radius: 4px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #9E998D;
+  background: #a79b84;
 }
 
-/* Hero section — detailed, branded opening bar */
+/* Hero bar — flat dark panel, no gradients */
 .hero-section {
+  width: 100%;
   border-radius: 0.75rem;
-  border: 1px solid var(--border);
-  background-image: linear-gradient(135deg, #0F4C5C 0%, #0B3A47 55%, #082A33 100%);
-  color: var(--primary-foreground);
-  box-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.05);
-  max-width: 72rem;
-  margin-left: auto;
-  margin-right: auto;
+  border: 1px solid var(--sidebar-border);
+  background-color: var(--hero);
+  color: var(--hero-foreground);
 }
 
 .hero-section .hero-badge {
   display: inline-flex;
   align-items: center;
-  border-radius: 9999px;
-  border: 1px solid rgb(255 255 255 / 0.2);
-  background-color: rgb(255 255 255 / 0.1);
-  padding: 0.5rem 0.75rem;
-  font-size: 0.75rem;
-  font-weight: 600;
-  color: rgb(255 255 255);
-  opacity: 0.9;
+  border-radius: 4px;
+  border: 1px solid rgb(244 240 230 / 0.24);
+  background-color: transparent;
+  padding: 0.3rem 0.55rem;
+  font-family: var(--font-mono);
+  font-size: 0.64rem;
+  font-weight: 500;
+  line-height: 1.2;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--hero-foreground);
 }
 
 .hero-section .hero-title {
-  font-size: 1.125rem;
-  font-weight: 700;
-  letter-spacing: -0.025em;
-  color: rgb(255 255 255);
+  font-size: clamp(1.45rem, 2.3vw, 1.9rem);
+  font-weight: 600;
+  line-height: 1.04;
+  letter-spacing: -0.045em;
+  color: var(--hero-foreground);
 }
 
 .hero-section .hero-subtitle {
-  font-size: 0.875rem;
-  color: #D7E3E8;
-  max-width: 40ch;
-  line-height: 1.5;
+  max-width: 60ch;
+  margin-top: 0.4rem;
+  font-size: 0.9rem;
+  line-height: 1.55;
+  color: var(--hero-muted);
 }
 
 .hero-section .hero-divider {
-  border-top: 1px solid rgb(255 255 255 / 0.1);
-  margin-top: 0.75rem;
-  margin-bottom: 0.75rem;
+  flex: 0 0 1px;
+  align-self: center;
+  width: 1px;
+  height: 2.75rem;
+  margin: 0 0.25rem;
+  border: 0;
+  background-color: rgb(244 240 230 / 0.16);
 }
 
 /* Stat cards */
 .stat-card {
   border-radius: 0.75rem;
-  border: 1px solid var(--border);
+  border: 1px solid var(--stat-border);
   background-color: var(--stat);
-  padding: 1.25rem;
+  padding: 1.05rem 1.15rem;
   color: var(--stat-foreground);
-  box-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.05);
-}
-
-.stat-card .stat-value {
-  font-size: 1.25rem;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  color: var(--foreground);
 }
 
 .stat-card .stat-label {
-  font-size: 0.75rem;
+  display: block;
+  font-family: var(--font-mono);
+  font-size: 0.63rem;
+  line-height: 1.4;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
   color: var(--muted-foreground);
-  line-height: 1;
+}
+
+.stat-card .stat-value {
+  display: block;
+  margin-top: 0.45rem;
+  font-size: clamp(1.3rem, 2vw, 1.65rem);
+  font-weight: 600;
+  line-height: 1.1;
+  letter-spacing: -0.04em;
+  font-variant-numeric: tabular-nums;
+  color: var(--foreground);
 }
 
 .stat-card .stat-change {
   display: inline-flex;
   align-items: center;
   gap: 0.25rem;
+  margin-top: 0.25rem;
   font-size: 0.75rem;
   font-weight: 600;
-  margin-top: 0.25rem;
 }
 
 /* Section headers */
@@ -227,9 +305,9 @@
   align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
+  margin-bottom: 1.5rem;
   border-bottom: 1px solid var(--border);
   padding-bottom: 0.625rem;
-  margin-bottom: 1.5rem;
 }
 
 .section-head .section-title {
@@ -240,9 +318,9 @@
 }
 
 .section-head .section-desc {
+  max-width: 60ch;
   font-size: 0.75rem;
   color: var(--muted-foreground);
-  max-width: 60ch;
 }
 
 /* Detail card */
@@ -251,7 +329,6 @@
   border: 1px solid var(--border);
   background-color: var(--card);
   padding: 1.5rem;
-  box-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.05);
 }
 
 .detail-card .detail-title {
@@ -263,8 +340,8 @@
 
 .detail-card .detail-body {
   font-size: 0.875rem;
-  color: var(--foreground);
   line-height: 1.5;
+  color: var(--foreground);
 }
 
 /* Empty state */
@@ -274,22 +351,22 @@
   align-items: center;
   justify-content: center;
   border-radius: 0.75rem;
-  border: 2px dashed var(--border);
-  background-color: rgb(239 237 231 / 0.5);
+  border: 1px dashed var(--border);
+  background-color: rgb(235 229 215 / 0.45);
   padding: 2rem;
   text-align: center;
 }
 
 .empty-state .empty-title {
+  margin-top: 0.5rem;
   font-size: 0.875rem;
   font-weight: 600;
   color: var(--foreground);
-  margin-top: 0.5rem;
 }
 
 .empty-state .empty-desc {
-  font-size: 0.75rem;
-  color: var(--muted-foreground);
   max-width: 40ch;
   margin-top: 0.25rem;
+  font-size: 0.75rem;
+  color: var(--muted-foreground);
 }

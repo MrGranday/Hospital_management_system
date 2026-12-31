@@ -5,7 +5,7 @@ import { cva, type VariantProps } from "class-variance-authority"
 import { cn } from "@/lib/utils"
 
 const badgeVariants = cva(
-  "inline-flex items-center justify-center rounded-md border px-2.5 py-0.5 text-xs font-medium w-fit whitespace-nowrap shrink-0 [&>svg]:size-3 gap-1.5 [&>svg]:pointer-events-none focus-visible:border-ring focus-visible:ring-ring/40 focus-visible:ring-2 transition-colors overflow-hidden",
+  "inline-flex w-fit shrink-0 items-center justify-center gap-1.5 overflow-hidden rounded border px-2 py-0.5 text-[11px] font-semibold whitespace-nowrap transition-colors focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/40 [&>svg]:pointer-events-none [&>svg]:size-3",
   {
     variants: {
       variant: {
@@ -14,13 +14,13 @@ const badgeVariants = cva(
         secondary:
           "border-border bg-secondary text-secondary-foreground",
         success:
-          "border-[#B7DFC7] bg-[#EDF7F1] text-[#15623A]",
+          "border-[#c8dfcd] bg-[#e3f0e5] text-[#17613b]",
         warning:
-          "border-[#F5D68E] bg-[#FEF7E6] text-[#9A4206]",
+          "border-[#edd8af] bg-[#fbf0da] text-[#8a4409]",
         info:
-          "border-[#BFD6DE] bg-[#E6EFF2] text-[#0F4C5C]",
+          "border-[#c5dbdc] bg-[#e2ecec] text-[#0b3845]",
         destructive:
-          "border-[#F3C6C3] bg-[#FDF2F2] text-[#B42318]",
+          "border-[#f0c9c0] bg-[#fbe9e5] text-[#97391f]",
         outline:
           "border-border bg-card text-foreground",
       },

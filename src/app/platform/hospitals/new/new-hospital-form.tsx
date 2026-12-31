@@ -401,9 +401,9 @@ export default function NewHospitalForm() {
       <input type="hidden" name="currency" value="AFN" />
 
       <div className="grid lg:grid-cols-[260px_minmax(0,1fr)]">
-        <aside className="min-w-0 border-b border-border bg-[#132229] text-sidebar-foreground lg:border-b-0 lg:border-r">
+        <aside className="min-w-0 border-b border-border bg-sidebar text-sidebar-foreground lg:border-b-0 lg:border-r">
           <div className="hidden px-5 pb-2 pt-5 lg:block">
-            <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[#8FA7B3]">
+            <p className="font-mono text-[9px] uppercase tracking-[0.16em] text-[#8fa7b3]">
               Registration steps
             </p>
             <p className="mt-1 text-sm font-medium text-white">6 steps to a new tenant</p>
@@ -421,7 +421,7 @@ export default function NewHospitalForm() {
                       className={`flex w-full min-w-[168px] items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7FB8C6] lg:min-w-0 ${
                         active
                           ? "bg-sidebar-primary text-white shadow-sm"
-                          : "text-[#C9D6DC] hover:bg-sidebar-accent hover:text-white"
+                          : "text-[#c9d6dc] hover:bg-sidebar-accent hover:text-white"
                       }`}
                     >
                       <span
@@ -448,11 +448,11 @@ export default function NewHospitalForm() {
             </ol>
           </nav>
           <div className="hidden border-t border-sidebar-border px-5 py-4 lg:block">
-            <p className="flex items-center gap-2 text-[11px] text-[#9DB3BE]">
+            <p className="flex items-center gap-2 text-[11px] text-[#9db3be]">
               <ShieldCheck className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               Each hospital gets isolated data.
             </p>
-            <p className="mt-1.5 flex items-center gap-2 text-[11px] text-[#9DB3BE]">
+            <p className="mt-1.5 flex items-center gap-2 text-[11px] text-[#9db3be]">
               <Clock3 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               Asia/Kabul · AFN defaults
             </p>

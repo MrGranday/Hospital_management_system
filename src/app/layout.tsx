@@ -1,19 +1,12 @@
 import type { Metadata } from "next";
-import { Inter } from "next/font/google";
 import "./globals.css";
 import { QueryProvider } from "@/components/providers/query-provider";
 import { Toaster } from "@/components/ui/toaster";
 
-const inter = Inter({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
-  display: "swap",
-});
-
 export const metadata: Metadata = {
   title: "MediCore Clinic & Hospital System",
   description:
-    "Simple, reliable hospital and clinic management for registration, OPD, cashier, lab, pharmacy, IPD and finance.",
+    "Simple, reliable hospital and clinic management for Afghanistan — registration, OPD, cashier, lab, pharmacy, IPD and finance.",
 };
 
 export default function RootLayout({
@@ -23,9 +16,18 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" suppressHydrationWarning>
+      <head>
+        <link
+          rel="preload"
+          href="/website/fonts/schibsted-grotesk-latin.woff2"
+          as="font"
+          type="font/woff2"
+          crossOrigin="anonymous"
+        />
+      </head>
       <body
         suppressHydrationWarning
-        className={`${inter.variable} font-sans antialiased bg-background text-foreground`}
+        className="bg-background font-sans text-foreground antialiased"
       >
         <QueryProvider>
           {children}

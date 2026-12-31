@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 
+import { PageHeader } from "@/components/shared/PageHeader";
 import { HOSPITAL_LOGO_BUCKET } from "@/lib/logo";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -40,29 +41,33 @@ export default async function HospitalDetailPage({
 
   return (
     <div className="space-y-8">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <Link href="/platform/hospitals" className="text-xs text-muted-foreground hover:underline">
-            ← Back to Hospitals
-          </Link>
-          <h1 className="mt-1 text-2xl font-bold tracking-tight">{hospital.nameEn}</h1>
-          <p className="text-sm text-muted-foreground">
-            {hospital.code} · {hospital.hasIpd ? "Hospital (with IPD)" : "Clinic (no IPD)"} ·{" "}
-            <span className="font-medium">{hospital.status}</span>
-          </p>
-        </div>
-
-        <form action={setHospitalStatusAction}>
-          <input type="hidden" name="hospitalId" value={hospital.id} />
-          <input
-            type="hidden"
-            name="status"
-            value={hospital.status === "active" ? "suspended" : "active"}
-          />
-          <Button type="submit" variant={hospital.status === "active" ? "destructive" : "default"}>
-            {hospital.status === "active" ? "Suspend Hospital" : "Activate Hospital"}
-          </Button>
-        </form>
+      <div className="space-y-3">
+        <Link
+          href="/platform/hospitals"
+          className="inline-flex text-xs font-semibold text-muted-foreground hover:text-foreground hover:underline"
+        >
+          ← Back to Hospitals
+        </Link>
+        <PageHeader
+          title={hospital.nameEn}
+          description={`${hospital.code} · ${hospital.hasIpd ? "Hospital (with IPD)" : "Clinic (no IPD)"} · ${hospital.status}`}
+          actions={
+            <form action={setHospitalStatusAction}>
+              <input type="hidden" name="hospitalId" value={hospital.id} />
+              <input
+                type="hidden"
+                name="status"
+                value={hospital.status === "active" ? "suspended" : "active"}
+              />
+              <Button
+                type="submit"
+                variant={hospital.status === "active" ? "destructive" : "default"}
+              >
+                {hospital.status === "active" ? "Suspend Hospital" : "Activate Hospital"}
+              </Button>
+            </form>
+          }
+        />
       </div>
 
       {query.error ? (
@@ -71,7 +76,7 @@ export default async function HospitalDetailPage({
         </p>
       ) : null}
 
-      <form action={updateHospitalAction} encType="multipart/form-data" className="space-y-4 rounded-lg border border-border bg-card p-6">
+      <form action={updateHospitalAction} encType="multipart/form-data" className="space-y-4 rounded-xl border border-border bg-card p-6">
         <h2 className="text-base font-semibold">Hospital Details</h2>
         <input type="hidden" name="hospitalId" value={hospital.id} />
         <input type="hidden" name="timezone" value={hospital.timezone} />

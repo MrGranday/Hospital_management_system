@@ -827,11 +827,11 @@ export function DashboardView({ data }: { data: RoleDashboardData }) {
 
   const hero = (
     <section className="hero-section p-5 md:p-6">
-      <div className="flex flex-col md:flex-row md:items-center gap-3">
+      <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
         <div className="space-y-1">
           <div className="flex items-center gap-2">
             <span className="hero-badge">{roleLabel(data.role)} · {data.hasIpd ? "Hospital" : "Clinic"}</span>
-            <span className="inline-flex items-center rounded-md border border-white/10 bg-white/10 px-2 py-0.5 text-[10px] font-medium text-white">
+            <span className="inline-flex items-center rounded border border-white/15 px-2 py-1 font-mono text-[9px] uppercase tracking-[0.1em] text-[#d7e3e6]">
               AFN · Asia/Kabul
             </span>
           </div>
@@ -843,7 +843,7 @@ export function DashboardView({ data }: { data: RoleDashboardData }) {
           {secondary ? (
             <Link
               href={secondary.href}
-              className="inline-flex h-9 items-center rounded-lg border border-white/20 bg-white/10 px-3 text-sm font-medium text-white hover:bg-white/20 transition-colors"
+              className="inline-flex h-10 items-center rounded-md border border-white/20 bg-white/10 px-3.5 text-sm font-semibold text-white transition-colors hover:bg-white/20"
             >
               {secondary.label}
             </Link>
@@ -851,7 +851,7 @@ export function DashboardView({ data }: { data: RoleDashboardData }) {
           {primary ? (
             <Link
               href={primary.href}
-              className="inline-flex h-10 items-center gap-2 rounded-lg bg-white px-3 text-sm font-medium text-primary-foreground shadow-sm hover:bg-[#E6EFF2] transition-colors"
+              className="inline-flex h-10 items-center gap-2 rounded-md bg-[#f4f0e6] px-3.5 text-sm font-semibold text-[#12262d] transition-colors hover:bg-white"
             >
               {primary.label}
               <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
@@ -863,20 +863,25 @@ export function DashboardView({ data }: { data: RoleDashboardData }) {
   );
 
   const statCards = facts.map((fact) => {
-    let toneClass = "";
-    if (fact.tone === "good") toneClass = "text-[#15623A]";
-    else if (fact.tone === "attention") toneClass = "text-[#9A4206]";
+    const toneClass =
+      fact.tone === "good"
+        ? "border-[#c8dfcd] bg-[#e3f0e5] text-[#17613b]"
+        : fact.tone === "attention"
+          ? "border-[#edd8af] bg-[#fbf0da] text-[#8a4409]"
+          : "border-border bg-background text-muted-foreground";
     return (
       <div key={fact.label} className="stat-card">
-        <div className="flex items-baseline justify-between gap-2">
+        <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <span className="stat-label">{fact.label}</span>
             <span className="stat-value">{fact.value}</span>
           </div>
           {fact.tone ? (
-            <div className="inline-flex h-5 w-5 items-center justify-center rounded-full border border-current/20 bg-current/10 text-[10px] font-semibold">
+            <span
+              className={`inline-flex shrink-0 items-center rounded border px-1.5 py-0.5 font-mono text-[9px] uppercase leading-none tracking-[0.08em] ${toneClass}`}
+            >
               {fact.tone === "good" ? "Good" : fact.tone === "attention" ? "Attention" : "—"}
-            </div>
+            </span>
           ) : null}
         </div>
       </div>

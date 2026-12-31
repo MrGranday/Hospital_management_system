@@ -2,7 +2,7 @@ import { pagePath } from "@/lib/app-routes";
 import type { SessionClaims } from "@/lib/auth/claims";
 import { isMfaSatisfied } from "@/lib/auth/mfa";
 
-export const PUBLIC_PATHS = new Set(["/", "/login", "/robots.txt", "/sitemap.xml"]);
+export const PUBLIC_PATHS = new Set(["/", "/login", "/robots.txt", "/sitemap.xml", "/llms.txt"]);
 const ALWAYS_PUBLIC_PATHS = new Set(["/api/health"]);
 const MARKETING_PREFIXES = ["/website/"];
 
@@ -15,6 +15,7 @@ function isPublicMarketingPath(pathname: string): boolean {
     pathname === "/" ||
     pathname === "/robots.txt" ||
     pathname === "/sitemap.xml" ||
+    pathname === "/llms.txt" ||
     MARKETING_PREFIXES.some((prefix) => pathname.startsWith(prefix))
   );
 }

@@ -21,13 +21,13 @@ export default function NewHospitalPage() {
         </Link>
         <div className="mt-4 flex flex-wrap items-end justify-between gap-4">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-primary">
+            <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-clay-deep">
               Platform onboarding
             </p>
-            <h1 className="mt-1 text-2xl font-bold tracking-tight text-foreground">
+            <h1 className="mt-2 text-[1.85rem] font-semibold leading-[1.05] tracking-[-0.045em] text-foreground">
               Register Hospital / Clinic
             </h1>
-            <p className="mt-1 max-w-2xl text-sm leading-relaxed text-muted-foreground">
+            <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-muted-foreground">
               Create an isolated tenant in six short steps. Timezone Asia/Kabul and currency AFN
               are set automatically.
             </p>
