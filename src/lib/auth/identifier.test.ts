@@ -72,6 +72,16 @@ describe("loginInputSchema", () => {
     expect(parsed.username).toBe("osman.ghani");
   });
 
+  it("accepts a full hospital email-shaped username and strips it to the local username", () => {
+    const parsed = loginInputSchema.parse({
+      hospitalCode: "test-hospital",
+      username: "  test.reception@test-hospital.medicore.binarycode.tech ",
+      password: "secret",
+    });
+
+    expect(parsed.username).toBe("test.reception");
+  });
+
   it("rejects usernames from another domain", () => {
     expect(
       loginInputSchema.safeParse({

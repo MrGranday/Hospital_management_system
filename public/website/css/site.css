@@ -118,12 +118,12 @@ h3 { font-size: clamp(1.35rem, 2vw, 1.75rem); font-weight: 600; letter-spacing: 
 .hero {
   display: flex;
   align-items: center;
-  min-height: calc(100svh - 72px);
+  min-height: clamp(560px, 65svh, 760px);
   padding-top: clamp(38px, 6vw, 72px);
   padding-bottom: clamp(38px, 6vw, 72px);
   overflow: hidden;
 }
-.hero-grid { display: grid; grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr); gap: clamp(32px, 5vw, 64px); align-items: center; width: 100%; }
+.hero-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(32px, 5vw, 64px); align-items: center; width: 100%; max-width: var(--max); margin-inline: auto; }
 .hero-copy { max-width: 560px; }
 .hero-kicker { font-family: var(--font-mono); font-size: 0.8rem; color: var(--teal); margin-bottom: 22px; }
 .hero h1 { font-size: clamp(3rem, 6.6vw, 5.4rem); font-weight: 600; letter-spacing: -0.06em; margin-bottom: 24px; }

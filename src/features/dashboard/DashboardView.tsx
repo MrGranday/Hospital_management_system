@@ -825,20 +825,25 @@ export function DashboardView({ data }: { data: RoleDashboardData }) {
   const showDoctorQueues = data.role === "receptionist";
   const showFinanceSources = data.role === "finance_manager" && data.financeToday !== null;
 
-  const header = (
-    <header className="flex flex-col gap-4 border-b border-border pb-5 lg:flex-row lg:items-end lg:justify-between">
-      <div className="min-w-0">
-        <h1 className="truncate text-2xl font-semibold tracking-tight text-foreground">
-          {data.hospitalName}
-        </h1>
-        <p className="mt-1 max-w-2xl text-sm text-muted-foreground">{roleIntro(data.role)}</p>
-      </div>
-      {primary || secondary ? (
-        <div className="flex flex-wrap gap-2">
+  const hero = (
+    <section className="hero-section p-5 md:p-6">
+      <div className="flex flex-col md:flex-row md:items-center gap-3">
+        <div className="space-y-1">
+          <div className="flex items-center gap-2">
+            <span className="hero-badge">{roleLabel(data.role)} · {data.hasIpd ? "Hospital" : "Clinic"}</span>
+            <span className="inline-flex items-center rounded-md border border-white/10 bg-white/10 px-2 py-0.5 text-[10px] font-medium text-white">
+              AFN · Asia/Kabul
+            </span>
+          </div>
+          <h1 className="hero-title mb-1">{data.hospitalName}</h1>
+          <p className="hero-subtitle">{roleIntro(data.role)}</p>
+        </div>
+        <div className="hero-divider hidden md:block" />
+        <div className="flex flex-wrap items-center gap-2">
           {secondary ? (
             <Link
               href={secondary.href}
-              className="inline-flex h-11 items-center rounded-lg border border-input bg-card px-4 text-sm font-medium transition-colors hover:bg-secondary"
+              className="inline-flex h-9 items-center rounded-lg border border-white/20 bg-white/10 px-3 text-sm font-medium text-white hover:bg-white/20 transition-colors"
             >
               {secondary.label}
             </Link>
@@ -846,43 +851,91 @@ export function DashboardView({ data }: { data: RoleDashboardData }) {
           {primary ? (
             <Link
               href={primary.href}
-              className="inline-flex h-11 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground transition-colors hover:bg-[#0B3A47]"
+              className="inline-flex h-10 items-center gap-2 rounded-lg bg-white px-3 text-sm font-medium text-primary-foreground shadow-sm hover:bg-[#E6EFF2] transition-colors"
             >
               {primary.label}
-              <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
             </Link>
           ) : null}
         </div>
-      ) : null}
-    </header>
+      </div>
+    </section>
   );
+
+  const statCards = facts.map((fact) => {
+    let toneClass = "";
+    if (fact.tone === "good") toneClass = "text-[#15623A]";
+    else if (fact.tone === "attention") toneClass = "text-[#9A4206]";
+    return (
+      <div key={fact.label} className="stat-card">
+        <div className="flex items-baseline justify-between gap-2">
+          <div className="min-w-0">
+            <span className="stat-label">{fact.label}</span>
+            <span className="stat-value">{fact.value}</span>
+          </div>
+          {fact.tone ? (
+            <div className="inline-flex h-5 w-5 items-center justify-center rounded-full border border-current/20 bg-current/10 text-[10px] font-semibold">
+              {fact.tone === "good" ? "Good" : fact.tone === "attention" ? "Attention" : "—"}
+            </div>
+          ) : null}
+        </div>
+      </div>
+    );
+  });
 
   if (isAdmin) {
     return (
       <div className="space-y-6">
-        {header}
+        {hero}
+        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+          {statCards.length > 0 ? statCards : (
+            <div className="col-span-full stat-card">
+              <span className="stat-label">No activity recorded today</span>
+            </div>
+          )}
+        </div>
         <div className="grid gap-5 xl:grid-cols-[minmax(0,1.65fr)_minmax(290px,1fr)]">
           <DecisionQueue decisions={decisions} />
           <div className="space-y-5">
-            <DeskTotals facts={facts} />
+            <AllModules hasIpd={data.hasIpd} />
           </div>
         </div>
-        <AllModules hasIpd={data.hasIpd} />
       </div>
     );
   }
 
   return (
     <div className="space-y-6">
-      {header}
+      {hero}
+      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+        {statCards.length > 0 ? statCards : (
+          <div className="col-span-full stat-card">
+            <span className="stat-label">No activity recorded today</span>
+          </div>
+        )}
+      </div>
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1.65fr)_minmax(290px,1fr)]">
         <DecisionQueue decisions={decisions} />
         <div className="space-y-5">
-          <DeskTotals facts={facts} />
           {showDoctorQueues ? <DoctorQueuePanel queues={data.doctorQueues} /> : null}
           {showFinanceSources ? <FinanceSources data={data} /> : null}
+          <AllModules hasIpd={data.hasIpd} />
         </div>
       </div>
     </div>
   );
+}
+
+function roleLabel(role: string): string {
+  const labels: Record<string, string> = {
+    hospital_admin: "Hospital Admin",
+    receptionist: "Reception",
+    doctor: "Doctor",
+    cashier: "Cashier",
+    pharmacist: "Pharmacist",
+    lab_technician: "Lab Technician",
+    ward_staff: "Ward Staff",
+    finance_manager: "Finance Manager",
+  };
+  return labels[role] ?? role;
 }

@@ -3,7 +3,7 @@
 import { useActionState, useState, useTransition, type FocusEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Building2, LockKeyhole, ShieldCheck, Stethoscope } from "lucide-react";
+import { Building2, Eye, EyeOff, LockKeyhole, ShieldCheck, Stethoscope } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -19,6 +19,7 @@ export default function LoginForm() {
   const [state, formAction, pending] = useActionState(signInAction, undefined);
   const [hospital, setHospital] = useState<PreloadedHospital | null>(null);
   const [hospitalError, setHospitalError] = useState<string | null>(null);
+  const [showPassword, setShowPassword] = useState(false);
   const [preloading, startPreload] = useTransition();
 
   function handleHospitalBlur(event: FocusEvent<HTMLInputElement>) {
@@ -104,7 +105,7 @@ export default function LoginForm() {
                   name="username"
                   autoComplete="username"
                   autoCapitalize="none"
-                  placeholder="e.g. test.reception"
+                  placeholder="e.g. test.reception or test.reception@test-hospital.medicore.binarycode.tech"
                   spellCheck={false}
                   required
                 />
@@ -112,13 +113,29 @@ export default function LoginForm() {
 
               <div className="space-y-1.5">
                 <Label htmlFor="password">Password</Label>
-                <Input
-                  id="password"
-                  name="password"
-                  type="password"
-                  autoComplete="current-password"
-                  required
-                />
+                <div className="relative">
+                  <Input
+                    id="password"
+                    name="password"
+                    type={showPassword ? "text" : "password"}
+                    autoComplete="current-password"
+                    required
+                    className="pr-10"
+                  />
+                  <button
+                    type="button"
+                    className="absolute inset-y-0 right-0 flex items-center pr-3 text-muted-foreground hover:text-foreground transition-colors"
+                    onClick={() => setShowPassword((prev) => !prev)}
+                    aria-label={showPassword ? "Hide characters" : "Show characters"}
+                    aria-controls="password"
+                  >
+                    {showPassword ? (
+                      <EyeOff className="h-4 w-4" aria-hidden="true" />
+                    ) : (
+                      <Eye className="h-4 w-4" aria-hidden="true" />
+                    )}
+                  </button>
+                </div>
               </div>
 
               {state?.error ? (

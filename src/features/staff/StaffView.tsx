@@ -37,11 +37,23 @@ export function StaffView({
 
   return (
     <div className="space-y-6">
-      <PageHeader
-        title="Staff Accounts"
-        description="Create staff with fixed roles. New users must change their temporary password on first login."
-      />
-
+      <section className="hero-section p-5 md:p-6">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div className="space-y-1">
+            <div className="flex items-center gap-2">
+              <span className="hero-badge">Staff Accounts</span>
+            </div>
+            <h1 className="hero-title">Staff Accounts</h1>
+            <p className="hero-subtitle">Create staff with fixed roles. New users must change their temporary password on first login.</p>
+          </div>
+          <div className="hero-divider hidden md:block" />
+          <div className="flex flex-wrap items-center gap-2">
+            <Button type="button" size="sm" variant="outline">
+              Add Staff Member
+            </Button>
+          </div>
+        </div>
+      </section>
       {error ? (
         <div role="alert" className="rounded-md border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">
           {error}

@@ -78,9 +78,9 @@ export function AppShell({
           mobileOpen ? "translate-x-0" : "-translate-x-full"
         }`}
       >
-        <div className="flex items-center justify-between border-b border-sidebar-border px-4 py-4">
+        <div className="flex items-center justify-between border-b border-sidebar-border px-4 py-4 bg-sidebar/95 backdrop-blur">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-sidebar-primary text-sidebar-primary-foreground">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-sidebar-primary text-sidebar-primary-foreground shadow-sm">
               <Building2 className="h-4 w-4" />
             </div>
             <div className="min-w-0">
@@ -92,7 +92,7 @@ export function AppShell({
           </div>
           <button
             type="button"
-            className="md:hidden p-1 text-[#9DB3BE] hover:text-white"
+            className="md:hidden p-1.5 text-[#9DB3BE] hover:text-white rounded-md hover:bg-sidebar-accent transition-colors"
             onClick={() => setMobileOpen(false)}
             aria-label="Close navigation"
           >
@@ -100,7 +100,7 @@ export function AppShell({
           </button>
         </div>
 
-        <nav className="flex-1 space-y-1 p-3">
+        <nav className="flex-1 space-y-0.5 p-2">
           {navItems.map((item) => {
             const active = item.page === activePage;
             const Icon = PAGE_ICONS[item.page] ?? LayoutDashboard;
@@ -110,22 +110,24 @@ export function AppShell({
                 href={item.href}
                 prefetch={true}
                 onClick={() => setMobileOpen(false)}
-                className={`flex items-center gap-3 rounded-md px-3 py-2.5 text-sm font-medium transition-colors ${
+                className={`flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
                   active
-                    ? "bg-sidebar-primary text-sidebar-primary-foreground shadow-[0_1px_2px_rgba(0,0,0,0.2)]"
+                    ? "bg-sidebar-primary text-sidebar-primary-foreground shadow-sm"
                     : "text-[#C9D6DC] hover:bg-sidebar-accent hover:text-white"
                 }`}
               >
                 <Icon className="h-4 w-4 shrink-0" />
-                <span>{item.label}</span>
+                <span className="min-w-0 truncate">{item.label}</span>
               </Link>
             );
           })}
         </nav>
 
-        <div className="border-t border-sidebar-border p-3 space-y-2.5">
+        <div className="border-t border-sidebar-border p-3 space-y-2">
           <div className="px-2">
-            <div className="truncate text-xs font-medium text-white">{userName}</div>
+            <div className="flex items-center gap-2">
+              <div className="truncate text-xs font-medium text-white">{userName}</div>
+            </div>
             <div className="text-[11px] text-[#8FA7B3]">{roleLabel}</div>
           </div>
           <form action={signOutAction}>
@@ -133,7 +135,7 @@ export function AppShell({
               type="submit"
               variant="outline"
               size="sm"
-              className="w-full justify-start gap-2 border-sidebar-border bg-sidebar-accent text-white hover:bg-[#243D49] hover:text-white"
+              className="w-full justify-start gap-2 border-sidebar-border bg-sidebar-accent text-white hover:bg-[#243D49] hover:text-white rounded-lg px-3 py-2"
             >
               <LogOut className="h-4 w-4" />
               Sign out
@@ -148,7 +150,7 @@ export function AppShell({
             <button
               type="button"
               onClick={() => setMobileOpen(true)}
-              className="md:hidden inline-flex items-center gap-2 rounded-md border border-border px-2.5 py-1.5 text-sm font-medium"
+              className="md:hidden inline-flex items-center gap-2 rounded-md border border-border px-2.5 py-1.5 text-sm font-medium hover:bg-accent transition-colors"
             >
               <Menu className="h-4 w-4" />
               Menu
@@ -159,7 +161,8 @@ export function AppShell({
           </div>
 
           <div className="hidden sm:flex items-center gap-2 text-xs text-muted-foreground">
-            <span className="rounded-md border border-border bg-background px-2.5 py-1 font-medium text-foreground">
+            <span className="inline-flex items-center rounded-md border border-border bg-background px-2.5 py-1 font-medium text-foreground">
+              <div className="h-2 w-2 rounded-full bg-[#15803D] mr-1.5" />
               {roleLabel}
             </span>
           </div>

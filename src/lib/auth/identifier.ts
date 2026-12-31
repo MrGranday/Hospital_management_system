@@ -28,15 +28,30 @@ export const usernameSchema = z
     "Username may only contain letters, digits, dots, dashes and underscores.",
   );
 
+const HOSPITAL_LABEL_PATTERN = /^[a-z0-9](?:[a-z0-9-]{0,30}[a-z0-9])?$/;
+
+function stripLoginEmailDomain(value: string): string {
+  const atIndex = value.lastIndexOf("@");
+  if (atIndex === -1) return value;
+
+  const local = value.slice(0, atIndex);
+  const domain = value.slice(atIndex + 1);
+  if (domain === LOGIN_IDENTIFIER_DOMAIN) return local;
+
+  const hospitalSuffix = `.${LOGIN_IDENTIFIER_DOMAIN}`;
+  if (domain.endsWith(hospitalSuffix)) {
+    const hospitalLabel = domain.slice(0, -hospitalSuffix.length);
+    if (HOSPITAL_LABEL_PATTERN.test(hospitalLabel)) return local;
+  }
+
+  return value;
+}
+
 export const loginUsernameSchema = z
   .string()
   .trim()
   .toLowerCase()
-  .transform((value) =>
-    value.endsWith(LOGIN_USERNAME_SUFFIX)
-      ? value.slice(0, -LOGIN_USERNAME_SUFFIX.length)
-      : value,
-  )
+  .transform(stripLoginEmailDomain)
   .pipe(usernameSchema);
 
 export const loginInputSchema = z.object({

@@ -53,16 +53,23 @@ export function FinanceView({ initial }: { initial: FinanceReportData }) {
 
   return (
     <div className="space-y-6">
-      <PageHeader
-        title="Finance Report"
-        description="Income reflects money actually received."
-        actions={
-          <Button type="button" variant="outline" onClick={exportCsv}>
-            Export CSV
-          </Button>
-        }
-      />
-
+      <section className="hero-section p-5 md:p-6">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div className="space-y-1">
+            <div className="flex items-center gap-2">
+              <span className="hero-badge">Finance</span>
+            </div>
+            <h1 className="hero-title">Finance Report</h1>
+            <p className="hero-subtitle">Income reflects money actually received. Income by source, expenses, net, outstanding, collection per cashier.</p>
+          </div>
+          <div className="hero-divider hidden md:block" />
+          <div className="flex flex-wrap items-center gap-2">
+            <Button type="button" variant="outline" onClick={exportCsv}>
+              Export CSV
+            </Button>
+          </div>
+        </div>
+      </section>
       <div className="flex flex-wrap items-end gap-3 rounded-lg border border-border bg-card p-4">
         <div className="space-y-1">
           <Label>From</Label>

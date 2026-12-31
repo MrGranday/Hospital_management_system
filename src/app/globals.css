@@ -40,7 +40,7 @@
 :root {
   --radius: 0.5rem;
 
-  /* Classic Clinical Ivory & Ink Palette (solid surfaces, zero gradients) */
+  /* Clinical palette — ivory background, deep teal-slate ink */
   --background: #F6F5F0;
   --foreground: #172126;
 
@@ -50,9 +50,9 @@
   --popover: #FFFFFF;
   --popover-foreground: #172126;
 
-  /* Classic Clinical Deep Teal-Slate */
   --primary: #0F4C5C;
   --primary-foreground: #FFFFFF;
+  --primary-hover: #0B3A47;
 
   --secondary: #ECEAE3;
   --secondary-foreground: #24333B;
@@ -66,9 +66,22 @@
   --destructive: #B42318;
   --destructive-foreground: #FFFFFF;
 
+  --success: #15623A;
+  --success-foreground: #FFFFFF;
+  --success-bg: #EFF7F2;
+
+  --warning: #9A4206;
+  --warning-foreground: #FFFFFF;
+  --warning-bg: #FBF3EC;
+
   --border: #DFDDD4;
   --input: #CFCBC0;
   --ring: #0F4C5C;
+
+  /* Hero section tones */
+  --hero: #0F4C5C;
+  --hero-foreground: #FFFFFF;
+  --hero-muted: #D7E3E8;
 
   /* Authoritative Dark Slate-Teal Rail */
   --sidebar: #132229;
@@ -79,6 +92,11 @@
   --sidebar-accent-foreground: #FFFFFF;
   --sidebar-border: #243944;
   --sidebar-ring: #1F6B7E;
+
+  /* Stat card tones */
+  --stat: #FFFFFF;
+  --stat-foreground: #172126;
+  --stat-border: #DFDDD4;
 }
 
 @layer base {
@@ -124,4 +142,154 @@
 
 ::-webkit-scrollbar-thumb:hover {
   background: #9E998D;
+}
+
+/* Hero section — detailed, branded opening bar */
+.hero-section {
+  border-radius: 0.75rem;
+  border: 1px solid var(--border);
+  background-image: linear-gradient(135deg, #0F4C5C 0%, #0B3A47 55%, #082A33 100%);
+  color: var(--primary-foreground);
+  box-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+  max-width: 72rem;
+  margin-left: auto;
+  margin-right: auto;
+}
+
+.hero-section .hero-badge {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 9999px;
+  border: 1px solid rgb(255 255 255 / 0.2);
+  background-color: rgb(255 255 255 / 0.1);
+  padding: 0.5rem 0.75rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: rgb(255 255 255);
+  opacity: 0.9;
+}
+
+.hero-section .hero-title {
+  font-size: 1.125rem;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  color: rgb(255 255 255);
+}
+
+.hero-section .hero-subtitle {
+  font-size: 0.875rem;
+  color: #D7E3E8;
+  max-width: 40ch;
+  line-height: 1.5;
+}
+
+.hero-section .hero-divider {
+  border-top: 1px solid rgb(255 255 255 / 0.1);
+  margin-top: 0.75rem;
+  margin-bottom: 0.75rem;
+}
+
+/* Stat cards */
+.stat-card {
+  border-radius: 0.75rem;
+  border: 1px solid var(--border);
+  background-color: var(--stat);
+  padding: 1.25rem;
+  color: var(--stat-foreground);
+  box-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+}
+
+.stat-card .stat-value {
+  font-size: 1.25rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--foreground);
+}
+
+.stat-card .stat-label {
+  font-size: 0.75rem;
+  color: var(--muted-foreground);
+  line-height: 1;
+}
+
+.stat-card .stat-change {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  margin-top: 0.25rem;
+}
+
+/* Section headers */
+.section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 0.625rem;
+  margin-bottom: 1.5rem;
+}
+
+.section-head .section-title {
+  font-size: 0.875rem;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  color: var(--foreground);
+}
+
+.section-head .section-desc {
+  font-size: 0.75rem;
+  color: var(--muted-foreground);
+  max-width: 60ch;
+}
+
+/* Detail card */
+.detail-card {
+  border-radius: 0.75rem;
+  border: 1px solid var(--border);
+  background-color: var(--card);
+  padding: 1.5rem;
+  box-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+}
+
+.detail-card .detail-title {
+  font-size: 0.875rem;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  color: var(--foreground);
+}
+
+.detail-card .detail-body {
+  font-size: 0.875rem;
+  color: var(--foreground);
+  line-height: 1.5;
+}
+
+/* Empty state */
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  border-radius: 0.75rem;
+  border: 2px dashed var(--border);
+  background-color: rgb(239 237 231 / 0.5);
+  padding: 2rem;
+  text-align: center;
+}
+
+.empty-state .empty-title {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--foreground);
+  margin-top: 0.5rem;
+}
+
+.empty-state .empty-desc {
+  font-size: 0.75rem;
+  color: var(--muted-foreground);
+  max-width: 40ch;
+  margin-top: 0.25rem;
 }

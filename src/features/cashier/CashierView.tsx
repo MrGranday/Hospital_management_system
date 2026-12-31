@@ -137,38 +137,49 @@ export function CashierView({ initial }: { initial: CashierPageData }) {
 
   return (
     <div className="space-y-6">
-      <PageHeader
-        title="Cashier"
-        description={`Today's Collection: ${data.todayCollectionMinor.toLocaleString()} AFN`}
-        actions={
-          <div className="inline-flex rounded-lg border border-border bg-muted/60 p-1 gap-1">
-            <Button
-              type="button"
-              size="sm"
-              variant={tab === "bills" ? "default" : "ghost"}
-              onClick={() => setTab("bills")}
-            >
-              Open Bills ({openBills.length})
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              variant={tab === "checkout" ? "default" : "ghost"}
-              onClick={() => setTab("checkout")}
-            >
-              Visit Checkout ({data.openVisits.length})
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              variant={tab === "refunds" ? "default" : "ghost"}
-              onClick={() => setTab("refunds")}
-            >
-              Refund Requests ({pendingRefunds.length})
-            </Button>
+      <section className="hero-section p-5 md:p-6">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div className="space-y-1">
+            <div className="flex items-center gap-2">
+              <span className="hero-badge">Cashier Desk</span>
+            </div>
+            <h1 className="hero-title">Cashier &amp; Approvals</h1>
+            <p className="hero-subtitle">Search by patient, phone, Patient ID, or bill number. Collect full or partial payments and print receipts. Today&apos;s collection: {data.todayCollectionMinor.toLocaleString()} AFN.</p>
           </div>
-        }
-      />
+          <div className="hero-divider hidden md:block" />
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="inline-flex flex-wrap rounded-lg border border-white/20 bg-white/10 p-1 gap-1">
+              <Button
+                type="button"
+                size="sm"
+                variant={tab === "bills" ? "default" : "ghost"}
+                className="text-white hover:bg-white/20"
+                onClick={() => setTab("bills")}
+              >
+                Open Bills ({openBills.length})
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant={tab === "checkout" ? "default" : "ghost"}
+                className="text-white hover:bg-white/20"
+                onClick={() => setTab("checkout")}
+              >
+                Visit Checkout ({data.openVisits.length})
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant={tab === "refunds" ? "default" : "ghost"}
+                className="text-white hover:bg-white/20"
+                onClick={() => setTab("refunds")}
+              >
+                Refund Requests ({pendingRefunds.length})
+              </Button>
+            </div>
+          </div>
+        </div>
+      </section>
 
       {message ? (
         <div

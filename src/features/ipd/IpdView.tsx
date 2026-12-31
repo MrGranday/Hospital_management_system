@@ -40,11 +40,23 @@ export function IpdView({ initial }: { initial: IpdPageData }) {
 
   return (
     <div className="space-y-6">
-      <PageHeader
-        title="IPD Bed Board"
-        description="Admit patients to free beds, record daily ward notes, and release beds on discharge."
-      />
-
+      <section className="hero-section p-5 md:p-6">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div className="space-y-1">
+            <div className="flex items-center gap-2">
+              <span className="hero-badge">Wards &amp; Beds</span>
+            </div>
+            <h1 className="hero-title">IPD Bed Board</h1>
+            <p className="hero-subtitle">Admit patients to free beds, record daily ward notes, and release beds on discharge. Discharge requires cashier clearance.</p>
+          </div>
+          <div className="hero-divider hidden md:block" />
+          <div className="flex flex-wrap items-center gap-2">
+            <Button type="button" size="sm" variant="outline" onClick={() => {}}>
+              Admit Patient
+            </Button>
+          </div>
+        </div>
+      </section>
       {message ? (
         <div
           role="alert"

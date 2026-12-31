@@ -35,11 +35,23 @@ export function PatientsView({ initialPatients }: { initialPatients: PatientRow[
 
   return (
     <div className="space-y-6">
-      <PageHeader
-        title="Patients"
-        description="Search first by name, phone, or Patient ID. Register only if not found."
-      />
-
+      <section className="hero-section p-5 md:p-6">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div className="space-y-1">
+            <div className="flex items-center gap-2">
+              <span className="hero-badge">Patients</span>
+            </div>
+            <h1 className="hero-title">Patients</h1>
+            <p className="hero-subtitle">Search first by name, phone, or Patient ID. Register only if not found.</p>
+          </div>
+          <div className="hero-divider hidden md:block" />
+          <div className="flex flex-wrap items-center gap-2">
+            <Button type="button" size="sm" variant="outline">
+              Register Patient
+            </Button>
+          </div>
+        </div>
+      </section>
       {message ? (
         <div
           role="alert"

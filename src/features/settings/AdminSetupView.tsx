@@ -48,11 +48,23 @@ export function AdminSetupView({ initial }: { initial: AdminSetupData }) {
 
   return (
     <div className="space-y-6">
-      <PageHeader
-        title="Hospital Setup"
-        description={`${initial.hospital.hasIpd ? "Hospital (with IPD)" : "Clinic (no IPD)"} · Code: ${initial.hospital.code}`}
-      />
-
+      <section className="hero-section p-5 md:p-6">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div className="space-y-1">
+            <div className="flex items-center gap-2">
+              <span className="hero-badge">Hospital Setup</span>
+            </div>
+            <h1 className="hero-title">Hospital Setup</h1>
+            <p className="hero-subtitle">{`${initial.hospital.hasIpd ? "Hospital (with IPD)" : "Clinic (no IPD)"} · Code: ${initial.hospital.code}`}</p>
+          </div>
+          <div className="hero-divider hidden md:block" />
+          <div className="flex flex-wrap items-center gap-2">
+            <Button type="button" size="sm" variant="outline">
+              Save Setup
+            </Button>
+          </div>
+        </div>
+      </section>
       {message ? (
         <div
           role="alert"

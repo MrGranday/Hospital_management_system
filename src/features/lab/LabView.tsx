@@ -44,38 +44,49 @@ export function LabView({
 
   return (
     <div className="space-y-6">
-      <PageHeader
-        title="Lab & Radiology"
-        description="Outpatient & walk-in orders require cashier payment before entering results."
-        actions={
-          <div className="inline-flex rounded-lg border border-border bg-muted/60 p-1 gap-1">
-            <Button
-              type="button"
-              size="sm"
-              variant={tab === "orders" ? "default" : "ghost"}
-              onClick={() => setTab("orders")}
-            >
-              Orders ({orders.length})
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              variant={tab === "walkin" ? "default" : "ghost"}
-              onClick={() => setTab("walkin")}
-            >
-              Walk-in Order
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              variant={tab === "catalog" ? "default" : "ghost"}
-              onClick={() => setTab("catalog")}
-            >
-              Tests &amp; Prices ({tests.length})
-            </Button>
+      <section className="hero-section p-5 md:p-6">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div className="space-y-1">
+            <div className="flex items-center gap-2">
+              <span className="hero-badge">Lab &amp; Radiology</span>
+            </div>
+            <h1 className="hero-title">Lab &amp; Radiology</h1>
+            <p className="hero-subtitle">Outpatient &amp; walk-in orders require cashier payment before entering results. Written results only — no attachments.</p>
           </div>
-        }
-      />
+          <div className="hero-divider hidden md:block" />
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="inline-flex flex-wrap rounded-lg border border-white/20 bg-white/10 p-1 gap-1">
+              <Button
+                type="button"
+                size="sm"
+                variant={tab === "orders" ? "default" : "ghost"}
+                className="text-white hover:bg-white/20"
+                onClick={() => setTab("orders")}
+              >
+                Orders ({orders.length})
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant={tab === "walkin" ? "default" : "ghost"}
+                className="text-white hover:bg-white/20"
+                onClick={() => setTab("walkin")}
+              >
+                Walk-in Order
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant={tab === "catalog" ? "default" : "ghost"}
+                className="text-white hover:bg-white/20"
+                onClick={() => setTab("catalog")}
+              >
+                Tests &amp; Prices ({tests.length})
+              </Button>
+            </div>
+          </div>
+        </div>
+      </section>
 
       {message ? (
         <div
